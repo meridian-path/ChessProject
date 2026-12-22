@@ -733,7 +733,9 @@ ${designTokensCss(THEME_ROLES.dark)}
   .site-nav a:hover { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.35em; }
   .site-nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
 
-  h1, h2, h3 { font-family: var(--font-display); color: inherit; line-height: var(--leading-tight); text-wrap: balance; }
+  /* overflow-wrap: a device without the condensed face gets a wider one, and
+     a long name must then break rather than push the page sideways. */
+  h1, h2, h3 { font-family: var(--font-display); color: inherit; line-height: var(--leading-tight); text-wrap: balance; overflow-wrap: break-word; }
   h1.page-title { font: var(--type-page-title); letter-spacing: var(--type-page-title-tracking); margin: 0; }
   h2 { font: var(--type-section); letter-spacing: var(--type-section-tracking); margin: var(--space-7) 0 var(--space-3); }
   h3 { font: var(--type-subsection); letter-spacing: var(--type-subsection-tracking); margin: var(--space-5) 0 var(--space-2); }
@@ -1179,7 +1181,8 @@ ${designTokensCss(THEME_ROLES.dark)}
   .rep-node-label {
     font-weight: var(--weight-bold);
     color: var(--color-text);
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 
   .rep-games { font-size: var(--text-sm); color: var(--color-text); }

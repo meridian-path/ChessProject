@@ -29,6 +29,8 @@ const OPENING_HERO_CSS = `
   .opening-hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 }
 @media (max-width: 420px) {
+  .score-row { display: flex; flex-wrap: wrap; }
+  .score-row > div { flex: 1 1 0; min-width: max-content; }
   .score-row dt { font-size: 0.75rem; }
   .score-row > div { padding-inline: 6px; }
 }

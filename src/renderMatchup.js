@@ -10,7 +10,7 @@ const { MATCHUPS, matchupFile } = require('./matchups');
 const { socialImageUrl } = require('./socialImages');
 
 const MATCHUP_CSS = `
-.duel { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1rem, 4vw, 4rem); margin-top: var(--space-6); }
+.duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 4rem); margin-top: var(--space-6); }
 .duel h2 { margin: 0 0 var(--space-3); font: var(--type-section-lead); }
 .duel p { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
 .duel-table { margin: var(--space-4) 0 var(--space-3); border-top: 2px solid var(--color-text); }

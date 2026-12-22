@@ -17,7 +17,7 @@ const DAILY_CSS = `
 .daily-marks li.is-wrong { background: linear-gradient(to top right, transparent 46%, currentColor 46%, currentColor 54%, transparent 54%); }
 .daily-marks li.is-now { box-shadow: 0 6px 0 -3px currentColor; }
 .daily-question { margin: var(--space-5) 0 var(--space-4); font: var(--type-section-lead); font-size: clamp(1.75rem, 1.3rem + 2vw, 3rem); line-height: 1; }
-.daily-pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(0.75rem, 4vw, 3.5rem); align-items: start; max-width: 860px; }
+.daily-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: break-word; gap: clamp(0.75rem, 4vw, 3.5rem); align-items: start; max-width: 860px; }
 .daily-option { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .daily-option:disabled { cursor: default; opacity: 1; }
 .daily-option .diagram { outline: 0 solid var(--on-sheet); }

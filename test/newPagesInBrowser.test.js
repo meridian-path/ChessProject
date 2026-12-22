@@ -124,11 +124,14 @@ test('the homepage switches color and rating, and the choice carries to the tier
   await done();
 });
 
-for (const width of [320, 1280]) {
-  test(`nothing runs off the side of the screen at ${width} pixels`, { timeout: 60000 }, async () => {
+// The last case is a device without the condensed headline face, where every
+// heading is set about a third wider.
+for (const [width, face] of [[320, null], [1280, null], [320, 'Verdana, sans-serif']]) {
+  test(`nothing runs off the side of the screen at ${width} pixels${face ? ' in a wide fallback font' : ''}`, { timeout: 60000 }, async () => {
     const { page, done } = await open('/', { viewport: { width, height: 800 } });
     for (const path of ['/', '/openings.html', '/chess-opening-tier-list.html', '/daily.html', '/caro-kann-vs-french-defense.html']) {
       await page.goto(base + path);
+      if (face) await page.addStyleTag({ content: `:root { --font-display: ${face} !important; }` });
       const over = await page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);
       assert.ok(over <= 0, `${path} is ${over}px too wide`);
     }

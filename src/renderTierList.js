@@ -19,7 +19,7 @@ const TIER_CSS = `
 .tier-letter { font: var(--weight-bold) condensed clamp(3.5rem, 10vw, 7.5rem)/0.95 var(--font-display); padding-top: var(--space-3); }
 .tier-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 128px), 1fr)); gap: var(--space-3) var(--space-4); padding: var(--space-4) 0 var(--space-5); }
 .tier-tiles p { grid-column: 1 / -1; margin: 0; align-self: center; }
-.tier-tile { text-decoration: none; }
+.tier-tile { min-width: 0; text-decoration: none; overflow-wrap: break-word; }
 .sheet a.tier-tile { color: inherit; }
 .tier-tile b { display: block; font: var(--weight-bold) condensed 1.25rem/1.05 var(--font-display); }
 .tier-tile span { font-size: var(--text-sm); }
