@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildWinRates, rankedRows, tierFor, tierList, sanText, scoreHalfWidth, winRatesCsv } = require('../src/winRates');
+const { buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv } = require('../src/winRates');
 const { buildRankedPages } = require('../src/rankedPages');
 const { MATCHUPS, matchupFile, matchupsFor } = require('../src/matchups');
 const { OPENINGS } = require('../src/openings');
@@ -44,7 +44,7 @@ test('tierFor puts an edge exactly on a line in the higher tier', () => {
 
 test('a defense whose main line stops on a White move is never filed under White, and first moves stay out of the tiers', () => {
   const family = (name, side) => ({ slug: name.toLowerCase().replace(/\W+/g, '-'), family: name, side, eco: 'A00', line: [{ uci: 'e2e4', san: 'e4' }], href: 'x.html', bands: sampleEntries()[0].model.bands });
-  const wr = buildWinRates({ entries: [], families: [family('Pirc Defense', 'white'), family("King's Pawn Game", 'white'), family('Vienna Game', 'white')], totals: TOTALS });
+  const wr = buildWinRates({ entries: [], families: [family('Pirc Defense', 'white'), family("King's Pawn Game", 'white'), family('Vienna Game', 'white'), family('Four Knights Game', 'black')], totals: TOTALS });
   assert.deepEqual(wr.rows.map((r) => r.name), ["King's Pawn Game", 'Vienna Game']);
   assert.deepEqual(tierList(wr, BAND, 'white').flatMap((t) => t.rows.map((r) => r.name)), ['Vienna Game']);
 });
@@ -111,6 +111,13 @@ test('llms.txt points at the data file, the method and each page once', () => {
   assert.match(text, /chess-opening-win-rates\.csv/);
   assert.equal(text.split('/openings.html').length, 2);
   assert.equal(text.split('/italian-game.html').length, 2);
+});
+
+test('withThe leaves the article off a person\'s name and keeps it for a piece', () => {
+  assert.equal(withThe("Petrov's Defense"), "Petrov's Defense");
+  assert.equal(withThe("Queen's Gambit"), "the Queen's Gambit");
+  assert.equal(withThe("Bishop's Opening"), "the Bishop's Opening");
+  assert.equal(withThe('Caro-Kann Defense'), 'the Caro-Kann Defense');
 });
 
 test('sanText numbers the moves the way a score sheet does', () => {

@@ -4,7 +4,7 @@ const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, render
 const { fieldDots, markStrokes } = require('./openingMark');
 const { breadcrumbJsonLd, itemListJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml } = require('./site');
-const { BANDS, PRIOR_GAMES, TIERS, tierList } = require('./winRates');
+const { BANDS, PRIOR_GAMES, TIERS, tierList, withThe } = require('./winRates');
 const { socialImageUrl } = require('./socialImages');
 
 const TIER_LIST_FILE = 'chess-opening-tier-list.html';
@@ -65,7 +65,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
   }).filter(Boolean).join('');
   const [bestWhite, bestBlack] = ['white', 'black'].map((side) => topOf(winRates, HEADER_BAND_DEFAULT, side));
   const answer = bestWhite && bestBlack
-    ? `At ${HEADER_BAND_DEFAULT} the ${displayName(bestWhite.name)} comes out on top for White and the ${displayName(bestBlack.name)} for Black. No opinions here: tiers come from who won.`
+    ? `At ${HEADER_BAND_DEFAULT} ${displayName(withThe(bestWhite.name))} comes out on top for White and ${displayName(withThe(bestBlack.name))} for Black. No opinions here: tiers come from who won.`
     : 'No opinions here: tiers come from who won.';
   const listed = ['white', 'black'].flatMap((side) => tierList(winRates, HEADER_BAND_DEFAULT, side).flatMap((t) => t.rows));
   const answersHtml = answers

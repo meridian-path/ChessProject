@@ -235,6 +235,7 @@ function ratingsHtml(entries, repertoireHref) {
   }).join('\n        ');
   return `<section class="home-ratings" id="rating-band">
       <h2>The best openings change with your rating</h2>
+      <p>These are the best of the ${entries.length} main openings above. Rarer ones sometimes score higher: see <a href="openings.html">the full ranking</a>.</p>
       <div class="rating-grid">
         ${cols}
       </div>

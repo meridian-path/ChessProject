@@ -12,7 +12,7 @@ const {
 const { openingMarkSvg } = require('./openingMark');
 const { breadcrumbJsonLd, itemListJsonLd, datasetJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml, longDate } = require('./site');
-const { BANDS, FIRST_MOVES, rankedRows, sanText } = require('./winRates');
+const { BANDS, FIRST_MOVES, rankedRows, sanText, withThe } = require('./winRates');
 const { socialImageUrl } = require('./socialImages');
 const { SWITCH_CSS } = require('./ratingSwitch');
 
@@ -72,7 +72,7 @@ function playable(winRates, band, side) {
 function bestSentence(winRates, band) {
   const [w, b] = ['white', 'black'].map((side) => playable(winRates, band, side)[0]);
   if (!w || !b) return '';
-  return `At ${band}, the opening with the highest score for White is the ${displayName(w.name)} (${formatPct(w.bands[band].score)}%), and for Black it is the ${displayName(b.name)} (${formatPct(b.bands[band].score)}%).`;
+  return `At ${band}, the opening with the highest score for White is ${displayName(withThe(w.name))} (${formatPct(w.bands[band].score)}%), and for Black it is ${displayName(withThe(b.name))} (${formatPct(b.bands[band].score)}%).`;
 }
 
 function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, dataDate }) {
@@ -86,11 +86,11 @@ function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, da
   const drawish = playable(winRates, band, null).sort((a, b) => b.bands[band].draw - a.bands[band].draw)[0];
   const questions = [];
   if (answer) {
-    const climb = BANDS.map((b) => playable(winRates, b, 'black')[0] && `${displayName(playable(winRates, b, 'black')[0].name)} at ${b} (${formatPct(playable(winRates, b, 'black')[0].bands[b].score)}%)`).filter(Boolean);
-    const climbWhite = BANDS.map((b) => playable(winRates, b, 'white')[0] && `${displayName(playable(winRates, b, 'white')[0].name)} at ${b} (${formatPct(playable(winRates, b, 'white')[0].bands[b].score)}%)`).filter(Boolean);
-    questions.push(['Which opening has the highest win rate for White?', `By score, it is the ${climbWhite.join(', the ')}.`]);
-    questions.push(['Which opening has the highest win rate for Black?', `By score, it is the ${climb.join(', the ')}. Black scores ${formatPct(winRates.average[band].black)}% on average at ${band}, so anything near 50% is a good result.`]);
-    questions.push(['Which opening leads to the most draws?', `The ${displayName(drawish.name)} at ${band}, and even there only ${formatPct(drawish.bands[band].draw)}% of games are drawn. Blitz games at club level almost always have a winner.`]);
+    const climb = BANDS.map((b) => playable(winRates, b, 'black')[0] && `${displayName(withThe(playable(winRates, b, 'black')[0].name))} at ${b} (${formatPct(playable(winRates, b, 'black')[0].bands[b].score)}%)`).filter(Boolean);
+    const climbWhite = BANDS.map((b) => playable(winRates, b, 'white')[0] && `${displayName(withThe(playable(winRates, b, 'white')[0].name))} at ${b} (${formatPct(playable(winRates, b, 'white')[0].bands[b].score)}%)`).filter(Boolean);
+    questions.push(['Which opening has the highest win rate for White?', `By score, it is ${climbWhite.join(', ')}.`]);
+    questions.push(['Which opening has the highest win rate for Black?', `By score, it is ${climb.join(', ')}. Black scores ${formatPct(winRates.average[band].black)}% on average at ${band}, so anything near 50% is a good result.`]);
+    questions.push(['Which opening leads to the most draws?', `${displayName(withThe(drawish.name).replace(/^the/, 'The'))} at ${band}, and even there only ${formatPct(drawish.bands[band].draw)}% of games are drawn. Blitz games at club level almost always have a winner.`]);
     questions.push(['Should I just play the one at the top?', 'Not for that reason alone. Rare openings score well partly because opponents don’t know them, and the people who choose an opening are not the same players who choose another. Use the ranking to rule out openings that do badly at your rating, then pick the one you enjoy.']);
   }
   const shortHtml = short.length > 0

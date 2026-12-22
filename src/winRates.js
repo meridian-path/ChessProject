@@ -77,7 +77,9 @@ function buildWinRates({ entries, families = [], totals = {} }) {
     if (taken.has(f.family)) continue;
     // A defense is Black's to choose. Where the family's main line happens to
     // stop on a White move, its numbers would be filed under the wrong color.
+    // The Four Knights Game is the same mistake the other way round.
     if (/Defense|Countergambit/.test(f.family) && f.side === 'white') continue;
+    if (/ (Game|Opening|Attack|System)$/.test(f.family) && f.side === 'black') continue;
     rows.push({
       slug: f.slug,
       name: f.family,
@@ -123,6 +125,11 @@ function tierList(winRates, band, side) {
   return TIERS.map((t) => ({ ...t, rows: rows.filter((r) => tierFor(r.bands[band].edge) === t.tier) }));
 }
 
+/** "the Queen's Gambit", but plain "Petrov's Defense": a person's name takes no article. */
+function withThe(name) {
+  return /^(?!King|Queen|Bishop|Knight|Rook)[A-Z]\w*'s /.test(name) ? name : `the ${name}`;
+}
+
 function sanText(line) {
   return line.map((ply, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${ply.san}` : ply.san)).join(' ');
 }
@@ -145,4 +152,4 @@ function winRatesCsv(winRates) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { BANDS, FIRST_MOVES, PRIOR_GAMES, TIERS, buildWinRates, rankedRows, tierFor, tierList, sanText, scoreHalfWidth, winRatesCsv };
+module.exports = { BANDS, FIRST_MOVES, PRIOR_GAMES, TIERS, buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv };
