@@ -23,8 +23,13 @@
 const { explorerShapedResponse } = require('./aggregateSource');
 const { posKeyFor } = require('./bandShards');
 const { scoreInterval } = require('./stats');
+const { RATING_BAND_KEYS } = require('./ratingBands');
 
-const DECK_BANDS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
+const DECK_BANDS = RATING_BAND_KEYS;
+// An opening is offered when all of these can fill a deck. Few people play
+// the King's Indian or the Slav below them, so a deck may leave the lower
+// ratings out; drillDeck.js then uses the next rating up.
+const REQUIRED_BANDS = DECK_BANDS.slice(DECK_BANDS.indexOf('1400-1600'));
 const DECK_POOL = 'blitz';
 const DECK_SIZE = 8;
 const MIN_MOVE_GAMES = 100;
@@ -132,18 +137,22 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
 /**
  * @param {{aggregates: object, openings: object[]}} args
  * @returns {Array<{v:1, slug:string, name:string, side:string, eco:string, bands:Object<string, object[]>}>}
- *   only openings whose every band has MIN_DECK_CARDS or more, so a visitor
- *   is never sent to a deck that turns out to be nearly empty at their rating.
+ *   only openings with MIN_DECK_CARDS or more at every REQUIRED_BANDS rating.
+ *   A rating with fewer is left out of `bands`, so a visitor is never sent to
+ *   a deck that turns out to be nearly empty.
  */
 function buildDrillDecks({ aggregates, openings }) {
   const families = familySlugs(aggregates);
   return openings
     .map((opening) => {
       const bands = {};
-      for (const band of DECK_BANDS) bands[band] = buildDeckForBand({ aggregates, families, opening, band });
+      for (const band of DECK_BANDS) {
+        const cards = buildDeckForBand({ aggregates, families, opening, band });
+        if (cards.length >= MIN_DECK_CARDS) bands[band] = cards;
+      }
       return { v: 1, slug: opening.slug, name: opening.name, side: opening.side, eco: opening.ecoHint, bands };
     })
-    .filter((deck) => DECK_BANDS.every((band) => deck.bands[band].length >= MIN_DECK_CARDS));
+    .filter((deck) => REQUIRED_BANDS.every((band) => deck.bands[band]));
 }
 
-module.exports = { buildDrillDecks, buildDeckForBand, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS };
+module.exports = { buildDrillDecks, buildDeckForBand, DECK_BANDS, REQUIRED_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS };

@@ -10,7 +10,6 @@
 
 const { absoluteUrl, lastChanged } = require('./site');
 const { escapeHtml } = require('./render');
-const { RATING_BANDS } = require('./processRepertoire');
 
 /**
  * Home page canonicalizes to the site root (https://.../) rather than
@@ -28,7 +27,7 @@ function sitemapUrlFor(file) {
  * redirect source must never appear in a sitemap -- mirrors how 404.html is
  * already filtered out below, rather than inventing a second mechanism.
  *
- * Computed here from RATING_BANDS x ['white','black'] using the SAME
+ * Computed here from OLD_REPERTOIRE_BANDS x ['white','black'] using the SAME
  * filename rule src/buildStatic.js's repertoireFileName() applies (strip
  * anything but word chars/hyphens from the band, "repertoire-<band>-<color>.html"),
  * rather than importing it from buildStatic.js -- that module already
@@ -41,8 +40,12 @@ function redirectStubFileName(band, color) {
   return `repertoire-${safeBand}-${color}.html`;
 }
 
+// The ratings the site had when those pages existed. A rating added since
+// never had such a page, so it needs no redirect.
+const OLD_REPERTOIRE_BANDS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
+
 const REDIRECT_STUBS = new Set([
-  ...Object.keys(RATING_BANDS).flatMap((band) => ['white', 'black'].map((color) => redirectStubFileName(band, color))),
+  ...OLD_REPERTOIRE_BANDS.flatMap((band) => ['white', 'black'].map((color) => redirectStubFileName(band, color))),
   // WS-1 (the WS-1 spec sections 3.2/3.3): player.html
   // now redirects to opening-report.html, italian-game-drill.html now
   // redirects to drill.html -- same "a redirect source must never appear
@@ -105,4 +108,5 @@ module.exports = {
   renderSitemapXml,
   robotsTxtContent,
   REDIRECT_STUBS,
+  OLD_REPERTOIRE_BANDS,
 };

@@ -24,6 +24,7 @@
  * committed data/rep/ shards), not passed in as a parameter.
  */
 
+const { bandLabel } = require('./ratingBands');
 const { escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead } = require('./render');
 const { renderBreadcrumb } = require('./renderContent');
 const { DRILL_CSS, CANDIDATE_TABLE_PLACEHOLDER } = require('./renderDrill');
@@ -209,7 +210,7 @@ function renderReferenceBandSection(bandEntry) {
       return `<h4>${displayName(opening.name)} (${escapeHtml(opening.eco)})</h4><ol>${lineItems}</ol>`;
     })
     .join('');
-  return `<h3>${escapeHtml(bandEntry.band)}</h3>${openingBlocks}`;
+  return `<h3>${escapeHtml(bandLabel(bandEntry.band))}</h3>${openingBlocks}`;
 }
 
 /**

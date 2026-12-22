@@ -1,11 +1,12 @@
 'use strict';
 
+const { atBand, bandLabel } = require('../ratingBands');
 const SLUG = 'scandinavian-defense-at-club-level';
 
 const meta = {
   slug: SLUG,
   title: 'The Scandinavian Defense at club level',
-  description: 'Is the Scandinavian Defense any good at club level? See how 1...d5 really scores for Black from 1400 to 2000+, and what White plays against it.',
+  description: 'Is the Scandinavian Defense any good at club level? See how 1...d5 really scores for Black from under 1200 to 2000+, and what White plays.',
   targetQuery: 'scandinavian defense at club level',
   related: ['scandinavian-defense', 'caro-kann-defense', 'french-defense'],
 };
@@ -21,8 +22,8 @@ function render(ctx) {
   const bandRows = model.bands
     .map((b) =>
       b.enoughData
-        ? `<tr><td>${escapeHtml(b.band)}</td><td>${b.games.toLocaleString()}</td><td>${formatPct(b.scoreForSide)}%</td></tr>`
-        : `<tr><td>${escapeHtml(b.band)}</td><td>${b.games.toLocaleString()}</td><td colspan="1">not enough games</td></tr>`
+        ? `<tr><td>${escapeHtml(bandLabel(b.band))}</td><td>${b.games.toLocaleString()}</td><td>${formatPct(b.scoreForSide)}%</td></tr>`
+        : `<tr><td>${escapeHtml(bandLabel(b.band))}</td><td>${b.games.toLocaleString()}</td><td colspan="1">not enough games</td></tr>`
     )
     .join('');
 
@@ -39,13 +40,13 @@ function render(ctx) {
     .join('');
 
   return `
-    <p>People love to call 1...d5 a beginner&rsquo;s mistake: it gives up the center, the queen moves twice. ${mainBand && mainBand.enoughData ? `<strong>In real games it scores ${formatPct(mainBand.scoreForSide)}% for Black at ${escapeHtml(model.defaultBand)}</strong>, where 50% is breaking even.` : 'Here is how it does in real games.'}</p>
+    <p>People love to call 1...d5 a beginner&rsquo;s mistake: it gives up the center, the queen moves twice. ${mainBand && mainBand.enoughData ? `<strong>In real games it scores ${formatPct(mainBand.scoreForSide)}% for Black ${escapeHtml(atBand(model.defaultBand))}</strong>, where 50% is breaking even.` : 'Here is how it does in real games.'}</p>
 
     <h2>How it scores at each rating</h2>
     ${wrapTable(`<table><caption class="sr-only">Scandinavian Defense score for Black by rating band</caption><thead><tr><th scope="col">Rating band</th><th scope="col">Games</th><th scope="col">Score for Black</th></tr></thead><tbody>${bandRows}</tbody></table>`, 'Scandinavian Defense score for Black by rating band')}
 
     ${position >= 0
-      ? `<p>That puts it <strong>#${position + 1} of ${rankedAtMain.length}</strong> among the Black openings we follow at ${escapeHtml(model.defaultBand)}. The gaps are small. <a href="openings.html">Compare them all &rarr;</a></p>`
+      ? `<p>That puts it <strong>#${position + 1} of ${rankedAtMain.length}</strong> among the Black openings we follow ${escapeHtml(atBand(model.defaultBand))}. The gaps are small. <a href="openings.html">Compare them all &rarr;</a></p>`
       : ''}
 
     <h2>What White tries most often</h2>

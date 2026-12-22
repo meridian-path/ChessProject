@@ -41,9 +41,10 @@
  *     wrong (test/leakAnalysis.test.js's job, not this file's).
  */
 
+const { atBand, bandLabel } = require('../ratingBands');
 const {
   isValidUsername, isValidChessComUsername, buildGameUrl, buildLeakAnalysis, buildLeakAnalysisFromChessCom,
-  encodeShareFragment, decodeShareFragment, inferRatingForPool, bandRangeFor,
+  encodeShareFragment, decodeShareFragment, inferRatingForPool, bandForPlayerRating,
 } = require('../leakAnalysis');
 const { parse: parseLeakReport } = require('../leakModel');
 const { lookup: bandLookup } = require('./bandData.client');
@@ -397,7 +398,7 @@ function formatSanLineFromUci(play) {
     });
   }
 
-  // The band-mismatch warning's own "Switch to the closer band" link:
+  // The band-mismatch warning's own "Compare with players at ..." link:
   // updates the site-wide band selector (writeBandState() also notifies the
   // header's own dropdown across bundles, so it stays in sync without this
   // function touching that DOM directly) and re-runs the report against the
@@ -434,7 +435,7 @@ function formatSanLineFromUci(play) {
     // 241 usable, 240 in coverage) read as "almost all, minus the odd one
     // out" instead of a contradiction (site-audit item: "caption math reads
     // contradictory").
-    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable for analysis, ${report.gamesInCoverage.toLocaleString()} of those reached data we have coverage for. ${escapeHtml(report.band)} band, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You cancelled the fetch early, so this is based on the games already retrieved.)' : ''}`;
+    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable for analysis, ${report.gamesInCoverage.toLocaleString()} of those reached data we have coverage for. ${escapeHtml(bandLabel(report.band))} band, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You cancelled the fetch early, so this is based on the games already retrieved.)' : ''}`;
 
     const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i)).join('');
 
@@ -446,7 +447,7 @@ function formatSanLineFromUci(play) {
     // itself, since comparing against a different band on purpose is a
     // legitimate use (a 1200 player curious what 2000+ looks like).
     const bandWarningHtml = bandWarning
-      ? `<p class="report-band-warning" role="alert">Heads up: your real ${escapeHtml(bandWarning.pool.replace('_', '/'))} rating looks like <strong>${bandWarning.rating.toLocaleString()}</strong>, but this report compares your play against the <strong>${escapeHtml(bandWarning.band)}</strong> band. <a href="#" data-band-warning-fix>Switch to the closer band</a> for a report that actually matches your level.</p>`
+      ? `<p class="report-band-warning" role="alert">Heads up: your real ${escapeHtml(bandWarning.pool.replace('_', '/'))} rating looks like <strong>${bandWarning.rating.toLocaleString()}</strong>, but this report compares you with players <strong>${escapeHtml(atBand(bandWarning.band))}</strong>. <a href="#" data-band-warning-fix>Compare with players ${escapeHtml(atBand(bandWarning.ownBand))}</a> for a report that matches your level.</p>`
       : '';
 
     // Rating history/recent games (renderPlayerHistorySection below) hits
@@ -469,7 +470,7 @@ function formatSanLineFromUci(play) {
       ${renderWatchList(watchList)}
       ${historySection}
     `);
-    if (bandWarning) wireBandWarningFix(resultEl, bandWarning.band, report);
+    if (bandWarning) wireBandWarningFix(resultEl, bandWarning.ownBand, report);
     wireLeakToggles(resultEl);
     wireShareButton(resultEl, report);
 
@@ -795,11 +796,9 @@ function formatSanLineFromUci(play) {
       if (!profile || !profile.perfs) return null;
       const rating = inferRatingForPool(profile.perfs, result.report.pool);
       if (rating == null) return null;
-      const range = bandRangeFor(result.report.band);
-      if (!range) return null;
-      const [min, max] = range;
-      if (rating >= min && rating < max) return null; // real match -- no warning
-      return { rating, band: result.report.band, pool: result.report.pool };
+      const ownBand = bandForPlayerRating(rating);
+      if (!ownBand || ownBand === result.report.band) return null; // real match -- no warning
+      return { rating, ownBand, band: result.report.band, pool: result.report.pool };
     })();
 
     renderSuccessScreen(result.report, result.watchList, { cancelled, bandWarning });

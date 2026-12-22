@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand, atBands, bandLabel } = require('./ratingBands');
 const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, renderHeader, renderFooter, renderBreadcrumb } = require('./render');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { renderLineDiagram } = require('./lineDiagram');
@@ -16,6 +17,7 @@ const MATCHUP_CSS = `
 .duel-table { margin: var(--space-4) 0 var(--space-3); border-top: 2px solid var(--color-text); }
 .duel-row { display: grid; grid-template-columns: 5.6rem 3.6rem minmax(0, 1fr) 3.6rem; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
 .duel-row svg { display: block; overflow: visible; }
+.duel-row b { white-space: nowrap; }
 .duel-row .is-ahead { font-weight: var(--weight-bold); }
 .duel-row span:last-child { text-align: right; }
 .duel-axis { stroke: var(--color-border-strong); stroke-width: 1; }
@@ -30,7 +32,7 @@ const MATCHUP_CSS = `
 .verdict h3 { margin: 0 0 var(--space-2); }
 .verdict p { margin: 0; }
 @media (min-width: 720px) { .verdict { grid-template-columns: 1fr 1fr; gap: var(--space-7); } }
-@media (max-width: 480px) { .duel-row { grid-template-columns: 4.9rem 3.1rem minmax(0, 1fr) 3.1rem; gap: var(--space-2); font-size: var(--text-sm); } }
+@media (max-width: 480px) { .duel-row { grid-template-columns: 5.2rem 3.1rem minmax(0, 1fr) 3.1rem; gap: var(--space-2); font-size: var(--text-sm); } }
 `;
 
 const LO = 43;
@@ -56,13 +58,13 @@ function answerText(a, b, short, bands) {
   const side = sideName(a.side);
   const clearA = bands.filter((r) => r.clear && r.a.score > r.b.score);
   const clearB = bands.filter((r) => r.clear && r.b.score > r.a.score);
-  const list = (rows) => rows.map((r) => r.band).join(' and ');
+  const list = (rows) => atBands(rows.map((r) => r.band));
   const main = bands.find((r) => r.band === '1600-1800') || bands[0];
-  const numbers = `At ${main.band}, ${side} scores ${formatPct(main.a.score)}% with the ${short[0]} and ${formatPct(main.b.score)}% with the ${short[1]}.`;
+  const numbers = `${atBand(main.band, true)}, ${side} scores ${formatPct(main.a.score)}% with the ${short[0]} and ${formatPct(main.b.score)}% with the ${short[1]}.`;
   if (clearA.length === 0 && clearB.length === 0) return `${numbers} The gap is within the margin of error at every rating, so results alone don’t separate them. Choose by the kind of game you like.`;
-  if (clearA.length > 0 && clearB.length > 0) return `${numbers} The ${short[0]} does clearly better at ${list(clearA)}, the ${short[1]} at ${list(clearB)}.`;
+  if (clearA.length > 0 && clearB.length > 0) return `${numbers} The ${short[0]} does clearly better ${list(clearA)}, the ${short[1]} ${list(clearB)}.`;
   const [winner, rows] = clearA.length > 0 ? [short[0], clearA] : [short[1], clearB];
-  return `${numbers} The ${winner} does clearly better at ${rows.length === bands.length ? 'every rating' : list(rows)}${rows.length === bands.length ? '.' : ', and elsewhere the gap is within the margin of error.'}`;
+  return `${numbers} The ${winner} does clearly better ${rows.length === bands.length ? 'at every rating' : list(rows)}${rows.length === bands.length ? '.' : ', and elsewhere the gap is within the margin of error.'}`;
 }
 
 function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
@@ -73,7 +75,7 @@ function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
   const bands = comparedBands(a, b);
   const main = bands.find((r) => r.band === '1600-1800') || bands[0];
   const description = main
-    ? `${shortA} or ${shortB}? ${sideName(a.side)} scores ${formatPct(main.a.score)}% with one and ${formatPct(main.b.score)}% with the other at ${main.band}. Results at every rating, and who each suits.`
+    ? `${shortA} or ${shortB}? ${sideName(a.side)} scores ${formatPct(main.a.score)}% with one and ${formatPct(main.b.score)}% with the other ${atBand(main.band)}. Results at every rating, and who each suits.`
     : `${shortA} or ${shortB}? What each one leads to, who it suits, and how it scores in real Lichess games.`;
   const crumbs = [{ label: 'Home', href: nav.home }, { label: 'Openings', href: nav.openings }, { label: `${shortA} vs ${shortB}`, href: file }];
   const flip = a.side === 'black';
@@ -88,7 +90,7 @@ function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
   const rows = bands.map((r) => {
     const aheadA = r.clear && r.a.score > r.b.score;
     const aheadB = r.clear && r.b.score > r.a.score;
-    return `<div class="duel-row"><b>${escapeHtml(r.band)}</b><span${aheadA ? ' class="is-ahead"' : ''}>${formatPct(r.a.score)}%</span><svg width="100%" height="30" aria-hidden="true" focusable="false"><line class="duel-axis" x1="0" x2="100%" y1="15" y2="15"/><line class="duel-axis" x1="50%" x2="50%" y1="4" y2="26"/><line class="duel-gap" x1="${x(r.a.score)}" x2="${x(r.b.score)}" y1="15" y2="15"/><circle class="duel-a" cx="${x(r.a.score)}" cy="15" r="9"/><circle class="duel-b" cx="${x(r.b.score)}" cy="15" r="9"/></svg><span${aheadB ? ' class="is-ahead"' : ''}>${formatPct(r.b.score)}%</span></div>`;
+    return `<div class="duel-row"><b>${escapeHtml(bandLabel(r.band))}</b><span${aheadA ? ' class="is-ahead"' : ''}>${formatPct(r.a.score)}%</span><svg width="100%" height="30" aria-hidden="true" focusable="false"><line class="duel-axis" x1="0" x2="100%" y1="15" y2="15"/><line class="duel-axis" x1="50%" x2="50%" y1="4" y2="26"/><line class="duel-gap" x1="${x(r.a.score)}" x2="${x(r.b.score)}" y1="15" y2="15"/><circle class="duel-a" cx="${x(r.a.score)}" cy="15" r="9"/><circle class="duel-b" cx="${x(r.b.score)}" cy="15" r="9"/></svg><span${aheadB ? ' class="is-ahead"' : ''}>${formatPct(r.b.score)}%</span></div>`;
   }).join('\n      ');
   const others = MATCHUPS.filter((m) => m !== matchup && [m.a, m.b].some((s) => s === matchup.a || s === matchup.b));
   const sheet = flip ? 'pink' : 'canary';

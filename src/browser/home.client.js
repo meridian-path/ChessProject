@@ -6,6 +6,7 @@
  * The rating is the one every other page remembers (bandState.client.js).
  */
 
+const { atBand } = require('../ratingBands');
 const { createPlayer } = require('./playLine');
 const { openingMarkSvg } = require('../openingMark');
 const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
@@ -48,7 +49,7 @@ function start() {
     const side = opening.side === 'white' ? 'White' : 'Black';
     caption.replaceChildren(
       text('strong', '', typographic(opening.name)),
-      document.createTextNode(`${opening.san}. ${at ? `${side} scores ${at[0].toFixed(1)}% over ${at[1].toLocaleString('en-US')} games at ${state.band}.` : `Too few games at ${state.band} to score it.`}`)
+      document.createTextNode(`${opening.san}. ${at ? `${side} scores ${at[0].toFixed(1)}% over ${at[1].toLocaleString('en-US')} games ${atBand(state.band)}.` : `Too few games ${atBand(state.band)} to score it.`}`)
     );
     open.href = opening.href;
     player.set(opening.line, { flip: opening.side === 'black', label: `${opening.name}: ${opening.san}` });

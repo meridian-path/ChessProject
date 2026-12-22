@@ -26,6 +26,7 @@
  * call.
  */
 
+const { atBand, bandLabel } = require('../ratingBands');
 const {
   createRepertoire,
   nodeAtPath,
@@ -577,10 +578,9 @@ const { Chess } = require('chess.js');
     h4.textContent = 'Past the band data';
     div.appendChild(h4);
     const p = document.createElement('p');
-    const bandLabel = current.band;
     p.textContent = lastLookup
-      ? `Fewer than the tracked minimum games at ${bandLabel} reach this position. At the position just before it, ${lastLookup.games.toLocaleString()} games were tracked (${lastLookup.retrieved || 'date unknown'}).`
-      : `Fewer than the tracked minimum games at ${bandLabel} reach this position.`;
+      ? `Fewer than the tracked minimum games ${atBand(current.band)} reach this position. At the position just before it, ${lastLookup.games.toLocaleString()} games were tracked (${lastLookup.retrieved || 'date unknown'}).`
+      : `Fewer than the tracked minimum games ${atBand(current.band)} reach this position.`;
     div.appendChild(p);
     const p2 = document.createElement('p');
     p2.textContent = 'This is fine. Keep building your repertoire from your own knowledge. You can still play moves on the board.';
@@ -646,7 +646,7 @@ const { Chess } = require('chess.js');
 
     const provenance = document.createElement('p');
     provenance.className = 'rb-provenance';
-    provenance.textContent = `${result.games.toLocaleString()} games at ${current.band} (${current.pool}), retrieved ${result.retrieved || 'unknown date'}.`;
+    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)} (${current.pool}), retrieved ${result.retrieved || 'unknown date'}.`;
 
     bandTableWrapper.replaceChildren(table, provenance);
   }
@@ -672,7 +672,7 @@ const { Chess } = require('chess.js');
       nameEl.textContent = rep.name;
       const metaLine = document.createElement('div');
       metaLine.className = 'rb-saved-item-meta';
-      metaLine.textContent = `${rep.side === 'white' ? 'White' : 'Black'} · ${rep.band} · ${countNodes(rep.root)} moves`;
+      metaLine.textContent = `${rep.side === 'white' ? 'White' : 'Black'} · ${bandLabel(rep.band)} · ${countNodes(rep.root)} moves`;
       meta.appendChild(nameEl);
       meta.appendChild(metaLine);
 
@@ -877,7 +877,7 @@ const { Chess } = require('chess.js');
       ? ` (${parsed.result.skippedVariations} variation${parsed.result.skippedVariations === 1 ? '' : 's'} could not be recovered and ${parsed.result.skippedVariations === 1 ? 'was' : 'were'} skipped)`
       : '';
     importSummaryEl.textContent = parsed.kind === 'pack'
-      ? `Read "${parsed.result.title}" -- ${moveCount} move${moveCount === 1 ? '' : 's'}, ${parsed.result.side} to prepare, band ${parsed.result.band || 'not specified'}.${skippedNote}`
+      ? `Read "${parsed.result.title}" -- ${moveCount} move${moveCount === 1 ? '' : 's'}, ${parsed.result.side} to prepare, band ${parsed.result.band ? bandLabel(parsed.result.band) : 'not specified'}.${skippedNote}`
       : `Read ${moveCount} move${moveCount === 1 ? '' : 's'} from the PGN.${skippedNote}`;
     setImportStatus('idle', '');
 

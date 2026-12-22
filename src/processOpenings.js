@@ -301,7 +301,7 @@ function buildOpeningModel({
   // it needs is a property of the position lookup itself (band+pool+posKey,
   // see aggregateSource.js's explorerShapedResponse), not something only the
   // default-band fetch produces, so this costs zero extra Explorer calls:
-  // bandResponses already holds all 4 bands (fetchOpeningData fetches them
+  // bandResponses already holds every band (fetchOpeningData fetches them
   // for the existing per-band comparison table). No punishingReply here --
   // that needs one more conditional fetch per band, left as a disclosed
   // future enhancement rather than built now (see the mistakes-by-band guide

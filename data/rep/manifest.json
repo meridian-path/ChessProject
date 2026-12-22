@@ -1,7 +1,7 @@
 {
   "v": 1,
-  "generatedAt": "2026-08-16T03:12:35.578Z",
-  "retrieved": "2026-08-16",
+  "generatedAt": "2026-12-22T17:51:43.243Z",
+  "retrieved": "2026-12-22",
   "pool": "blitz",
   "source": "lichess-opening-explorer",
   "thresholds": {
@@ -12,91 +12,339 @@
   },
   "bands": [
     {
+      "band": "u1200",
+      "positions": 104,
+      "bytes": 33414,
+      "shards": [
+        {
+          "file": "u1200/root.json",
+          "shardKey": "root",
+          "positions": 47,
+          "bytes": 14390
+        },
+        {
+          "file": "u1200/e2e4-e7e5.json",
+          "shardKey": "e2e4-e7e5",
+          "positions": 9,
+          "bytes": 2870
+        },
+        {
+          "file": "u1200/e2e4-d7d5.json",
+          "shardKey": "e2e4-d7d5",
+          "positions": 5,
+          "bytes": 1592
+        },
+        {
+          "file": "u1200/d2d4-d7d5.json",
+          "shardKey": "d2d4-d7d5",
+          "positions": 7,
+          "bytes": 2239
+        },
+        {
+          "file": "u1200/e2e4-c7c5.json",
+          "shardKey": "e2e4-c7c5",
+          "positions": 4,
+          "bytes": 1302
+        },
+        {
+          "file": "u1200/e2e4-e7e6.json",
+          "shardKey": "e2e4-e7e6",
+          "positions": 5,
+          "bytes": 1607
+        },
+        {
+          "file": "u1200/e2e4-c7c6.json",
+          "shardKey": "e2e4-c7c6",
+          "positions": 4,
+          "bytes": 1263
+        },
+        {
+          "file": "u1200/d2d4-e7e5.json",
+          "shardKey": "d2d4-e7e5",
+          "positions": 1,
+          "bytes": 425
+        },
+        {
+          "file": "u1200/e2e4-d7d6.json",
+          "shardKey": "e2e4-d7d6",
+          "positions": 3,
+          "bytes": 1014
+        },
+        {
+          "file": "u1200/e2e4-b8c6.json",
+          "shardKey": "e2e4-b8c6",
+          "positions": 2,
+          "bytes": 703
+        },
+        {
+          "file": "u1200/d2d4-g8f6.json",
+          "shardKey": "d2d4-g8f6",
+          "positions": 5,
+          "bytes": 1552
+        },
+        {
+          "file": "u1200/e2e4-g8f6.json",
+          "shardKey": "e2e4-g8f6",
+          "positions": 1,
+          "bytes": 412
+        },
+        {
+          "file": "u1200/d2d4-e7e6.json",
+          "shardKey": "d2d4-e7e6",
+          "positions": 3,
+          "bytes": 1001
+        },
+        {
+          "file": "u1200/e2e4-g7g6.json",
+          "shardKey": "e2e4-g7g6",
+          "positions": 2,
+          "bytes": 695
+        },
+        {
+          "file": "u1200/g2g3-e7e5.json",
+          "shardKey": "g2g3-e7e5",
+          "positions": 1,
+          "bytes": 416
+        },
+        {
+          "file": "u1200/c2c4-e7e5.json",
+          "shardKey": "c2c4-e7e5",
+          "positions": 1,
+          "bytes": 419
+        },
+        {
+          "file": "u1200/e2e4-b7b6.json",
+          "shardKey": "e2e4-b7b6",
+          "positions": 2,
+          "bytes": 690
+        },
+        {
+          "file": "u1200/b2b3-e7e5.json",
+          "shardKey": "b2b3-e7e5",
+          "positions": 1,
+          "bytes": 413
+        },
+        {
+          "file": "u1200/e2e3-e7e5.json",
+          "shardKey": "e2e3-e7e5",
+          "positions": 1,
+          "bytes": 411
+        }
+      ]
+    },
+    {
+      "band": "1200-1400",
+      "positions": 93,
+      "bytes": 30235,
+      "shards": [
+        {
+          "file": "1200-1400/root.json",
+          "shardKey": "root",
+          "positions": 43,
+          "bytes": 13405
+        },
+        {
+          "file": "1200-1400/e2e4-e7e5.json",
+          "shardKey": "e2e4-e7e5",
+          "positions": 8,
+          "bytes": 2598
+        },
+        {
+          "file": "1200-1400/e2e4-d7d5.json",
+          "shardKey": "e2e4-d7d5",
+          "positions": 4,
+          "bytes": 1224
+        },
+        {
+          "file": "1200-1400/d2d4-d7d5.json",
+          "shardKey": "d2d4-d7d5",
+          "positions": 6,
+          "bytes": 1938
+        },
+        {
+          "file": "1200-1400/e2e4-c7c5.json",
+          "shardKey": "e2e4-c7c5",
+          "positions": 5,
+          "bytes": 1594
+        },
+        {
+          "file": "1200-1400/e2e4-e7e6.json",
+          "shardKey": "e2e4-e7e6",
+          "positions": 4,
+          "bytes": 1339
+        },
+        {
+          "file": "1200-1400/e2e4-c7c6.json",
+          "shardKey": "e2e4-c7c6",
+          "positions": 4,
+          "bytes": 1188
+        },
+        {
+          "file": "1200-1400/d2d4-e7e5.json",
+          "shardKey": "d2d4-e7e5",
+          "positions": 1,
+          "bytes": 433
+        },
+        {
+          "file": "1200-1400/e2e4-d7d6.json",
+          "shardKey": "e2e4-d7d6",
+          "positions": 2,
+          "bytes": 731
+        },
+        {
+          "file": "1200-1400/d2d4-g8f6.json",
+          "shardKey": "d2d4-g8f6",
+          "positions": 4,
+          "bytes": 1306
+        },
+        {
+          "file": "1200-1400/e2e4-g7g6.json",
+          "shardKey": "e2e4-g7g6",
+          "positions": 2,
+          "bytes": 672
+        },
+        {
+          "file": "1200-1400/d2d4-e7e6.json",
+          "shardKey": "d2d4-e7e6",
+          "positions": 3,
+          "bytes": 1020
+        },
+        {
+          "file": "1200-1400/c2c4-e7e5.json",
+          "shardKey": "c2c4-e7e5",
+          "positions": 1,
+          "bytes": 424
+        },
+        {
+          "file": "1200-1400/e2e4-b8c6.json",
+          "shardKey": "e2e4-b8c6",
+          "positions": 1,
+          "bytes": 427
+        },
+        {
+          "file": "1200-1400/e2e4-b7b6.json",
+          "shardKey": "e2e4-b7b6",
+          "positions": 2,
+          "bytes": 666
+        },
+        {
+          "file": "1200-1400/g2g3-e7e5.json",
+          "shardKey": "g2g3-e7e5",
+          "positions": 1,
+          "bytes": 425
+        },
+        {
+          "file": "1200-1400/b2b3-e7e5.json",
+          "shardKey": "b2b3-e7e5",
+          "positions": 1,
+          "bytes": 423
+        },
+        {
+          "file": "1200-1400/g2g3-d7d5.json",
+          "shardKey": "g2g3-d7d5",
+          "positions": 1,
+          "bytes": 422
+        }
+      ]
+    },
+    {
       "band": "1400-1600",
-      "positions": 89,
-      "bytes": 28485,
+      "positions": 121,
+      "bytes": 39407,
       "shards": [
         {
           "file": "1400-1600/root.json",
           "shardKey": "root",
-          "positions": 41,
-          "bytes": 12621
+          "positions": 51,
+          "bytes": 15708
         },
         {
           "file": "1400-1600/e2e4-e7e5.json",
           "shardKey": "e2e4-e7e5",
-          "positions": 6,
-          "bytes": 1974
+          "positions": 9,
+          "bytes": 2896
         },
         {
           "file": "1400-1600/e2e4-d7d5.json",
           "shardKey": "e2e4-d7d5",
-          "positions": 3,
-          "bytes": 974
+          "positions": 4,
+          "bytes": 1211
         },
         {
           "file": "1400-1600/e2e4-c7c5.json",
           "shardKey": "e2e4-c7c5",
-          "positions": 6,
-          "bytes": 1764
+          "positions": 7,
+          "bytes": 2203
         },
         {
           "file": "1400-1600/d2d4-d7d5.json",
           "shardKey": "d2d4-d7d5",
-          "positions": 6,
-          "bytes": 1964
+          "positions": 7,
+          "bytes": 2276
         },
         {
           "file": "1400-1600/e2e4-e7e6.json",
           "shardKey": "e2e4-e7e6",
-          "positions": 4,
-          "bytes": 1329
+          "positions": 5,
+          "bytes": 1653
         },
         {
           "file": "1400-1600/e2e4-c7c6.json",
           "shardKey": "e2e4-c7c6",
-          "positions": 4,
-          "bytes": 1104
+          "positions": 5,
+          "bytes": 1505
         },
         {
           "file": "1400-1600/d2d4-e7e5.json",
           "shardKey": "d2d4-e7e5",
-          "positions": 1,
-          "bytes": 431
+          "positions": 2,
+          "bytes": 724
         },
         {
           "file": "1400-1600/d2d4-g8f6.json",
           "shardKey": "d2d4-g8f6",
-          "positions": 4,
-          "bytes": 1221
+          "positions": 5,
+          "bytes": 1595
         },
         {
           "file": "1400-1600/e2e4-d7d6.json",
           "shardKey": "e2e4-d7d6",
-          "positions": 2,
-          "bytes": 730
-        },
-        {
-          "file": "1400-1600/d2d4-e7e6.json",
-          "shardKey": "d2d4-e7e6",
           "positions": 3,
-          "bytes": 1012
+          "bytes": 1028
         },
         {
           "file": "1400-1600/e2e4-g7g6.json",
           "shardKey": "e2e4-g7g6",
           "positions": 2,
-          "bytes": 708
+          "bytes": 709
+        },
+        {
+          "file": "1400-1600/d2d4-e7e6.json",
+          "shardKey": "d2d4-e7e6",
+          "positions": 4,
+          "bytes": 1325
+        },
+        {
+          "file": "1400-1600/c2c4-e7e5.json",
+          "shardKey": "c2c4-e7e5",
+          "positions": 1,
+          "bytes": 430
         },
         {
           "file": "1400-1600/e2e4-b7b6.json",
           "shardKey": "e2e4-b7b6",
           "positions": 2,
-          "bytes": 565
+          "bytes": 648
         },
         {
-          "file": "1400-1600/c2c4-e7e5.json",
-          "shardKey": "c2c4-e7e5",
+          "file": "1400-1600/g2g3-d7d5.json",
+          "shardKey": "g2g3-d7d5",
+          "positions": 1,
+          "bytes": 427
+        },
+        {
+          "file": "1400-1600/g2g3-e7e5.json",
+          "shardKey": "g2g3-e7e5",
           "positions": 1,
           "bytes": 426
         },
@@ -104,448 +352,610 @@
           "file": "1400-1600/b2b3-e7e5.json",
           "shardKey": "b2b3-e7e5",
           "positions": 1,
-          "bytes": 420
+          "bytes": 423
         },
         {
-          "file": "1400-1600/g2g3-d7d5.json",
-          "shardKey": "g2g3-d7d5",
-          "positions": 1,
-          "bytes": 422
+          "file": "1400-1600/e2e4-b8c6.json",
+          "shardKey": "e2e4-b8c6",
+          "positions": 2,
+          "bytes": 716
         },
         {
-          "file": "1400-1600/g2g3-e7e5.json",
-          "shardKey": "g2g3-e7e5",
+          "file": "1400-1600/d2d4-c7c6.json",
+          "shardKey": "d2d4-c7c6",
           "positions": 1,
-          "bytes": 422
+          "bytes": 421
+        },
+        {
+          "file": "1400-1600/f2f4-d7d5.json",
+          "shardKey": "f2f4-d7d5",
+          "positions": 1,
+          "bytes": 425
         },
         {
           "file": "1400-1600/d2d4-g7g6.json",
           "shardKey": "d2d4-g7g6",
+          "positions": 2,
+          "bytes": 646
+        },
+        {
+          "file": "1400-1600/e2e4-g8f6.json",
+          "shardKey": "e2e4-g8f6",
           "positions": 1,
-          "bytes": 398
+          "bytes": 321
+        },
+        {
+          "file": "1400-1600/b2b3-d7d5.json",
+          "shardKey": "b2b3-d7d5",
+          "positions": 1,
+          "bytes": 426
+        },
+        {
+          "file": "1400-1600/d2d4-d7d6.json",
+          "shardKey": "d2d4-d7d6",
+          "positions": 1,
+          "bytes": 424
+        },
+        {
+          "file": "1400-1600/d2d4-c7c5.json",
+          "shardKey": "d2d4-c7c5",
+          "positions": 1,
+          "bytes": 420
+        },
+        {
+          "file": "1400-1600/b2b4-e7e5.json",
+          "shardKey": "b2b4-e7e5",
+          "positions": 1,
+          "bytes": 421
         }
       ]
     },
     {
       "band": "1600-1800",
-      "positions": 104,
-      "bytes": 33208,
+      "positions": 119,
+      "bytes": 39351,
       "shards": [
         {
           "file": "1600-1800/root.json",
           "shardKey": "root",
-          "positions": 47,
-          "bytes": 14225
+          "positions": 51,
+          "bytes": 15960
         },
         {
           "file": "1600-1800/e2e4-e7e5.json",
           "shardKey": "e2e4-e7e5",
           "positions": 6,
-          "bytes": 1973
+          "bytes": 2005
         },
         {
           "file": "1600-1800/e2e4-c7c5.json",
           "shardKey": "e2e4-c7c5",
           "positions": 7,
-          "bytes": 2009
+          "bytes": 2185
         },
         {
           "file": "1600-1800/e2e4-d7d5.json",
           "shardKey": "e2e4-d7d5",
           "positions": 3,
-          "bytes": 1019
+          "bytes": 1020
         },
         {
           "file": "1600-1800/d2d4-d7d5.json",
           "shardKey": "d2d4-d7d5",
-          "positions": 6,
-          "bytes": 1962
+          "positions": 7,
+          "bytes": 2310
         },
         {
           "file": "1600-1800/e2e4-e7e6.json",
           "shardKey": "e2e4-e7e6",
           "positions": 5,
-          "bytes": 1621
+          "bytes": 1659
         },
         {
           "file": "1600-1800/e2e4-c7c6.json",
           "shardKey": "e2e4-c7c6",
           "positions": 5,
-          "bytes": 1401
+          "bytes": 1493
         },
         {
           "file": "1600-1800/d2d4-g8f6.json",
           "shardKey": "d2d4-g8f6",
           "positions": 5,
-          "bytes": 1548
+          "bytes": 1634
         },
         {
           "file": "1600-1800/e2e4-d7d6.json",
           "shardKey": "e2e4-d7d6",
           "positions": 2,
-          "bytes": 728
+          "bytes": 740
         },
         {
           "file": "1600-1800/d2d4-e7e5.json",
           "shardKey": "d2d4-e7e5",
           "positions": 1,
-          "bytes": 428
+          "bytes": 433
         },
         {
           "file": "1600-1800/e2e4-g7g6.json",
           "shardKey": "e2e4-g7g6",
           "positions": 2,
-          "bytes": 688
+          "bytes": 710
         },
         {
           "file": "1600-1800/d2d4-e7e6.json",
           "shardKey": "d2d4-e7e6",
-          "positions": 3,
-          "bytes": 1021
-        },
-        {
-          "file": "1600-1800/e2e4-b7b6.json",
-          "shardKey": "e2e4-b7b6",
-          "positions": 2,
-          "bytes": 625
+          "positions": 4,
+          "bytes": 1332
         },
         {
           "file": "1600-1800/c2c4-e7e5.json",
           "shardKey": "c2c4-e7e5",
           "positions": 1,
-          "bytes": 427
+          "bytes": 430
+        },
+        {
+          "file": "1600-1800/e2e4-b7b6.json",
+          "shardKey": "e2e4-b7b6",
+          "positions": 2,
+          "bytes": 689
         },
         {
           "file": "1600-1800/g2g3-d7d5.json",
           "shardKey": "g2g3-d7d5",
           "positions": 1,
-          "bytes": 424
+          "bytes": 428
         },
         {
           "file": "1600-1800/d2d4-g7g6.json",
           "shardKey": "d2d4-g7g6",
-          "positions": 1,
-          "bytes": 318
-        },
-        {
-          "file": "1600-1800/b2b3-e7e5.json",
-          "shardKey": "b2b3-e7e5",
-          "positions": 1,
-          "bytes": 419
+          "positions": 2,
+          "bytes": 645
         },
         {
           "file": "1600-1800/d2d4-c7c6.json",
           "shardKey": "d2d4-c7c6",
           "positions": 1,
-          "bytes": 360
-        },
-        {
-          "file": "1600-1800/d2d4-c7c5.json",
-          "shardKey": "d2d4-c7c5",
-          "positions": 1,
-          "bytes": 420
-        },
-        {
-          "file": "1600-1800/e2e4-g8f6.json",
-          "shardKey": "e2e4-g8f6",
-          "positions": 1,
-          "bytes": 319
-        },
-        {
-          "file": "1600-1800/b2b3-d7d5.json",
-          "shardKey": "b2b3-d7d5",
-          "positions": 1,
-          "bytes": 424
+          "bytes": 423
         },
         {
           "file": "1600-1800/f2f4-d7d5.json",
           "shardKey": "f2f4-d7d5",
           "positions": 1,
+          "bytes": 426
+        },
+        {
+          "file": "1600-1800/e2e4-g8f6.json",
+          "shardKey": "e2e4-g8f6",
+          "positions": 2,
+          "bytes": 593
+        },
+        {
+          "file": "1600-1800/b2b3-e7e5.json",
+          "shardKey": "b2b3-e7e5",
+          "positions": 1,
+          "bytes": 427
+        },
+        {
+          "file": "1600-1800/b2b3-d7d5.json",
+          "shardKey": "b2b3-d7d5",
+          "positions": 1,
+          "bytes": 428
+        },
+        {
+          "file": "1600-1800/g2g3-e7e5.json",
+          "shardKey": "g2g3-e7e5",
+          "positions": 1,
           "bytes": 425
+        },
+        {
+          "file": "1600-1800/e2e4-b8c6.json",
+          "shardKey": "e2e4-b8c6",
+          "positions": 2,
+          "bytes": 678
+        },
+        {
+          "file": "1600-1800/d2d4-c7c5.json",
+          "shardKey": "d2d4-c7c5",
+          "positions": 1,
+          "bytes": 424
         },
         {
           "file": "1600-1800/d2d4-d7d6.json",
           "shardKey": "d2d4-d7d6",
           "positions": 1,
-          "bytes": 424
+          "bytes": 425
+        },
+        {
+          "file": "1600-1800/c2c4-g8f6.json",
+          "shardKey": "c2c4-g8f6",
+          "positions": 1,
+          "bytes": 385
+        },
+        {
+          "file": "1600-1800/c2c4-d7d5.json",
+          "shardKey": "c2c4-d7d5",
+          "positions": 1,
+          "bytes": 300
+        },
+        {
+          "file": "1600-1800/c2c4-c7c5.json",
+          "shardKey": "c2c4-c7c5",
+          "positions": 1,
+          "bytes": 404
+        },
+        {
+          "file": "1600-1800/d2d4-f7f5.json",
+          "shardKey": "d2d4-f7f5",
+          "positions": 1,
+          "bytes": 340
         }
       ]
     },
     {
       "band": "1800-2000",
-      "positions": 96,
-      "bytes": 30420,
+      "positions": 125,
+      "bytes": 40026,
       "shards": [
         {
           "file": "1800-2000/root.json",
           "shardKey": "root",
-          "positions": 42,
-          "bytes": 12829
+          "positions": 54,
+          "bytes": 16380
         },
         {
           "file": "1800-2000/e2e4-e7e5.json",
           "shardKey": "e2e4-e7e5",
-          "positions": 5,
-          "bytes": 1623
+          "positions": 6,
+          "bytes": 1974
         },
         {
           "file": "1800-2000/e2e4-c7c5.json",
           "shardKey": "e2e4-c7c5",
-          "positions": 6,
-          "bytes": 1703
+          "positions": 7,
+          "bytes": 2086
         },
         {
           "file": "1800-2000/e2e4-d7d5.json",
           "shardKey": "e2e4-d7d5",
-          "positions": 3,
-          "bytes": 893
+          "positions": 4,
+          "bytes": 1195
         },
         {
           "file": "1800-2000/d2d4-d7d5.json",
           "shardKey": "d2d4-d7d5",
-          "positions": 6,
-          "bytes": 1865
+          "positions": 7,
+          "bytes": 2256
         },
         {
           "file": "1800-2000/e2e4-e7e6.json",
           "shardKey": "e2e4-e7e6",
           "positions": 4,
-          "bytes": 1322
+          "bytes": 1341
         },
         {
           "file": "1800-2000/e2e4-c7c6.json",
           "shardKey": "e2e4-c7c6",
-          "positions": 4,
-          "bytes": 1115
+          "positions": 5,
+          "bytes": 1490
         },
         {
           "file": "1800-2000/d2d4-g8f6.json",
           "shardKey": "d2d4-g8f6",
-          "positions": 5,
-          "bytes": 1488
+          "positions": 6,
+          "bytes": 1886
         },
         {
           "file": "1800-2000/e2e4-d7d6.json",
           "shardKey": "e2e4-d7d6",
           "positions": 2,
-          "bytes": 727
-        },
-        {
-          "file": "1800-2000/d2d4-e7e6.json",
-          "shardKey": "d2d4-e7e6",
-          "positions": 3,
-          "bytes": 1020
+          "bytes": 742
         },
         {
           "file": "1800-2000/e2e4-g7g6.json",
           "shardKey": "e2e4-g7g6",
           "positions": 2,
-          "bytes": 667
+          "bytes": 631
+        },
+        {
+          "file": "1800-2000/d2d4-e7e6.json",
+          "shardKey": "d2d4-e7e6",
+          "positions": 3,
+          "bytes": 1030
         },
         {
           "file": "1800-2000/d2d4-e7e5.json",
           "shardKey": "d2d4-e7e5",
           "positions": 1,
-          "bytes": 409
+          "bytes": 431
         },
         {
           "file": "1800-2000/c2c4-e7e5.json",
           "shardKey": "c2c4-e7e5",
           "positions": 1,
-          "bytes": 427
-        },
-        {
-          "file": "1800-2000/e2e4-b7b6.json",
-          "shardKey": "e2e4-b7b6",
-          "positions": 1,
-          "bytes": 398
+          "bytes": 430
         },
         {
           "file": "1800-2000/e2e4-g8f6.json",
           "shardKey": "e2e4-g8f6",
           "positions": 2,
-          "bytes": 589
+          "bytes": 554
         },
         {
-          "file": "1800-2000/c2c4-g8f6.json",
-          "shardKey": "c2c4-g8f6",
-          "positions": 1,
-          "bytes": 426
+          "file": "1800-2000/e2e4-b7b6.json",
+          "shardKey": "e2e4-b7b6",
+          "positions": 2,
+          "bytes": 586
         },
         {
           "file": "1800-2000/d2d4-c7c6.json",
           "shardKey": "d2d4-c7c6",
-          "positions": 1,
-          "bytes": 301
+          "positions": 2,
+          "bytes": 711
         },
         {
           "file": "1800-2000/d2d4-c7c5.json",
           "shardKey": "d2d4-c7c5",
           "positions": 1,
-          "bytes": 383
+          "bytes": 426
         },
         {
           "file": "1800-2000/d2d4-g7g6.json",
           "shardKey": "d2d4-g7g6",
-          "positions": 1,
-          "bytes": 359
+          "positions": 2,
+          "bytes": 645
         },
         {
-          "file": "1800-2000/g2g3-d7d5.json",
-          "shardKey": "g2g3-d7d5",
+          "file": "1800-2000/c2c4-g8f6.json",
+          "shardKey": "c2c4-g8f6",
           "positions": 1,
-          "bytes": 422
+          "bytes": 410
         },
         {
           "file": "1800-2000/f2f4-d7d5.json",
           "shardKey": "f2f4-d7d5",
           "positions": 1,
-          "bytes": 424
+          "bytes": 427
         },
         {
           "file": "1800-2000/d2d4-d7d6.json",
           "shardKey": "d2d4-d7d6",
+          "positions": 2,
+          "bytes": 721
+        },
+        {
+          "file": "1800-2000/g2g3-d7d5.json",
+          "shardKey": "g2g3-d7d5",
           "positions": 1,
-          "bytes": 423
+          "bytes": 426
         },
         {
           "file": "1800-2000/e2e4-b8c6.json",
           "shardKey": "e2e4-b8c6",
           "positions": 2,
-          "bytes": 607
+          "bytes": 636
+        },
+        {
+          "file": "1800-2000/g1f3-d7d5.json",
+          "shardKey": "g1f3-d7d5",
+          "positions": 2,
+          "bytes": 678
+        },
+        {
+          "file": "1800-2000/b2b3-d7d5.json",
+          "shardKey": "b2b3-d7d5",
+          "positions": 1,
+          "bytes": 425
+        },
+        {
+          "file": "1800-2000/c2c4-c7c5.json",
+          "shardKey": "c2c4-c7c5",
+          "positions": 1,
+          "bytes": 346
+        },
+        {
+          "file": "1800-2000/b2b3-e7e5.json",
+          "shardKey": "b2b3-e7e5",
+          "positions": 1,
+          "bytes": 422
+        },
+        {
+          "file": "1800-2000/d2d4-f7f5.json",
+          "shardKey": "d2d4-f7f5",
+          "positions": 1,
+          "bytes": 320
+        },
+        {
+          "file": "1800-2000/c2c4-e7e6.json",
+          "shardKey": "c2c4-e7e6",
+          "positions": 1,
+          "bytes": 421
         }
       ]
     },
     {
       "band": "2000+",
-      "positions": 79,
-      "bytes": 24562,
+      "positions": 113,
+      "bytes": 35002,
       "shards": [
         {
           "file": "2000+/root.json",
           "shardKey": "root",
-          "positions": 37,
-          "bytes": 11150
+          "positions": 49,
+          "bytes": 14378
         },
         {
           "file": "2000+/e2e4-c7c5.json",
           "shardKey": "e2e4-c7c5",
-          "positions": 5,
-          "bytes": 1306
+          "positions": 6,
+          "bytes": 1715
         },
         {
           "file": "2000+/e2e4-e7e5.json",
           "shardKey": "e2e4-e7e5",
           "positions": 5,
-          "bytes": 1470
+          "bytes": 1526
         },
         {
           "file": "2000+/d2d4-g8f6.json",
           "shardKey": "d2d4-g8f6",
-          "positions": 5,
-          "bytes": 1510
-        },
-        {
-          "file": "2000+/e2e4-e7e6.json",
-          "shardKey": "e2e4-e7e6",
-          "positions": 2,
-          "bytes": 722
+          "positions": 6,
+          "bytes": 1850
         },
         {
           "file": "2000+/d2d4-d7d5.json",
           "shardKey": "d2d4-d7d5",
+          "positions": 6,
+          "bytes": 1839
+        },
+        {
+          "file": "2000+/e2e4-e7e6.json",
+          "shardKey": "e2e4-e7e6",
           "positions": 4,
-          "bytes": 1334
+          "bytes": 1265
         },
         {
           "file": "2000+/e2e4-c7c6.json",
           "shardKey": "e2e4-c7c6",
-          "positions": 3,
-          "bytes": 721
+          "positions": 4,
+          "bytes": 1051
         },
         {
           "file": "2000+/e2e4-d7d5.json",
           "shardKey": "e2e4-d7d5",
-          "positions": 1,
-          "bytes": 364
+          "positions": 2,
+          "bytes": 539
         },
         {
           "file": "2000+/e2e4-d7d6.json",
           "shardKey": "e2e4-d7d6",
-          "positions": 1,
-          "bytes": 425
-        },
-        {
-          "file": "2000+/d2d4-e7e6.json",
-          "shardKey": "d2d4-e7e6",
           "positions": 2,
-          "bytes": 715
+          "bytes": 728
         },
         {
           "file": "2000+/e2e4-g7g6.json",
           "shardKey": "e2e4-g7g6",
           "positions": 1,
-          "bytes": 398
+          "bytes": 402
         },
         {
           "file": "2000+/e2e4-g8f6.json",
           "shardKey": "e2e4-g8f6",
           "positions": 2,
-          "bytes": 504
+          "bytes": 490
+        },
+        {
+          "file": "2000+/d2d4-e7e6.json",
+          "shardKey": "d2d4-e7e6",
+          "positions": 2,
+          "bytes": 727
         },
         {
           "file": "2000+/c2c4-g8f6.json",
           "shardKey": "c2c4-g8f6",
           "positions": 1,
-          "bytes": 363
+          "bytes": 409
         },
         {
           "file": "2000+/c2c4-e7e5.json",
           "shardKey": "c2c4-e7e5",
           "positions": 1,
-          "bytes": 421
-        },
-        {
-          "file": "2000+/g1f3-d7d5.json",
-          "shardKey": "g1f3-d7d5",
-          "positions": 1,
-          "bytes": 421
+          "bytes": 427
         },
         {
           "file": "2000+/d2d4-c7c5.json",
           "shardKey": "d2d4-c7c5",
           "positions": 1,
-          "bytes": 418
+          "bytes": 383
         },
         {
-          "file": "2000+/d2d4-e7e5.json",
-          "shardKey": "d2d4-e7e5",
-          "positions": 1,
-          "bytes": 316
+          "file": "2000+/g1f3-d7d5.json",
+          "shardKey": "g1f3-d7d5",
+          "positions": 2,
+          "bytes": 641
         },
         {
           "file": "2000+/g1f3-g8f6.json",
           "shardKey": "g1f3-g8f6",
           "positions": 2,
-          "bytes": 606
+          "bytes": 662
+        },
+        {
+          "file": "2000+/d2d4-c7c6.json",
+          "shardKey": "d2d4-c7c6",
+          "positions": 2,
+          "bytes": 607
         },
         {
           "file": "2000+/d2d4-d7d6.json",
           "shardKey": "d2d4-d7d6",
           "positions": 2,
-          "bytes": 708
+          "bytes": 716
         },
         {
-          "file": "2000+/d2d4-c7c6.json",
-          "shardKey": "d2d4-c7c6",
+          "file": "2000+/d2d4-e7e5.json",
+          "shardKey": "d2d4-e7e5",
           "positions": 1,
-          "bytes": 356
+          "bytes": 359
+        },
+        {
+          "file": "2000+/e2e4-b8c6.json",
+          "shardKey": "e2e4-b8c6",
+          "positions": 2,
+          "bytes": 629
         },
         {
           "file": "2000+/d2d4-g7g6.json",
           "shardKey": "d2d4-g7g6",
+          "positions": 2,
+          "bytes": 581
+        },
+        {
+          "file": "2000+/e2e4-b7b6.json",
+          "shardKey": "e2e4-b7b6",
           "positions": 1,
-          "bytes": 334
+          "bytes": 274
+        },
+        {
+          "file": "2000+/c2c4-c7c5.json",
+          "shardKey": "c2c4-c7c5",
+          "positions": 1,
+          "bytes": 359
+        },
+        {
+          "file": "2000+/c2c4-e7e6.json",
+          "shardKey": "c2c4-e7e6",
+          "positions": 1,
+          "bytes": 415
+        },
+        {
+          "file": "2000+/g2g3-d7d5.json",
+          "shardKey": "g2g3-d7d5",
+          "positions": 1,
+          "bytes": 416
+        },
+        {
+          "file": "2000+/f2f4-d7d5.json",
+          "shardKey": "f2f4-d7d5",
+          "positions": 1,
+          "bytes": 419
+        },
+        {
+          "file": "2000+/b2b3-e7e5.json",
+          "shardKey": "b2b3-e7e5",
+          "positions": 1,
+          "bytes": 414
+        },
+        {
+          "file": "2000+/b2b3-d7d5.json",
+          "shardKey": "b2b3-d7d5",
+          "positions": 1,
+          "bytes": 420
+        },
+        {
+          "file": "2000+/g1f3-c7c5.json",
+          "shardKey": "g1f3-c7c5",
+          "positions": 1,
+          "bytes": 361
         }
       ]
     }

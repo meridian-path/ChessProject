@@ -12,6 +12,7 @@
  * or deploys this anywhere.
  */
 
+const { bandLabel } = require('./ratingBands');
 const http = require('http');
 const { buildPlayerPage } = require('./build');
 const { buildRepertoireTree } = require('./buildRepertoire');
@@ -55,7 +56,7 @@ ${renderDocumentHead(SITE_NAME)}
 
 function repertoireFormPage() {
   const bandOptions = Object.keys(RATING_BANDS)
-    .map((band) => `<option value="${escapeHtml(band)}">${escapeHtml(band)}</option>`)
+    .map((band) => `<option value="${escapeHtml(band)}">${escapeHtml(bandLabel(band))}</option>`)
     .join('');
   return `<!DOCTYPE html>
 <html lang="en">

@@ -12,6 +12,7 @@ const { renderOpeningPage, renderGuidesHub, formatGamesAbbrev } = require('../sr
 const { MATCHUPS } = require('../src/matchups');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
 const { OPENINGS } = require('../src/openings');
+const { RATING_BAND_KEYS } = require('../src/ratingBands');
 const { makeSmartExplorerFetch, fakeResponse } = require('./helpers/fakeExplorer');
 
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -93,27 +94,27 @@ test('sicilian-vs-french-vs-caro-kann has a grammatical, non-garbled meta descri
 // test/bestOpeningsByRatingBand.test.js) since this fixture's data never
 // happens to produce a qualifying "common mistake" at any band, which is
 // itself the fallback's own correct, honest behavior, not a bug.
-test('the 8 best-openings-by-band guides each carry a real, distinct top-opening fact in their own description, not just a band/side swap', () =>
+test('the best-openings-by-band guides each carry a real, distinct top-opening fact in their own description, not just a band/side swap', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl } = makeSmartExplorerFetch();
     const { written } = await buildContentPages({ fetchImpl, outDir });
 
     const bestOpeningsPages = written.filter((p) => /^best-(white|black)-openings-/.test(p.file));
-    assert.equal(bestOpeningsPages.length, 8);
+    assert.equal(bestOpeningsPages.length, RATING_BAND_KEYS.length * 2);
     for (const page of bestOpeningsPages) {
       assert.doesNotMatch(
         page.description,
         /^The (white|black)-side openings this site tracks, ranked by measured score at .+, with the sample size for every number shown\.$/,
         `${page.file}'s description must not be the old fixed template verbatim`
       );
-      assert.match(page.description, /scores best for (White|Black) at .+: [\d.]+%/, `${page.file} should name a real top opening and score`);
+      assert.match(page.description, /scores best for (White|Black) (at|under) .+: [\d.]+%/, `${page.file} should name a real top opening and score`);
     }
-    // All 8 must be genuinely distinct from each other (not just distinct
+    // All of them must be genuinely distinct from each other (not just distinct
     // from the old template) -- assertPageMetadata's own global uniqueness
     // check already enforces this build-wide; re-asserted here scoped to
     // just this one page family so a future regression fails close to its
     // real cause.
-    assert.equal(new Set(bestOpeningsPages.map((p) => p.description)).size, 8);
+    assert.equal(new Set(bestOpeningsPages.map((p) => p.description)).size, RATING_BAND_KEYS.length * 2);
   })
 );
 
@@ -793,7 +794,7 @@ test('best-chess-openings-for-beginners: an opening excluded from `ranked` for i
       name,
       side,
       bands: [{
-        band: '1400-1600',
+        band: 'u1200',
         games,
         scoreForSide: enoughGames ? 54 : null,
         scoreForSideCI: enoughGames ? 1.1 : null,

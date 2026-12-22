@@ -10,6 +10,7 @@
  * redraws the same markup from the JSON at the foot of the page.
  */
 
+const { atBand, bandLabel, bandSlug } = require('./ratingBands');
 const {
   escapeHtml, displayName, formatPct, sideName, renderDocumentHead, renderHeader, renderFooter, renderPageHead, HEADER_BAND_DEFAULT,
 } = require('./render');
@@ -120,7 +121,7 @@ function heroHtml(entries, returnPrompt) {
   if (rows.length === 0) return `<section class="sheet sheet--canary hero">${head}${returnPrompt}</section>`;
   const first = rows[0];
   const list = rows.map(({ entry, at }) => `<li><a class="hero-row" href="${escapeHtml(entry.openingConfig.slug)}.html">${openingMarkSvg(entry.openingConfig.line)}<span class="hero-name">${displayName(entry.model.name)}</span><span class="hero-score">${at ? `${formatPct(at.score)}%` : 'too few games'}</span></a></li>`).join('');
-  const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === HEADER_BAND_DEFAULT}">${escapeHtml(b.replace('-', ' to '))}</button>`).join('');
+  const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === HEADER_BAND_DEFAULT}">${escapeHtml(bandLabel(b).replace('-', ' to '))}</button>`).join('');
   return `<section class="sheet sheet--canary hero" id="hero">
       <div class="hero-grid">
         <div class="hero-text">
@@ -200,7 +201,7 @@ function dailyHtml(entries) {
   return `<section class="versus versus--${side}" aria-labelledby="daily-heading">
       ${half(pair[0])}
       ${half(pair[1])}
-      <div class="versus-foot"><div><h2 id="daily-heading">Which one scores higher at ${band}?</h2><p>Five questions like this every day, the same five for everyone.</p></div>
+      <div class="versus-foot"><div><h2 id="daily-heading">Which one scores higher ${atBand(band)}?</h2><p>Five questions like this every day, the same five for everyone.</p></div>
         <a class="action-link action-link--primary" href="daily.html">Play today&rsquo;s five</a></div>
     </section>`;
 }
@@ -227,11 +228,11 @@ function ratingsHtml(entries, repertoireHref) {
         ? `<a href="${escapeHtml(top.entry.openingConfig.slug)}.html">${displayName(top.entry.model.name)}</a>, ${formatPct(top.at.score)}%`
         : 'Not enough games yet';
     };
-    const slug = band.replace('+', '-plus');
-    return `<div><h3>${escapeHtml(band)}</h3>
+    const slug = bandSlug(band);
+    return `<div><h3>${escapeHtml(bandLabel(band))}</h3>
           <p><b>Best for White</b>${best('white')}</p>
           <p><b>Best for Black</b>${best('black')}</p>
-          <p><a href="best-white-openings-${slug}.html">White at ${escapeHtml(band)}</a><br><a href="best-black-openings-${slug}.html">Black at ${escapeHtml(band)}</a><br><a href="${escapeHtml(repertoireHref(band, 'white'))}">Every move they play</a></p></div>`;
+          <p><a href="best-white-openings-${slug}.html">White ${escapeHtml(atBand(band))}</a><br><a href="best-black-openings-${slug}.html">Black ${escapeHtml(atBand(band))}</a><br><a href="${escapeHtml(repertoireHref(band, 'white'))}">Every move they play</a></p></div>`;
   }).join('\n        ');
   return `<section class="home-ratings" id="rating-band">
       <h2>The best openings change with your rating</h2>
@@ -257,7 +258,7 @@ function workHtml(drillFile, builderFile) {
 }
 
 function renderHomePage({ entries = [], drillFile = null, returnPrompt = '', nav, legalLinks, reportFile, builderFile, repertoireHref }) {
-  const description = 'Build a chess opening repertoire from what players at your rating actually play. Real win rates from Lichess games, 1400 to 2000+. Free, no signup.';
+  const description = 'Build a chess opening repertoire from what players at your rating actually play. Real win rates from Lichess games, from under 1200 to 2000+. Free.';
   const sections = [
     heroHtml(entries, returnPrompt),
     reportHtml(reportFile),

@@ -1,11 +1,13 @@
 'use strict';
 
+const { bandLabel } = require('../ratingBands');
+
 const SLUG = 'should-you-study-openings-under-1500';
 
 const meta = {
   slug: SLUG,
   title: 'Should you study openings under 1500?',
-  description: 'A little, yes: one opening for each color, then tactics. See how much the same opening changes in score between 1400 and 2000+ on Lichess.',
+  description: 'A little, yes: one opening for each color, then tactics. See how much the same opening changes in score from under 1200 to 2000+ on Lichess.',
   targetQuery: 'should you study openings under 1500',
   related: [],
 };
@@ -24,7 +26,7 @@ function render(ctx) {
 
   const rows = sorted
     .map(
-      (e) => `<tr><td><a href="${escapeHtml(e.slug)}.html">${displayName(e.name)}</a></td><td>${e.range.minBand} (${formatPct(e.range.minScore)}%)</td><td>${e.range.maxBand} (${formatPct(e.range.maxScore)}%)</td><td>${e.range.range} pts</td></tr>`
+      (e) => `<tr><td><a href="${escapeHtml(e.slug)}.html">${displayName(e.name)}</a></td><td>${bandLabel(e.range.minBand)} (${formatPct(e.range.minScore)}%)</td><td>${bandLabel(e.range.maxBand)} (${formatPct(e.range.maxScore)}%)</td><td>${e.range.range} pts</td></tr>`
     )
     .join('');
 
@@ -33,9 +35,9 @@ function render(ctx) {
 
     <h2>Does the opening matter less at lower ratings?</h2>
     <p>${avgRange != null ? `Not by much. The same opening scores only <strong>${formatPct(avgRange)} points</strong> differently, on average, between its best and worst rating. An opening that works at 1500 will usually still work at 2000.` : 'The same opening tends to score about the same at every rating we follow.'} Here is each one:</p>
-    ${rows ? wrapTable(`<table><caption class="sr-only">Score range across rating bands, by opening</caption><thead><tr><th scope="col">Opening</th><th scope="col">Lowest band</th><th scope="col">Highest band</th><th scope="col">Range</th></tr></thead><tbody>${rows}</tbody></table>`, 'Score range across rating bands, by opening') : '<p class="empty-note">Not enough band data was available in this build to compute a range.</p>'}
+    ${rows ? wrapTable(`<table><caption class="sr-only">Score range across rating bands, by opening</caption><thead><tr><th scope="col">Opening</th><th scope="col">Scores worst</th><th scope="col">Scores best</th><th scope="col">Range</th></tr></thead><tbody>${rows}</tbody></table>`, 'Score range across rating bands, by opening') : '<p class="empty-note">Not enough band data was available in this build to compute a range.</p>'}
 
-    <p>Our numbers start at 1400. They show how openings score, not how fast you improve by studying them.</p>
+    <p>These numbers show how openings score, not how fast you improve by studying them.</p>
 
     <h2>What to do next</h2>
     <p>Choose from the <a href="best-chess-openings-for-beginners.html">best chess openings for beginners &rarr;</a> and <a href="drill.html">practice the first few moves from the board &rarr;</a> That is enough opening work until your tactics stop costing you games.</p>

@@ -86,7 +86,7 @@
  *   [--no-cache] [--strict-budget] [--aggregates-dir <path>]
  *   [--allow-live-fallback]
  *   --band          crawl only this RATING_BANDS key (repeatable-by-rerun;
- *                   default: all 4 bands, one after another).
+ *                   default: every band, one after another).
  *   --budget        per-band position budget, default 1500.
  *   --no-cache      bypass the on-disk Explorer response cache (forces a
  *                   fresh live request even for a URL already cached) --

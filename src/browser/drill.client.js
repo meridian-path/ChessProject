@@ -51,6 +51,7 @@
  * unnecessary.
  */
 
+const { atBand } = require('../ratingBands');
 const { START_BOARD, applyUciMoves, boardFromFen, fenFromBoard } = require('../chessPosition');
 const { normalizeMoveInput, gradeMove, advanceDelayMs } = require('../drillLogic');
 const drillDeck = require('../drillDeck');
@@ -291,7 +292,7 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     const buttonHtml = leakCount > 0
       ? `<button type="button" id="drill-seed-report-btn">Add ${leakCount} leak card${leakCount === 1 ? '' : 's'} to your deck</button>`
       : '';
-    seedFromReportEl.innerHTML = `<h3>Practice your own weak spots</h3><p>Your report found ${leakCount} leak${leakCount === 1 ? '' : 's'} in the ${escapeHtml(parsed.report.band)} band.</p>${buttonHtml}`;
+    seedFromReportEl.innerHTML = `<h3>Practice your own weak spots</h3><p>Your report found ${leakCount} leak${leakCount === 1 ? '' : 's'} against players ${escapeHtml(atBand(parsed.report.band))}.</p>${buttonHtml}`;
     const btn = document.getElementById('drill-seed-report-btn');
     if (btn) {
       btn.addEventListener('click', function () {
@@ -606,7 +607,7 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     if (card.kind === 'line') return `${answer.san} is the ${card.openingName} move.`;
     if (card.source === 'repertoire') return `Your repertoire plays ${answer.san}.`;
     if (answer.score == null) return `The move is ${answer.san}.`;
-    return `${answer.san} is the pick at ${card.band}. It scores ${formatPct(answer.score)}%${answer.games != null ? ` over ${answer.games.toLocaleString()} games` : ''}.`;
+    return `${answer.san} is the pick ${atBand(card.band)}. It scores ${formatPct(answer.score)}%${answer.games != null ? ` over ${answer.games.toLocaleString()} games` : ''}.`;
   }
 
   function gradeAndAdvance(rawInput, isReveal) {

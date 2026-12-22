@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand, bandLabel, bandSlug } = require('./ratingBands');
 const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, renderHeader, renderFooter, renderBreadcrumb, HEADER_BAND_DEFAULT } = require('./render');
 const { fieldDots, markStrokes } = require('./openingMark');
 const { breadcrumbJsonLd, itemListJsonLd } = require('./structuredData');
@@ -49,11 +50,11 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
     const sheet = side === 'white' ? 'canary' : 'pink';
     if (tiers.every((t) => t.rows.length === 0)) return '';
     return `<section class="sheet sheet--${sheet}">
-        <h2>Openings for ${sideName(side)} at ${escapeHtml(band)}</h2>
+        <h2>Openings for ${sideName(side)} ${escapeHtml(atBand(band))}</h2>
         ${tiers.map((t) => `<div class="tier-row"><div class="tier-letter">${t.tier}</div><div class="tier-tiles">${t.rows.length > 0 ? t.rows.map((r) => tile(r, band)).join('') : '<p>Nothing here at this rating.</p>'}</div></div>`).join('\n        ')}
       </section>`;
   };
-  const bandHtml = BANDS.map((band) => `<div class="tier-band${band === HEADER_BAND_DEFAULT ? ' is-on' : ''}" id="at-${escapeHtml(band.replace('+', '-plus'))}">
+  const bandHtml = BANDS.map((band) => `<div class="tier-band${band === HEADER_BAND_DEFAULT ? ' is-on' : ''}" id="at-${bandSlug(band)}">
       ${['white', 'black'].map((side) => sideHtml(band, side)).filter(Boolean).join('\n      ') || '<p>Not enough games at this rating yet.</p>'}
     </div>`).join('\n    ');
   const symbols = [...used.values()].map((r) => `<g id="m-${escapeHtml(r.slug)}">${fieldDots()}${markStrokes(r.line, { flip: r.side === 'black' })}</g>`).join('');
@@ -61,7 +62,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
   const answers = BANDS.map((band) => {
     const [w, b] = ['white', 'black'].map((side) => topOf(winRates, band, side));
     if (!w || !b) return '';
-    return `<tr><th scope="row">${escapeHtml(band)}</th><td><a href="${escapeHtml(w.href)}">${displayName(w.name)}</a>, ${formatPct(w.bands[band].score)}%</td><td><a href="${escapeHtml(b.href)}">${displayName(b.name)}</a>, ${formatPct(b.bands[band].score)}%</td></tr>`;
+    return `<tr><th scope="row">${escapeHtml(bandLabel(band))}</th><td><a href="${escapeHtml(w.href)}">${displayName(w.name)}</a>, ${formatPct(w.bands[band].score)}%</td><td><a href="${escapeHtml(b.href)}">${displayName(b.name)}</a>, ${formatPct(b.bands[band].score)}%</td></tr>`;
   }).filter(Boolean).join('');
   const [bestWhite, bestBlack] = ['white', 'black'].map((side) => topOf(winRates, HEADER_BAND_DEFAULT, side));
   const answer = bestWhite && bestBlack
@@ -77,8 +78,8 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
-    title: 'Chess Opening Tier List by Win Rate, 1400 to 2000+',
-    description: `Chess openings ranked S to D by how they score in real Lichess games, at four ratings from 1400 to 2000+. ${listed.length > 0 ? `${listed.length} openings, for White and Black.` : 'For White and Black.'}`,
+    title: 'Chess Opening Tier List by Win Rate, at Every Rating',
+    description: `Chess openings ranked S to D by how they score in real Lichess games, from under 1200 to 2000+. ${listed.length > 0 ? `${listed.length} openings, for White and Black.` : 'For White and Black.'}`,
     canonical: absoluteUrl(TIER_LIST_FILE),
     jsonLd: [breadcrumbJsonLd(crumbs), ...(listed.length > 0 ? [itemListJsonLd({ name: `Chess opening tier list at ${HEADER_BAND_DEFAULT}`, items: listed.map((r) => ({ name: r.name, url: absoluteUrl(r.href) })) })] : [])].join('\n  '),
     extraCss: TIER_CSS,
@@ -92,7 +93,7 @@ ${renderDocumentHead({
       ${renderBreadcrumb(crumbs)}
       <h1 class="page-title">Chess opening tier list</h1>
       <p class="subtitle">${answer}</p>
-      <nav class="tier-switch" aria-label="Rating">${BANDS.map((band) => `<a href="#at-${escapeHtml(band.replace('+', '-plus'))}" data-band="${escapeHtml(band)}"${band === HEADER_BAND_DEFAULT ? ' aria-current="true"' : ''}>${escapeHtml(band)}</a>`).join('')}</nav>
+      <nav class="tier-switch" aria-label="Rating">${BANDS.map((band) => `<a href="#at-${bandSlug(band)}" data-band="${escapeHtml(band)}"${band === HEADER_BAND_DEFAULT ? ' aria-current="true"' : ''}>${escapeHtml(bandLabel(band))}</a>`).join('')}</nav>
     </section>
     ${bandHtml}
 

@@ -23,7 +23,7 @@ const {
   assertNoPlaceholderLeak,
   assertFilenamesUnique,
 } = require('../src/buildStatic');
-const { RATING_BANDS } = require('../src/processRepertoire');
+const { OLD_REPERTOIRE_BANDS } = require('../src/sitemap');
 const { REDIRECT_STUBS } = require('../src/sitemap');
 const { getOpening, OPENINGS } = require('../src/openings');
 const { GUIDES } = require('../src/buildContent');
@@ -159,7 +159,7 @@ test('buildStatic writes the collapsed repertoire.html + repertoire.js, all 8 re
     assert.ok(fs.existsSync(path.join(outDir, 'repertoire.js')), 'expected repertoire.js to exist on disk');
 
     assert.equal(repertoireStubs.length, 8);
-    const expectedBands = Object.keys(RATING_BANDS);
+    const expectedBands = OLD_REPERTOIRE_BANDS;
     for (const band of expectedBands) {
       for (const color of ['white', 'black']) {
         const file = repertoireFileName(band, color);

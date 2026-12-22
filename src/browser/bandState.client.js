@@ -55,11 +55,9 @@
 
 var STORAGE_KEY = 'rb.state';
 
-// Matches src/ingest/gameFilter.js's BANDS keys (the full 6-band set this
-// pipeline now supports, including the u1200/1200-1400 sub-1400 coverage
-// WS-1.4 is what actually exposes) and POOL_FOR_SPEED's 3 pool values. A
-// page that only offers a subset (WS-3.2's repertoire.html offers the
-// original 4 bands x 2 colors, pool pinned to 'blitz') still validates
+// Matches src/ingest/gameFilter.js's BANDS keys and POOL_FOR_SPEED's 3 pool
+// values. A page that only offers a subset (repertoire.html offers every
+// band x 2 colors, but only the 'blitz' pool) still validates
 // against the FULL enum here -- narrowing to what one particular page
 // supports is that page's own concern, not this shared module's.
 var BANDS = ['u1200', '1200-1400', '1400-1600', '1600-1800', '1800-2000', '2000+'];

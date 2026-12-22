@@ -47,6 +47,7 @@
  * Usage: node src/buildStatic.js [--no-cache]
  */
 
+const { bandLabel } = require('./ratingBands');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
@@ -75,7 +76,7 @@ const { ECO_INDEX_FILE } = require('./renderEcoPages');
 const { buildEcoExplorerPage, REVERSE_LOOKUP_FILE, LINE_INDEX_FILE } = require('./buildEcoExplorer');
 const { withExplorerCache } = require('./explorerCache');
 const { renderPrivacyPage, renderAboutPage, renderContactPage, render404Page, adsTxtContent, cloudflareHeadersContent } = require('./renderCompliance');
-const { renderSitemapXml, robotsTxtContent } = require('./sitemap');
+const { renderSitemapXml, robotsTxtContent, OLD_REPERTOIRE_BANDS } = require('./sitemap');
 const { indexNowKeyFileName, indexNowKeyFileContent } = require('./indexNow');
 const { renderRssXml } = require('./rss');
 const { absoluteUrl, pageTitle } = require('./site');
@@ -486,7 +487,7 @@ function returnPromptHtml(drillFile) {
         <script>(function(){try{var deck=JSON.parse(localStorage.getItem('rb.drill.v2'));var now=Date.now();var n=deck.cards.filter(function(c){return c.sm2.dueAt&&new Date(c.sm2.dueAt).getTime()<=now;}).length;if(!n)return;var el=document.getElementById('home-return');el.innerHTML='Welcome back. <a href="${escapeHtml(drillFile)}">'+n+(n===1?' position is':' positions are')+' ready to review &rarr;</a>';el.hidden=false;}catch(e){}})();</script>`;
 }
 
-// The four rating-band pickers as one role=group control with 44px pill
+// The rating-band pickers as one role=group control with 44px pill
 // links (render.js's .band-picker/.band-pill). Link targets/labels
 // unchanged in spirit from the pre-WS-3.2 four floating .card elements
 // (band + color, e.g. "as White") -- only the destination changed, from one
@@ -504,7 +505,7 @@ function bandPickerHtml() {
     .flatMap((band) => ['white', 'black'].map((color) => {
       const href = repertoireFragmentUrl(band, color);
       const colorLabel = color === 'white' ? 'White' : 'Black';
-      return `<a class="band-pill" href="${escapeHtml(href)}" data-band="${escapeHtml(band)}" data-color="${escapeHtml(color)}">${escapeHtml(band)} <span class="band-pill-color">as ${escapeHtml(colorLabel)}</span></a>`;
+      return `<a class="band-pill" href="${escapeHtml(href)}" data-band="${escapeHtml(band)}" data-color="${escapeHtml(color)}">${escapeHtml(bandLabel(band))} <span class="band-pill-color">as ${escapeHtml(colorLabel)}</span></a>`;
     }))
     .join('\n      ');
   return `<div class="band-picker" role="group" aria-label="Pick your rating band and color">
@@ -624,7 +625,7 @@ function writeRepertoirePage(combos) {
  */
 function buildRedirectStubs() {
   const written = [];
-  for (const band of Object.keys(RATING_BANDS)) {
+  for (const band of OLD_REPERTOIRE_BANDS) {
     for (const color of COLORS) {
       const file = repertoireFileName(band, color);
       const targetPath = `/${repertoireFragmentUrl(band, color)}`;

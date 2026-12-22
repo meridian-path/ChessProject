@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { SITE_CSS, SITE_CSS_SHIPPED, SITE_CSS_FILE, stripCssComments, DESIGN_TOKENS, THEME_ROLES, renderDocumentHead, renderNewsletterSignup, renderFooter, renderHeader, renderRepertoireTree, siteRelativeHref, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT, BAND_CONTROL_PAGES, escapeHtml, displayName, displayNameText } = require('../src/render');
 const { RATING_BANDS } = require('../src/processRepertoire');
 const { BANDS: BAND_STATE_BANDS, DEFAULT_STATE: BAND_STATE_DEFAULT } = require('../src/browser/bandState.client');
+const { bandLabel } = require('../src/ratingBands');
 const { hygieneOffenses } = require('../scripts/verifyAggregates');
 
 // --- item 1(a): public-content hygiene, the <style> emission path ----------------
@@ -182,12 +183,15 @@ test('renderNewsletterSignup: the client-side swap assigns the iframe only the b
 
 // Donation identity consolidation: the footer used to link two donation
 // platforms under two different handles (Ko-fi "flavaa", Buy Me a Coffee
-// "dylanger254") -- a trust seam. Ko-fi is now the only linked donation
-// platform on the live site.
+// "dylanger254") -- a trust seam. Buy Me a Coffee stays unlinked. PayPal
+// joined Ko-fi on 2026-12-22 at the owner's request.
 
-test('renderFooter links only Ko-fi in the support-links block, never Buy Me a Coffee', () => {
+test('renderFooter links PayPal and Ko-fi in the support-links block, never Buy Me a Coffee', () => {
   const html = renderFooter('footer copy');
-  assert.match(html, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>Support the site on Ko-fi<\/a>/);
+  const [, support] = html.match(/<p class="support-links">([^]*?)<\/p>/);
+  // The & must be escaped: "&curren" is an old HTML entity, and the raw link carries "&currency_code".
+  assert.ok(support.includes('href="https://www.paypal.com/donate/?business=BFB6PNMNNCWZ6&amp;no_recurring=0&amp;currency_code=USD"'));
+  assert.match(support, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>Ko-fi<\/a>/);
   assert.doesNotMatch(html, /buymeacoffee\.com/);
   assert.doesNotMatch(html, /Buy Me a Coffee/);
 });
@@ -241,12 +245,12 @@ test('renderHeader: HEADER_BAND_OPTIONS never drifts from processRepertoire.js R
   assert.equal(HEADER_BAND_DEFAULT, BAND_STATE_DEFAULT.band, 'HEADER_BAND_DEFAULT must match bandState.client.js DEFAULT_STATE.band exactly, or the server-rendered <select> would silently disagree with the client default');
 });
 
-test('renderHeader: renders the band control with all four options, the default selected, and its own script, only for pages in BAND_CONTROL_PAGES', () => {
+test('renderHeader: renders the band control with every rating, the default selected, and its own script, only for pages in BAND_CONTROL_PAGES', () => {
   for (const active of BAND_CONTROL_PAGES) {
     const html = renderHeader({ builder: 'a.html', player: 'b.html', repertoire: 'c.html', drill: 'd.html' }, active);
     assert.match(html, /<select id="site-band-select" class="band-header-select" data-band-header-control/, `active="${active}" should render the band control`);
     for (const band of HEADER_BAND_OPTIONS) {
-      assert.match(html, new RegExp(`<option value="${band.replace('+', '\\+')}"[^>]*>${band.replace('+', '\\+')}</option>`), `active="${active}" should offer band option ${band}`);
+      assert.match(html, new RegExp(`<option value="${band.replace('+', '\\+')}"[^>]*>${bandLabel(band).replace('+', '\\+')}</option>`), `active="${active}" should offer band option ${band}`);
     }
     assert.match(html, new RegExp(`<option value="${HEADER_BAND_DEFAULT}" selected>`), `active="${active}" should pre-select the default band`);
     assert.match(html, /<script src="band-header\.js" defer><\/script>/, `active="${active}" should load band-header.js`);

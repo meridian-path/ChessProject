@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 /**
@@ -67,8 +68,8 @@ function render(ctx) {
     <p>In blitz, nobody has time to punish a small mistake, so deep preparation rarely matters. In classical, both players can think for ten minutes, so it does. Rapid is in between. A bad plan will be punished, but games leave known theory early and are decided later. Knowing your setup saves you time on the clock, and that is worth more than move 15 of a long line.</p>
 
     <h2>Openings you will meet all the time</h2>
-    <p>These are the openings we follow that come up most at ${escapeHtml(defaultBand)}. The more often you reach an opening, the more your preparation pays off.</p>
-    ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size at ${escapeHtml(defaultBand)}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size at ${defaultBand}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    <p>These are the openings we follow that come up most ${escapeHtml(atBand(defaultBand))}. The more often you reach an opening, the more your preparation pays off.</p>
+    ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
     <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}. Your rapid opponents will not play exactly the same mix.</p>
 

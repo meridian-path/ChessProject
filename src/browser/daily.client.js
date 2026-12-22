@@ -6,6 +6,7 @@
  * day, and keeps results and the streak in this browser only.
  */
 
+const { atBand } = require('../ratingBands');
 const { dayNumber, dailyQuestions, shareText, nextRecord } = require('../daily');
 const { renderLineDiagram } = require('../lineDiagram');
 
@@ -77,8 +78,8 @@ function start(root, pool) {
     paint(q.side);
     drawMarks(index);
     const heading = el('h2', { className: 'daily-question', tabindex: '-1' }, q.kind === 'opening'
-      ? `Which scores higher for ${sideName(q.side)} at ${q.band}?`
-      : `${typographic(q.opening)}, ${sideName(q.side)} to move. Which scores higher at ${q.band}?`);
+      ? `Which scores higher for ${sideName(q.side)} ${atBand(q.band)}?`
+      : `${typographic(q.opening)}, ${sideName(q.side)} to move. Which scores higher ${atBand(q.band)}?`);
     const after = el('div', { className: 'daily-after', 'aria-live': 'polite' }, el('p', {}, index === 0 ? 'Pick the board you think does better. A win counts as 1 point, a draw as half.' : 'Pick one.'));
     const buttons = q.options.map((option, i) => {
       const button = el('button', { type: 'button', className: 'daily-option', onclick: () => answer(i) });

@@ -22,7 +22,7 @@
  * matching ads.txt line lives in adsTxtContent below.
  */
 
-const { escapeHtml, renderDocumentHead, renderHeader, renderFooter } = require('./render');
+const { escapeHtml, renderDocumentHead, renderHeader, renderFooter, KOFI_URL, PAYPAL_URL, CONTACT_EMAIL, X_HANDLE } = require('./render');
 const { SITE_NAME, absoluteUrl, longDate } = require('./site');
 
 // The day the policy itself last changed. Bump it with any change to its text.
@@ -81,11 +81,12 @@ ${renderDocumentHead({ title, description, canonical })}
 
     <h2>Third-party links</h2>
     <p>Pages on this site link out to <a href="https://lichess.org" target="_blank" rel="noopener noreferrer">lichess.org</a>
-      for game analysis and data, and to a voluntary support link
-      (<a href="https://ko-fi.com/flavaa" target="_blank" rel="noopener noreferrer">Ko-fi</a>).
-      That is operated by its own company under its own privacy policy. Review theirs
-      before using it. See the disclosure note in this site&rsquo;s footer for more on that
-      link.</p>
+      for game analysis and data, to X, and to two voluntary support links
+      (<a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">PayPal</a> and
+      <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>).
+      Each is run by its own company under its own privacy policy. Payments happen on their
+      sites, and this site never sees your payment details. See the disclosure note in this
+      site&rsquo;s footer for more on the support links.</p>
 
     <h2>Cookies</h2>
     <p>This site&rsquo;s own code does not set any cookies. GoatCounter&rsquo;s default configuration
@@ -161,8 +162,10 @@ ${renderDocumentHead({ title, description, canonical })}
 
     <h2>Who makes it</h2>
     <p>It is a small independent site, not part of Lichess. The tools are free and need no account.
-      Ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and a voluntary support
-      link in the footer pay for it.</p>
+      Ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and donations pay for it.
+      If it helped your chess, you can
+      <a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">donate with PayPal</a> or on
+      <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>.</p>
 
     <h2>Questions</h2>
     <p>See the <a href="${escapeHtml(legalLinks.contact)}">Contact page</a>.</p>
@@ -183,7 +186,6 @@ function renderContactPage({ nav, legalLinks }) {
   const title = `Contact | ${SITE_NAME}`;
   const description = `How to reach ${SITE_NAME} with questions, corrections, or privacy requests.`;
   const canonical = absoluteUrl('contact.html');
-  const CONTACT_EMAIL = 'meridianpath.media@gmail.com';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -198,11 +200,14 @@ ${renderDocumentHead({ title, description, canonical })}
     <div class="prose">
 
     <p>Questions, corrections (for example, a wrong move order or a stat that looks off), or
-      privacy requests? Reach out using the contact method below.</p>
+      privacy requests? Send an email.</p>
 
     <p class="callout">
       <a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a>
     </p>
+
+    <p>You can also write on X, to
+      <a href="https://x.com/${X_HANDLE}" target="_blank" rel="noopener noreferrer">@${X_HANDLE}</a>.</p>
 
     <p>See also the <a href="${escapeHtml(legalLinks.privacy)}">Privacy policy</a> and
       <a href="${escapeHtml(legalLinks.about)}">About page</a>.</p>

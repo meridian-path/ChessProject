@@ -33,6 +33,7 @@ const { isValidShard, decodePositionRecord } = require('./bandShards');
 const { applyExplorerUci } = require('./buildPack');
 const { scoreInterval } = require('./stats');
 const { OPENINGS } = require('./openings');
+const { RATING_BAND_KEYS } = require('./ratingBands');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
 
 const REP_DATA_DIR = path.join(__dirname, '..', 'data', 'rep');
@@ -174,7 +175,7 @@ function buildReferenceLines({ band, opening, repDataDir = REP_DATA_DIR, maxPlie
  * @returns {Array<{band:string, openings:Array<{slug:string, name:string,
  *   eco:string, lines:Array<object>}>}>}
  */
-function buildDrillReferenceData({ bands = ['1400-1600', '1600-1800', '1800-2000', '2000+'], openings = OPENINGS, repDataDir = REP_DATA_DIR, maxPlies = 6, breadth = 2 } = {}) {
+function buildDrillReferenceData({ bands = RATING_BAND_KEYS, openings = OPENINGS, repDataDir = REP_DATA_DIR, maxPlies = 6, breadth = 2 } = {}) {
   return bands.map((band) => {
     const openingEntries = openings
       .map((opening) => {

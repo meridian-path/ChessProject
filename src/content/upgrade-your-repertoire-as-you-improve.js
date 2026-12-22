@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand, bandLabel } = require('../ratingBands');
 const { sideName } = require('../render');
 
 /**
@@ -22,12 +23,22 @@ const SLUG = 'upgrade-your-repertoire-as-you-improve';
 const meta = {
   slug: SLUG,
   title: 'How to upgrade your repertoire as you improve',
-  description: 'Should you change openings as your rating climbs? Usually not. See what scores best from 1400 to 2000+, and what to add at each step instead.',
+  description: 'Should you change openings as your rating climbs? Usually not. See what scores best from under 1200 to 2000+, and what to add at each step instead.',
   targetQuery: 'should I change my opening repertoire as I improve',
   related: [],
 };
 
 const TRANSITIONS = [
+  {
+    from: 'u1200',
+    to: '1200-1400',
+    advice: 'Play the same opening every game, one for each color. Get your pieces out, castle, and check that nothing is left undefended. That is enough for now.',
+  },
+  {
+    from: '1200-1400',
+    to: '1400-1600',
+    advice: 'Look back at your last ten losses and find the ones where you were already worse after ten moves. Fix the reply that caused the most of them.',
+  },
   {
     from: '1400-1600',
     to: '1600-1800',
@@ -64,7 +75,7 @@ function render(ctx) {
 
   const topRows = topBySideAndBand
     .flatMap(({ side, perBand }) =>
-      perBand.map(({ band, top }) => `<tr><td>${sideName(side)}</td><td>${escapeHtml(band)}</td><td>${top ? `<a href="${escapeHtml(top.slug)}.html">${displayName(top.name)}</a> (${formatPct(top.usedBalanced && top.scoreForSideBalanced != null ? top.scoreForSideBalanced : top.scoreForSide)}%)` : 'not enough data'}</td></tr>`)
+      perBand.map(({ band, top }) => `<tr><td>${sideName(side)}</td><td>${escapeHtml(bandLabel(band))}</td><td>${top ? `<a href="${escapeHtml(top.slug)}.html">${displayName(top.name)}</a> (${formatPct(top.usedBalanced && top.scoreForSideBalanced != null ? top.scoreForSideBalanced : top.scoreForSide)}%)` : 'not enough data'}</td></tr>`)
     )
     .join('');
 
@@ -78,8 +89,8 @@ function render(ctx) {
   const avgRange = ranges.length ? Number((ranges.reduce((s, e) => s + e.range.range, 0) / ranges.length).toFixed(1)) : null;
 
   const bandLinkRows = BANDS.map((band) => {
-    const cells = SIDES.map((side) => `<td><a href="best-${side}-openings-${bandSlug(band)}.html">${sideName(side)} at ${escapeHtml(band)} &rarr;</a></td>`).join('');
-    return `<tr><td>${escapeHtml(band)}</td>${cells}</tr>`;
+    const cells = SIDES.map((side) => `<td><a href="best-${side}-openings-${bandSlug(band)}.html">${sideName(side)} ${escapeHtml(atBand(band))} &rarr;</a></td>`).join('');
+    return `<tr><td>${escapeHtml(bandLabel(band))}</td>${cells}</tr>`;
   }).join('');
 
   return `
@@ -94,7 +105,7 @@ function render(ctx) {
     <h2>What to add at each step</h2>
     <p>This part is common coaching advice, not something we measured.</p>
     <ul>
-      ${TRANSITIONS.map((t) => `<li><strong>${escapeHtml(t.from)} to ${escapeHtml(t.to)}:</strong> ${escapeHtml(t.advice)}</li>`).join('')}
+      ${TRANSITIONS.map((t) => `<li><strong>${escapeHtml(bandLabel(t.from))} to ${escapeHtml(bandLabel(t.to))}:</strong> ${escapeHtml(t.advice)}</li>`).join('')}
     </ul>
     <h2>Full rankings by rating</h2>
     ${wrapTable(`<table><caption class="sr-only">Best openings by side and rating band</caption><thead><tr><th scope="col">Band</th><th scope="col">Best for White</th><th scope="col">Best for Black</th></tr></thead><tbody>${bandLinkRows}</tbody></table>`, 'Best openings by side and rating band')}

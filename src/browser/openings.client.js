@@ -2,6 +2,7 @@
 
 /** openings.html: re-ranks the table for another rating or color. */
 
+const { atBand } = require('../ratingBands');
 const { openingMarkSvg } = require('../openingMark');
 const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
 
@@ -50,7 +51,7 @@ function render() {
     return row;
   }));
   const who = state.side ? `Openings for ${state.side === 'white' ? 'White' : 'Black'}` : 'Openings';
-  caption.textContent = `${who} ranked by score at ${state.band}`;
+  caption.textContent = `${who} ranked by score ${atBand(state.band)}`;
 }
 
 tools.addEventListener('click', (event) => {

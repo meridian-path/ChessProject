@@ -13,8 +13,8 @@
  * the same fetchImpl chain buildStatic.js already wraps with politeFetch's
  * 429/retry-after handling and explorerCache.js's on-disk cache -- never
  * parallelized, per Lichess's own "only make one request at a time" rule
- * (see fetchOpeningExplorer.js's header comment). ~64 families x 4 bands =
- * ~256 requests total.
+ * (see fetchOpeningExplorer.js's header comment). ~64 families x 6 bands =
+ * ~384 requests total.
  */
 
 const fs = require('fs');

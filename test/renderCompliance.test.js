@@ -47,8 +47,8 @@ test('renderContactPage produces a full document with a real, working mailto con
   const html = renderContactPage({ nav: NAV, legalLinks: LEGAL_LINKS });
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /<title>Contact \| Repertoire Builder<\/title>/);
-  assert.match(html, /href="mailto:meridianpath\.media@gmail\.com"/);
-  assert.match(html, /meridianpath\.media@gmail\.com/);
+  assert.match(html, /<a href="mailto:kilnend2@gmail\.com">kilnend2@gmail\.com<\/a>/);
+  assert.match(html, /href="https:\/\/x\.com\/AnnealKiln"/);
 });
 
 test('render404Page uses the shared header/nav/footer shell, is marked noindex, and links home/openings/repertoire', () => {
@@ -112,9 +112,9 @@ test('renderFooter always includes the affiliate/support-link disclosure, with o
   assert.match(withLegal, /href="\/contact\.html">Contact<\/a>/);
 });
 
-test('renderDisclosure mentions the current Ko-fi support link, no longer Buy Me a Coffee, and possible future affiliate links', () => {
+test('renderDisclosure mentions both support links, no longer Buy Me a Coffee, and possible future affiliate links', () => {
   const html = renderDisclosure();
-  assert.match(html, /Ko-fi/);
+  assert.match(html, /PayPal and Ko-fi/);
   assert.doesNotMatch(html, /Buy Me a Coffee/);
   assert.match(html, /affiliate links/);
   assert.match(html, /class="disclosure-note"/);
