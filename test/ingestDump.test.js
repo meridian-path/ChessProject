@@ -5,8 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 
-const { parseArgs, utcDateHeaderToIso, openSource, run } = require('../scripts/ingestDump');
+const { parseArgs, utcDateHeaderToIso, openSource, stopPipeline, run } = require('../scripts/ingestDump');
 const { MAX_SHARD_BYTES } = require('../src/ingest/writeShards');
 const { ROOT_MAX_PLY } = require('../src/ingest/aggregate');
 
@@ -37,6 +38,24 @@ test('openSource: a local non-.zst path opens a plain fs.createReadStream (never
   const { stream, destroy } = openSource({ source: FIXTURE_PATH });
   assert.equal(typeof stream.pipe, 'function');
   destroy();
+});
+
+test('stopPipeline: ends the whole pipeline, not just the shell that started it', { timeout: 30000 }, async () => {
+  const dir = tmpDir();
+  const marker = path.join(dir, 'stopped').replace(/\\/g, '/');
+  const writer = path.join(dir, 'writer.js').replace(/\\/g, '/');
+  // Stands in for curl: writes for 20 seconds unless the pipe closes first.
+  fs.writeFileSync(writer, `
+    process.stdout.on('error', () => { require('fs').writeFileSync(${JSON.stringify(marker)}, 'yes'); process.exit(0); });
+    setInterval(() => process.stdout.write('x'.repeat(4096)), 5);
+    setTimeout(() => process.exit(0), 20000);
+  `);
+  const child = spawn('sh', ['-c', `"${process.execPath.replace(/\\/g, '/')}" "${writer}" | cat`]);
+  await new Promise((resolve) => child.stdout.once('data', resolve));
+  stopPipeline(child);
+  const deadline = Date.now() + 10000;
+  while (!fs.existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(fs.existsSync(marker), 'the download kept running after the pipeline was stopped');
 });
 
 test('openSource: throws when neither --source nor --month is given', () => {
