@@ -154,7 +154,7 @@ function openSource({ source, month }) {
   if (resolvedSource.endsWith('.zst')) {
     preflightDecompressionTooling();
     const child = spawn('zstd', ['-dc', '-c', resolvedSource]);
-    return { stream: child.stdout, destroy: () => child.kill() };
+    return { stream: child.stdout, destroy: () => stopPipeline(child) };
   }
   const stream = fs.createReadStream(resolvedSource);
   return { stream, destroy: () => stream.destroy() };
@@ -170,7 +170,17 @@ function openNetworkSource(url) {
   const trySpawn = () => spawn('sh', ['-c', `curl -s -A "${USER_AGENT}" --retry ${MAX_RETRIES} --retry-delay ${RETRY_DELAY_MS / 1000} "${url}" | zstd -dc`]);
   const child = trySpawn();
   attempt += 1;
-  return { stream: child.stdout, destroy: () => child.kill(), attempt };
+  return { stream: child.stdout, destroy: () => stopPipeline(child), attempt };
+}
+
+/**
+ * Stops a spawned pipeline for good. kill() alone only ends `sh`: curl and
+ * zstd carry on, and Node then waits for the rest of the month's file to
+ * download before it can exit. Closing our end of the pipe is what stops them.
+ */
+function stopPipeline(child) {
+  child.stdout.destroy();
+  child.kill();
 }
 
 function utcDateHeaderToIso(value) {
@@ -319,4 +329,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, dumpUrlForMonth, utcDateHeaderToIso, openSource, run };
+module.exports = { parseArgs, dumpUrlForMonth, utcDateHeaderToIso, openSource, stopPipeline, run };
