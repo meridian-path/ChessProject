@@ -28,18 +28,9 @@
  */
 const { readBandState, writeBandState, onBandStateChange, BANDS, DEFAULT_STATE } = require('./bandState.client');
 
-// The four real bands this control offers -- MUST match src/render.js's
-// own HEADER_BAND_OPTIONS (test/render.test.js asserts the two stay in
-// sync) and processRepertoire.js's RATING_BANDS keys. Derived by filtering
-// bandState.client.js's own BANDS enum (rather than a second independent
-// hardcoded list) so this file can never drift from bandState.client.js's
-// canonical set on its own -- see src/render.js's HEADER_BAND_OPTIONS
-// comment for the full scope-boundary reasoning (WS-1 spec 3.4: no
-// sub-1400 band yet, Non-Negotiable 4 forbids shipping an empty one).
-var UNSUPPORTED_BANDS = ['u1200', '1200-1400'];
-var SUPPORTED_BANDS = BANDS.filter(function (band) {
-  return UNSUPPORTED_BANDS.indexOf(band) === -1;
-});
+// The control offers every band bandState.client.js knows, and src/render.js
+// prints the same list (test/render.test.js asserts the two stay in sync).
+var SUPPORTED_BANDS = BANDS;
 
 (function () {
   if (typeof document === 'undefined') return;

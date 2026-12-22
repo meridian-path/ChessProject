@@ -27,6 +27,7 @@
  * to every interactive mount point.
  */
 
+const { DEFAULT_BAND, bandLabel } = require('./ratingBands');
 const fs = require('fs');
 const path = require('path');
 const { escapeHtml, renderDocumentHead, renderHeader, renderFooter } = require('./render');
@@ -103,7 +104,7 @@ const BUILDER_CSS = `
   fieldset.rb-fieldset legend { font-weight: var(--weight-bold); font-size: var(--text-sm); padding: 0 0 var(--space-2); }
 
   .rb-band-choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); max-width: 40ch; }
-  @media (min-width: 480px) { .rb-band-choice-grid { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 480px) { .rb-band-choice-grid { grid-template-columns: repeat(3, 1fr); } }
   .rb-band-choice {
     min-height: 44px; font: inherit; padding: var(--space-2) var(--space-3);
     border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
@@ -270,7 +271,7 @@ function renderRepertoireBuilderPage({ nav, legalLinks }) {
   const jsonLd = [breadcrumbJsonLd(breadcrumbItems), softwareApplicationJsonLd].join('\n  ');
 
   const bandChoiceButtons = BAND_CHOICES
-    .map((band, i) => `<button type="button" class="rb-band-choice" data-band="${escapeHtml(band)}" aria-pressed="${i === 1 ? 'true' : 'false'}">${escapeHtml(band)}</button>`)
+    .map((band) => `<button type="button" class="rb-band-choice" data-band="${escapeHtml(band)}" aria-pressed="${band === DEFAULT_BAND}">${escapeHtml(bandLabel(band))}</button>`)
     .join('\n          ');
 
   const manifestSentence = manifest && manifest.totalPositions > 0

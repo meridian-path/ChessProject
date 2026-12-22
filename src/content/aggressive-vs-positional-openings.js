@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 /**
@@ -122,9 +123,9 @@ function render(ctx) {
 
     <h2>Do attacking openings really draw less?</h2>
     <p>${aggAvg && posAvg
-      ? `${aggAvg.avg < posAvg.avg ? 'Yes' : 'Not in our numbers'}${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? ', though the difference is tiny' : ''}. At ${escapeHtml(defaultBand)}, the attacking openings end in a draw ${formatPct(aggAvg.avg)}% of the time and the slower ones ${formatPct(posAvg.avg)}%. ${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? 'Almost every club game has a winner, whatever you open with.' : ''}`
+      ? `${aggAvg.avg < posAvg.avg ? 'Yes' : 'Not in our numbers'}${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? ', though the difference is tiny' : ''}. ${escapeHtml(atBand(defaultBand, true))}, the attacking openings end in a draw ${formatPct(aggAvg.avg)}% of the time and the slower ones ${formatPct(posAvg.avg)}%. ${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? 'Almost every club game has a winner, whatever you open with.' : ''}`
       : 'There are not enough games to compare the two groups yet.'} From fewest draws to most:</p>
-    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and real draw rate at ${escapeHtml(defaultBand)}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate at ${defaultBand}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and real draw rate ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
     <p>The style labels are each opening&rsquo;s usual reputation. The draw rates and scores are from real games.</p>
 
     <h2>What to do next</h2>

@@ -12,7 +12,10 @@ const { wilsonInterval } = require('./stats');
 // API's fixed rating-bucket lower-bounds (0, 1000, 1200, 1400, 1600, 1800,
 // 2000, 2200, 2500). Listing more than one bucket combines them into one
 // aggregate result, which is how "2000+" is built from three buckets.
+// src/ratingBands.js holds the same keys and how each one is written.
 const RATING_BANDS = {
+  u1200: [0, 1000],
+  '1200-1400': [1200],
   '1400-1600': [1400],
   '1600-1800': [1600],
   '1800-2000': [1800],

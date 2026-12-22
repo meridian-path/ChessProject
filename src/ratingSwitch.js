@@ -11,10 +11,15 @@ const SWITCH_CSS = `.switch { display: inline-flex; border: 1.5px solid currentC
   .switch { width: 100%; }
   .switch button { flex: 1; padding: 0 var(--space-1); }
 }
-/* Four ratings don't fit across the smallest phones: two rows of two. */
-@media (max-width: 359px) {
-  .switch--ratings { flex-wrap: wrap; }
-  .switch--ratings button { flex: 1 0 50%; border-left: 0; }
-}`;
+/* Six ratings: three to a row, or one row where there is room. The lines
+   between them are the gaps, so they stay even however the row breaks. */
+.switch--ratings { display: inline-grid; grid-template-columns: repeat(3, auto); gap: 1.5px; background: var(--on-sheet); }
+.switch--ratings button { border: 0; background: var(--sheet); padding-inline: var(--space-2); }
+@media (max-width: 480px) {
+  .switch--ratings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .switch--ratings button { padding-inline: 2px; white-space: normal; }
+}
+@media (max-width: 359px) { .switch--ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .switch--wide { grid-template-columns: repeat(6, auto); } }`;
 
 module.exports = { SWITCH_CSS };

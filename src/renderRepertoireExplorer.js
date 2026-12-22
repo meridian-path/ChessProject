@@ -23,6 +23,7 @@
  * render.js itself must never require() this file or boardSvg.js.
  */
 
+const { bandLabel } = require('./ratingBands');
 const { escapeHtml, displayName, renderDocumentHead, renderHeader, renderFooter, renderPageHead, renderBreadcrumb, renderRepertoireTree } = require('./render');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 
@@ -77,7 +78,7 @@ ${renderDocumentHead({ title, description, canonical })}
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Opening repertoire explorer',
-      subtitle: `<span id="repertoire-subtitle-text">Rating band ${escapeHtml(defaultCombo.ratingBand)}, playing as ${escapeHtml(defaultCombo.color)}${openingNote}</span>`,
+      subtitle: `<span id="repertoire-subtitle-text">Rating band ${escapeHtml(bandLabel(defaultCombo.ratingBand))}, playing as ${escapeHtml(defaultCombo.color)}${openingNote}</span>`,
       meta: totalsNote,
     })}
     ${bandPickerHtml}

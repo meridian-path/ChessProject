@@ -1,5 +1,6 @@
 'use strict';
 
+const { RATING_BAND_KEYS, atBand, bandLabel } = require('../ratingBands');
 const SLUG = 'sicilian-vs-french-vs-caro-kann';
 
 const meta = {
@@ -11,7 +12,7 @@ const meta = {
 };
 
 const SLUGS = ['sicilian-defense', 'french-defense', 'caro-kann-defense'];
-const BANDS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
+const BANDS = RATING_BAND_KEYS;
 
 function render(ctx) {
   const { entries, escapeHtml, displayName, formatPct, wrapTable, formatGamesAbbrev } = ctx;
@@ -28,7 +29,7 @@ function render(ctx) {
         return `<td>${b && b.enoughData ? `${formatPct(b.scoreForSide)}% <span class="rep-pct">(${formatGamesAbbrev(b.games)} games)</span>` : 'not enough games'}</td>`;
       })
       .join('');
-    return `<tr><td>${escapeHtml(band)}</td>${cells}</tr>`;
+    return `<tr><td>${escapeHtml(bandLabel(band))}</td>${cells}</tr>`;
   }).join('');
 
   const mainBand = '1600-1800';
@@ -42,7 +43,7 @@ function render(ctx) {
 
   return `
     <p>${mainScores.length === 3
-    ? `<strong>By results, there is almost nothing between them.</strong> At ${escapeHtml(mainBand)} the best of the three scores ${formatPct(mainScores[0].score)}% for Black and the lowest ${formatPct(mainScores[2].score)}%. So choose by the kind of game you want.`
+    ? `<strong>By results, there is almost nothing between them.</strong> ${escapeHtml(atBand(mainBand, true))}, the best of the three scores ${formatPct(mainScores[0].score)}% for Black and the lowest ${formatPct(mainScores[2].score)}%. So choose by the kind of game you want.`
     : 'All three are sound answers to 1.e4, so choose by the kind of game you want.'}</p>
 
     <h2>Which one suits you?</h2>

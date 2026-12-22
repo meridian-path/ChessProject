@@ -38,16 +38,13 @@ const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 // validator while still bounding a malicious/corrupted document's size.
 const MAX_LEAKS = 20;
 
+const { RATING_BAND_KEYS } = require('./ratingBands');
+
 const VALID_COLORS = new Set(['white', 'black']);
 
-// The four rating bands the shard pipeline actually crawls (spec 2.1 /
-// spec 3.4's scope boundary -- the below-1400 band is not
-// buildable in WS-1). Kept in sync with src/processRepertoire.js's
-// RATING_BANDS keys rather than importing that module directly, so this
-// pure, dependency-light module stays requireable from a browser bundle
-// with no risk of pulling in anything server-only. test/leakModel.test.js
-// asserts these stay identical to processRepertoire.js's own keys.
-const VALID_BANDS = new Set(['1400-1600', '1600-1800', '1800-2000', '2000+']);
+// test/leakModel.test.js asserts these stay identical to
+// processRepertoire.js's own RATING_BANDS keys.
+const VALID_BANDS = new Set(RATING_BAND_KEYS);
 const VALID_POOLS = new Set(['bullet', 'blitz', 'rapid_classical']);
 // Site-audit item 3 (2026-08-26): which source platform a report's games
 // came from. Defaults to 'lichess' on both read (parse() below) and write

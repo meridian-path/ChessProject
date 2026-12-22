@@ -126,15 +126,18 @@ test('an external band change (e.g. the in-page picker on repertoire.html) re-sy
   assert.equal(select.value, '1400-1600');
 });
 
-test('an unsupported/invalid saved band (outside the four real bands) falls back to the default rather than leaving the select on an unmatched value', () => {
+test('an unrecognized saved band falls back to the default rather than leaving the select on an unmatched value', () => {
   const storage = makeFakeStorage();
-  // Not achievable through any real UI today (see src/render.js's
-  // HEADER_BAND_OPTIONS comment on the WS-1 scope boundary), but
-  // bandState.client.js's own validation enum is wider than this
-  // control's SUPPORTED_BANDS -- defend the DOM against that gap directly
-  // rather than assuming it can never happen.
-  storage.setItem('rb.state', JSON.stringify({ band: 'u1200', pool: 'blitz', color: 'white' }));
+  storage.setItem('rb.state', JSON.stringify({ band: '800-1000', pool: 'blitz', color: 'white' }));
   const select = makeFakeSelect('1600-1800');
   freshBandHeaderControl({ select, storage });
   assert.equal(select.value, '1600-1800', 'falls back to bandState.client.js DEFAULT_STATE.band');
+});
+
+test('a player under 1200 gets their saved rating back', () => {
+  const storage = makeFakeStorage();
+  storage.setItem('rb.state', JSON.stringify({ band: 'u1200', pool: 'blitz', color: 'white' }));
+  const select = makeFakeSelect('1600-1800');
+  freshBandHeaderControl({ select, storage });
+  assert.equal(select.value, 'u1200');
 });

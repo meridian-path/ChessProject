@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildDrillDecks, buildDeckForBand, DECK_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS } = require('../src/buildDrillDecks');
+const { buildDrillDecks, buildDeckForBand, DECK_BANDS, REQUIRED_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS } = require('../src/buildDrillDecks');
 const { posKeyFor } = require('../src/bandShards');
+const { seedFromOpeningDeck } = require('../src/drillDeck');
 
 const OPENING = {
   slug: 'italian-game', name: 'Italian Game', side: 'white', ecoHint: 'C50',
@@ -50,9 +51,18 @@ test('buildDeckForBand: the opening\'s own moves first, then the best-supported 
   assert.ok(vsBc5.moves.find((m) => m.uci === 'c2c3').games >= MIN_MOVE_GAMES);
 });
 
-test('buildDrillDecks: an opening too thin at any one rating is left out, so no visitor meets an empty deck', () => {
+test('buildDrillDecks: an opening too thin at any rating from 1400 up is left out, so no visitor meets an empty deck', () => {
   assert.equal(buildDrillDecks({ aggregates: fixtureAggregates(), openings: [OPENING] }).length, 1);
-  const thin = fixtureAggregates({ bands: DECK_BANDS.slice(1) });
-  assert.ok(buildDeckForBand({ aggregates: thin, opening: OPENING, band: DECK_BANDS[0] }).length < MIN_DECK_CARDS);
+  const thin = fixtureAggregates({ bands: DECK_BANDS.filter((b) => b !== REQUIRED_BANDS[0]) });
+  assert.ok(buildDeckForBand({ aggregates: thin, opening: OPENING, band: REQUIRED_BANDS[0] }).length < MIN_DECK_CARDS);
   assert.deepEqual(buildDrillDecks({ aggregates: thin, openings: [OPENING] }), []);
+});
+
+test('buildDrillDecks: too few games below 1400 leaves that rating out and practice uses the next one up', () => {
+  const [deck] = buildDrillDecks({ aggregates: fixtureAggregates({ bands: REQUIRED_BANDS }), openings: [OPENING] });
+  assert.deepEqual(Object.keys(deck.bands), REQUIRED_BANDS);
+  const cards = seedFromOpeningDeck(deck, 'u1200');
+  assert.ok(cards.length >= MIN_DECK_CARDS);
+  assert.ok(cards.every((c) => c.band === '1400-1600'), 'the cards say which rating they come from');
+  assert.ok(seedFromOpeningDeck(deck, '2000+').every((c) => c.band === '2000+'));
 });

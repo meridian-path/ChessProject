@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 /**
@@ -66,11 +67,11 @@ function render(ctx) {
     <p>This is common coaching advice, not something we measured.</p>
 
     <h2>Safe choices at any speed</h2>
-    <p>These are the openings we follow that come up most at ${escapeHtml(defaultBand)}, with how they score. Common openings are well tested, and you will get plenty of practice in them.</p>
-    ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size at ${escapeHtml(defaultBand)}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size at ${defaultBand}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    <p>These are the openings we follow that come up most ${escapeHtml(atBand(defaultBand))}, with how they score. Common openings are well tested, and you will get plenty of practice in them.</p>
+    ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
     <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}. We do not have separate numbers for each speed.</p>
-    ${topWhite && topBlack ? `<p>By score alone, the leaders at ${escapeHtml(defaultBand)} are the <a href="${escapeHtml(topWhite.slug)}.html">${displayName(topWhite.name)}</a> for White and the <a href="${escapeHtml(topBlack.slug)}.html">${displayName(topBlack.name)}</a> for Black.</p>` : ''}
+    ${topWhite && topBlack ? `<p>By score alone, the leaders ${escapeHtml(atBand(defaultBand))} are the <a href="${escapeHtml(topWhite.slug)}.html">${displayName(topWhite.name)}</a> for White and the <a href="${escapeHtml(topBlack.slug)}.html">${displayName(topBlack.name)}</a> for Black.</p>` : ''}
 
     <h2>What to do next</h2>
     <p><a href="drill.html">Practice an opening until it is automatic &rarr;</a> That helps at every speed, and most of all in blitz.</p>

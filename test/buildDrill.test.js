@@ -23,6 +23,7 @@ const {
   buildDrillReferenceData,
 } = require('../src/buildDrill');
 const { getOpening } = require('../src/openings');
+const { RATING_BAND_KEYS } = require('../src/ratingBands');
 
 const REAL_REP_DATA_DIR = path.join(__dirname, '..', 'data', 'rep');
 
@@ -155,10 +156,9 @@ test('buildReferenceLines: an opening/band pair with no coverage returns an empt
 
 test('buildDrillReferenceData: real bands x real openings, only entries with actual coverage are included (Non-Negotiable 4: no locked/empty content)', () => {
   const data = buildDrillReferenceData({ repDataDir: REAL_REP_DATA_DIR });
-  assert.equal(data.length, 4, 'the four real crawled bands');
+  assert.deepEqual(data.map((d) => d.band), RATING_BAND_KEYS);
   let sawAtLeastOneOpening = false;
   for (const bandEntry of data) {
-    assert.ok(['1400-1600', '1600-1800', '1800-2000', '2000+'].includes(bandEntry.band));
     for (const openingEntry of bandEntry.openings) {
       sawAtLeastOneOpening = true;
       assert.ok(openingEntry.lines.length > 0, `${bandEntry.band}/${openingEntry.slug} was included but has no lines`);
@@ -170,7 +170,7 @@ test('buildDrillReferenceData: real bands x real openings, only entries with act
 test('buildDrillReferenceData: an empty repDataDir produces bands with zero openings, never throws', () => {
   withTempDir((dir) => {
     const data = buildDrillReferenceData({ repDataDir: dir });
-    assert.equal(data.length, 4);
+    assert.equal(data.length, RATING_BAND_KEYS.length);
     for (const bandEntry of data) {
       assert.deepEqual(bandEntry.openings, []);
     }

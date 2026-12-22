@@ -7,6 +7,7 @@
  * real one, so it never competes with it in search.
  */
 
+const { bandLabel } = require('./ratingBands');
 const { escapeHtml, displayName, formatPct, sideName } = require('./render');
 const { openingMarkSvg } = require('./openingMark');
 const { absoluteUrl } = require('./site');
@@ -26,8 +27,8 @@ function embedSnippet(row) {
 function renderEmbedPage(row) {
   const rows = BANDS.map((band) => {
     const c = row.bands[band];
-    if (c.score == null) return `<tr><th scope="row">${escapeHtml(band)}</th><td colspan="2">Not enough games</td></tr>`;
-    return `<tr><th scope="row">${escapeHtml(band)}</th><td><svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${formatPct(c.win)}% won, ${formatPct(c.draw)}% drawn, ${formatPct(c.loss)}% lost"><path d="M0 0h${c.win}v10H0z"/><path class="d" d="M${c.win} 0h${c.draw}v10h-${c.draw}z"/></svg></td><td class="n">${formatPct(c.score)}%</td></tr>`;
+    if (c.score == null) return `<tr><th scope="row">${escapeHtml(bandLabel(band))}</th><td colspan="2">Not enough games</td></tr>`;
+    return `<tr><th scope="row">${escapeHtml(bandLabel(band))}</th><td><svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${formatPct(c.win)}% won, ${formatPct(c.draw)}% drawn, ${formatPct(c.loss)}% lost"><path d="M0 0h${c.win}v10H0z"/><path class="d" d="M${c.win} 0h${c.draw}v10h-${c.draw}z"/></svg></td><td class="n">${formatPct(c.score)}%</td></tr>`;
   }).join('');
   const sheet = row.side === 'white' ? '#FFEAB0' : '#FFB6C4';
   return `<!DOCTYPE html>

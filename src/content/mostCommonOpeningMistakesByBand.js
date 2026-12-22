@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 const { weakestRepliesHtml } = require('./weakestReplies');
@@ -49,8 +50,8 @@ function bandNavLinks(band, escapeHtml) {
   const prevBand = bandIndex > 0 ? BANDS[bandIndex - 1] : null;
   const nextBand = bandIndex < BANDS.length - 1 ? BANDS[bandIndex + 1] : null;
   return [
-    prevBand ? `<a href="${mistakesPageSlug(prevBand)}.html">&larr; Mistakes at ${escapeHtml(prevBand)}</a>` : null,
-    nextBand ? `<a href="${mistakesPageSlug(nextBand)}.html">Mistakes at ${escapeHtml(nextBand)} &rarr;</a>` : null,
+    prevBand ? `<a href="${mistakesPageSlug(prevBand)}.html">&larr; Mistakes ${escapeHtml(atBand(prevBand))}</a>` : null,
+    nextBand ? `<a href="${mistakesPageSlug(nextBand)}.html">Mistakes ${escapeHtml(atBand(nextBand))} &rarr;</a>` : null,
   ].filter(Boolean).join(' &middot; ');
 }
 
@@ -59,9 +60,9 @@ function createPage(band) {
 
   const meta = {
     slug,
-    title: `The most common opening mistakes at ${band}`,
-    description: `The popular opening moves that score worst at ${band}, from real Lichess games in 12 openings.`,
-    targetQuery: `most common opening mistakes at ${band}`,
+    title: `The most common opening mistakes ${atBand(band)}`,
+    description: `The popular opening moves that score worst ${atBand(band)}, from real Lichess games in 12 openings.`,
+    targetQuery: `most common opening mistakes ${atBand(band)}`,
     related: [],
   };
 
@@ -72,7 +73,7 @@ function createPage(band) {
     const { entries, aggregateMistakesAcrossOpenings, formatPct } = ctx;
     const worst = aggregateMistakesAcrossOpenings(entries, band)[0];
     if (!worst) return meta.description;
-    const rich = `At ${band}, ${worst.san} in the ${worst.name} is played ${formatPct(worst.playedPct)}% of the time but scores only ${formatPct(worst.score)}% for the side playing it.`;
+    const rich = `${atBand(band, true)}, ${worst.san} in the ${worst.name} is played ${formatPct(worst.playedPct)}% of the time but scores only ${formatPct(worst.score)}% for the side playing it.`;
     return rich.length <= 160 ? rich : meta.description;
   }
 
@@ -88,14 +89,14 @@ function createPage(band) {
               m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'
             }% for the side punishing it.`
           : '';
-        return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games at ${escapeHtml(m.band)} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
+        return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games ${escapeHtml(atBand(m.band))} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
       })
       .join('');
 
     return `
       <p>${all.length === 0
-        ? 'Some popular opening moves earn less than others. These come from real results at ' + escapeHtml(band) + ', not from an engine.'
-        : 'These are moves people play all the time at ' + escapeHtml(band) + ' that score badly for them. They come from real results, not an engine: a move is only here if players at this rating keep losing points with it.'}</p>
+        ? 'Some popular opening moves earn less than others. These come from real results ' + escapeHtml(atBand(band)) + ', not from an engine.'
+        : 'These are moves people play all the time ' + escapeHtml(atBand(band)) + ' that score badly for them. They come from real results, not an engine: a move is only here if players at this rating keep losing points with it.'}</p>
 
       ${all.length === 0
         ? weakestRepliesHtml(ctx, band)

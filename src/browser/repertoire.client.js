@@ -38,6 +38,7 @@
  */
 const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
 const { renderRepertoireTree } = require('../render');
+const { bandLabel } = require('../ratingBands');
 const { mountSyncBoard, COLOR, FEN } = require('../boardWidget');
 const { START_BOARD, applyUciMoves, fenFromBoard } = require('../chessPosition');
 
@@ -189,7 +190,7 @@ const { START_BOARD, applyUciMoves, fenFromBoard } = require('../chessPosition')
       var openingNote = combo.opening
         ? ' - starting from ' + combo.opening.name + ' (' + combo.opening.eco + ')'
         : '';
-      subtitleEl.textContent = 'Rating band ' + combo.ratingBand + ', playing as ' + combo.color + openingNote;
+      subtitleEl.textContent = 'Rating band ' + bandLabel(combo.ratingBand) + ', playing as ' + combo.color + openingNote;
     }
 
     var totalsEl = $('#repertoire-totals');

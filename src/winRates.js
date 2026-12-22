@@ -7,6 +7,7 @@
  */
 
 const { RATING_BANDS } = require('./processRepertoire');
+const { bandLabel } = require('./ratingBands');
 
 const BANDS = Object.keys(RATING_BANDS);
 
@@ -146,7 +147,7 @@ function winRatesCsv(winRates) {
     for (const band of BANDS) {
       const c = r.bands[band];
       if (c.score == null) continue;
-      lines.push([r.name, r.eco, sanText(r.line), r.side, band, c.games, c.win, c.draw, c.loss, c.score, c.half].map(csvCell).join(','));
+      lines.push([r.name, r.eco, sanText(r.line), r.side, bandLabel(band), c.games, c.win, c.draw, c.loss, c.score, c.half].map(csvCell).join(','));
     }
   }
   return `${lines.join('\n')}\n`;

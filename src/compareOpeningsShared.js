@@ -19,6 +19,8 @@
  * never invents or recomputes a statistic.
  */
 
+const { atBand, gamesCountText } = require('./ratingBands');
+
 function escapeHtml(s) {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -129,19 +131,19 @@ function renderComparisonTable(openingA, openingB, band) {
     return `${formatPct(row.scoreForSide)}%${renderCI(row.scoreForSideCI, row.scoreForSide, `Score for ${opening.side}`, row.games)}${wideIntervalNote(row.scoreForSideCI)}${balanced}`;
   };
 
-  const gamesCell = (row) => (row ? row.games.toLocaleString() : '0');
+  const gamesCell = (row) => (row ? gamesCountText(row.games) : '0');
   const nameCell = (opening) => `<a href="${escapeHtml(opening.slug)}.html">${displayName(opening.name)}</a> <span class="rep-pct">(${opening.side === 'white' ? 'White' : 'Black'})</span>`;
 
   return `
     <p class="table-hint">Scroll to see more &rarr;</p>
-    <section class="table-scroll" tabindex="0" aria-label="Opening comparison at ${escapeHtml(band)}">
+    <section class="table-scroll" tabindex="0" aria-label="Opening comparison ${escapeHtml(atBand(band))}">
       <table>
-        <caption class="sr-only">${displayName(openingA.name)} versus ${displayName(openingB.name)} at ${escapeHtml(band)}</caption>
+        <caption class="sr-only">${displayName(openingA.name)} versus ${displayName(openingB.name)} ${escapeHtml(atBand(band))}</caption>
         <thead>
           <tr><th scope="col">Metric</th><th scope="col">${nameCell(openingA)}</th><th scope="col">${nameCell(openingB)}</th></tr>
         </thead>
         <tbody>
-          <tr><td>Games at ${escapeHtml(band)}</td><td class="num">${gamesCell(rowA)}</td><td class="num">${gamesCell(rowB)}</td></tr>
+          <tr><td>Games ${escapeHtml(atBand(band))}</td><td class="num">${gamesCell(rowA)}</td><td class="num">${gamesCell(rowB)}</td></tr>
           <tr><td>Score for its own side</td><td class="num">${scoreCell(openingA, rowA)}</td><td class="num">${scoreCell(openingB, rowB)}</td></tr>
         </tbody>
       </table>

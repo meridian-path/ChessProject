@@ -18,6 +18,8 @@
  * from, with nothing to drift.
  */
 
+const { bandLabel, RATING_BAND_KEYS, DEFAULT_BAND } = require('./ratingBands');
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -812,6 +814,7 @@ ${designTokensCss(THEME_ROLES.dark)}
 
   /* One column per rating. */
   .rating-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-5); margin-top: var(--space-5); }
+  @media (min-width: 760px) { .rating-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .rating-grid > div { border-top: 2px solid currentColor; padding-top: var(--space-3); }
   .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
   .rating-grid p { margin: 0 0 var(--space-3); }
@@ -1672,13 +1675,14 @@ ${designTokensCss(THEME_ROLES.dark)}
     .lookup-form button { align-self: stretch; }
     .lookup-form label { width: 100%; }
     .card-grid { grid-template-columns: 1fr; }
-    /* An explicit 2-up grid instead of flex-wrap, so the pill count (8: 4
+    /* An explicit 2-up grid instead of flex-wrap, so the pill count (12: 6
        bands x 2 colors) ends in one full final row instead of a ragged
        six-full-rows-then-two-then-one shape -- design-standards.md forbids
        a ragged final row in a card/grid layout. */
-    .band-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
-    .band-pill { justify-content: center; }
+    .band-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+    .band-pill { justify-content: center; padding-inline: var(--space-1); white-space: nowrap; }
   }
+  @media (max-width: 359px) { .band-pill { font-size: 0.8125rem; } }
 
   /* Grid zone classes (design-standards.md: 12/6/4 column grid at
      >=1024/768-1023/<768). Declared here for B2/B5 to apply to the
@@ -2310,29 +2314,10 @@ const NAV_LABELS = {
   player: 'My games',
 };
 
-// WS-1 spec section 3.4 (task W4, band persistence). The four rating bands
-// this SITE-WIDE header control offers -- MUST match processRepertoire.js's
-// RATING_BANDS keys (the bands the site's data actually covers) and
-// src/browser/bandState.client.js's BANDS enum minus its 'u1200'/
-// '1200-1400' entries. Duplicated here as a plain literal, not a require(),
-// because render.js is deliberately a leaf module with zero requires (see
-// this file's own top-of-file comment -- it's bundled into the browser via
-// playerLookup.client.js, so pulling in a Node module here would break that
-// bundle); test/render.test.js asserts this list stays in sync with both of
-// those other two sources so drift is still caught by CI.
-//
-// Scope boundary (spec 3.4, stated plainly there): the WS-1 directive also
-// asks for a below-1400 band. That is NOT buildable yet -- the Opening
-// Explorer API has no sub-1400 ratings bucket to crawl, and
-// processRepertoire.js's RATING_BANDS has no such keys either (only
-// src/ingest/gameFilter.js's dump-pipeline BANDS does, and that pipeline
-// hasn't produced a dataset). Note this reads as a mild disagreement with
-// bandState.client.js's own header comment, which describes a *future*
-// header control exposing the full 6-band enum -- that comment predates
-// this spec's explicit scope boundary and is superseded by it here, per
-// Non-Negotiable 4 ("locked content that pretends to exist" is forbidden:
-// shipping an empty sub-1400 option would be exactly that).
-const HEADER_BAND_OPTIONS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
+// The ratings the site-wide header control offers. test/render.test.js checks
+// that they are the bands the data covers (processRepertoire.js's
+// RATING_BANDS) and that bandState.client.js accepts every one.
+const HEADER_BAND_OPTIONS = RATING_BAND_KEYS;
 
 // Matches src/browser/bandState.client.js's DEFAULT_STATE.band -- the
 // option this control pre-selects server-side (a static build has no way
@@ -2340,7 +2325,7 @@ const HEADER_BAND_OPTIONS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
 // src/browser/bandHeaderControl.client.js re-syncs the <select> to their
 // actual saved state on load, same "server default, client corrects"
 // pattern src/browser/repertoire.client.js already uses).
-const HEADER_BAND_DEFAULT = '1600-1800';
+const HEADER_BAND_DEFAULT = DEFAULT_BAND;
 
 // Which `active` pages get the band control: every page WS-1 (or its
 // WS-3.2 predecessor) shows band-dependent numbers on. 'builder'/'player'/
@@ -2383,7 +2368,7 @@ const NAV_HIGHLIGHT_ALIAS = { repertoire: 'openings', eco: 'openings', compare: 
  */
 function renderBandHeaderControl() {
   const options = HEADER_BAND_OPTIONS
-    .map((band) => `<option value="${escapeHtml(band)}"${band === HEADER_BAND_DEFAULT ? ' selected' : ''}>${escapeHtml(band)}</option>`)
+    .map((band) => `<option value="${escapeHtml(band)}"${band === HEADER_BAND_DEFAULT ? ' selected' : ''}>${escapeHtml(bandLabel(band))}</option>`)
     .join('');
   // Leading "\n      " is deliberate: the caller (renderHeader() below)
   // concatenates this directly onto the end of the brand <a>'s line rather
@@ -2989,7 +2974,7 @@ ${renderDocumentHead({ title, description, canonical })}
   <main id="main-content">
     ${renderPageHead({
       title: 'Opening repertoire explorer',
-      subtitle: `Rating band ${escapeHtml(ratingBand)}, playing as ${escapeHtml(color)}${openingNote}`,
+      subtitle: `Rating band ${escapeHtml(bandLabel(ratingBand))}, playing as ${escapeHtml(color)}${openingNote}`,
       meta: totalsNote,
     })}
     <p class="repertoire-intro">Most-played moves at each ply for players in this rating band, with win/draw/loss rates per move.

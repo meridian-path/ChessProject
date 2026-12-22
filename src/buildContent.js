@@ -43,6 +43,7 @@ const {
   lichessOpeningUrl,
 } = require('./renderContent');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
+const { atBand } = require('./ratingBands');
 const { buildRankedPages } = require('./rankedPages');
 const { BUILD_DATE, longDate } = require('./site');
 const { publishedDateFor } = require('./content/publishedDates');
@@ -546,7 +547,7 @@ function buildGuidesHubPage(summaries, { nav, outDir, dataDate = null }) {
  *   file's own callers already fixed.
  */
 function buildFaqEntries(entries, { manifest = null } = {}) {
-  const rankedBeginnerBand = rankOpeningsByScore(entries, '1400-1600');
+  const rankedBeginnerBand = rankOpeningsByScore(entries, 'u1200');
   const topBeginner = rankedBeginnerBand[0] || null;
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
 
@@ -562,7 +563,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'What is the best first move for beginners?',
       answerHtml: topBeginner
-        ? `<p>1.e4 and 1.d4 are both excellent. By results, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> scores highest for its side at 1400-1600. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`
+        ? `<p>1.e4 and 1.d4 are both excellent. By results, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> scores highest for its side ${atBand('u1200')}. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`
         : `<p>1.e4 and 1.d4 are both excellent. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`,
     },
     {
@@ -571,7 +572,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     },
     {
       question: 'Which openings score best at my rating?',
-      answerHtml: `<p>Pick your rating and color in the <a href="openings.html">openings comparison &rarr;</a> It covers 1400-1600 up to 2000+.</p>`,
+      answerHtml: `<p>Pick your rating and color in the <a href="openings.html">openings comparison &rarr;</a> It covers every rating from under 1200 to 2000+.</p>`,
     },
     {
       question: 'Why do win rates differ by rating band?',

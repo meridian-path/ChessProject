@@ -11,6 +11,7 @@ const { buildEcoDataset } = require('../src/ecoData');
 const { buildFamilyIndex, t1Families, familyHubFilename } = require('../src/ecoFamilies');
 const { ecoVolumeFilename, ecoIndexPageFilename, VOLUME_LABELS } = require('../src/renderEcoPages');
 const { OPENINGS } = require('../src/openings');
+const { RATING_BAND_KEYS } = require('../src/ratingBands');
 const { makeSmartExplorerFetch } = require('./helpers/fakeExplorer');
 
 const NAV = { repertoire: '/', openings: 'openings.html', eco: 'eco-openings.html', player: 'player.html' };
@@ -81,11 +82,11 @@ test('buildEcoPages: every T1 hub filename matches ecoFamilies.familyHubFilename
   })
 );
 
-test('buildEcoPages: issues exactly 4 Explorer requests per T1 family (main line, one per rating band), never more', () =>
+test('buildEcoPages: issues exactly one Explorer request per rating band for each T1 family (main line only), never more', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl, getCallCount } = makeSmartExplorerFetch();
     const { t1 } = await buildEcoPages({ fetchImpl, outDir, nav: NAV, aggregatesDir: EMPTY_AGGREGATES_DIR });
-    assert.equal(getCallCount(), t1.length * 4);
+    assert.equal(getCallCount(), t1.length * RATING_BAND_KEYS.length);
   })
 );
 

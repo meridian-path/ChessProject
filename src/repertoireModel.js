@@ -38,19 +38,15 @@ const { Chess } = require('chess.js');
 // module is required by src/browser/repertoireBuilder.client.js, so it
 // must stay on the browser-safe import path.
 const { applyExplorerUci, pgnFromTree } = require('./buildPackCore');
+const { RATING_BAND_KEYS } = require('./ratingBands');
 const { parsePgnSafe, splitPgnHeaderAndMovetext, findTopLevelParenSpans } = require('./pgnWrapper');
 
 const FORMAT_VERSION = 1;
 const VALID_SIDES = new Set(['white', 'black']);
 
-// The four rating bands the shard pipeline actually crawls (spec 2.1 /
-// spec 3.4's scope boundary -- the below-1400 band is not buildable in
-// WS-1). Kept as a local literal, matching src/leakModel.js's VALID_BANDS
-// exactly, rather than importing that module -- this keeps repertoireModel.js
-// a standalone, dependency-light module with no risk of pulling in anything
-// leak-report-shaped. test/repertoireModel.test.js asserts these stay
-// identical to leakModel.js's own set.
-const VALID_BANDS = new Set(['1400-1600', '1600-1800', '1800-2000', '2000+']);
+// test/repertoireModel.test.js asserts these stay identical to
+// leakModel.js's own set.
+const VALID_BANDS = new Set(RATING_BAND_KEYS);
 const VALID_POOLS = new Set(['bullet', 'blitz', 'rapid_classical']);
 
 const MAX_REPERTOIRES = 10; // spec 3.1 PERSISTENCE

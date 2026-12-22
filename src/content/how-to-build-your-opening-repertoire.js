@@ -1,5 +1,6 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 /**
@@ -73,7 +74,7 @@ function render(ctx) {
   // "zero uncertainty", which is the one thing an interval must never claim.
   const ciText = (ci) => (ci < 0.05 ? 'under 0.1' : formatPct(ci));
   const sampleExampleHtml = cliff
-    ? `<p>Here is one real position. In the <a href="${escapeHtml(cliff.openingSlug)}.html">${escapeHtml(cliff.openingName)}</a> position at ${escapeHtml(cliff.band)}, the most-played reply, <strong>${escapeHtml(cliff.most.san)}</strong>, has ${cliff.most.games.toLocaleString()} games behind its ${formatPct(cliff.most.winPct)}% win rate. The least-played reply we list, <strong>${escapeHtml(cliff.least.san)}</strong>, has ${cliff.least.games.toLocaleString()}, about ${Math.round(cliff.ratio).toLocaleString()}&times; fewer. That is a margin of ${ciText(cliff.most.winCI)} points against ${ciText(cliff.least.winCI)}. The second number is close to a guess.</p>`
+    ? `<p>Here is one real position. In the <a href="${escapeHtml(cliff.openingSlug)}.html">${escapeHtml(cliff.openingName)}</a> position ${escapeHtml(atBand(cliff.band))}, the most-played reply, <strong>${escapeHtml(cliff.most.san)}</strong>, has ${cliff.most.games.toLocaleString()} games behind its ${formatPct(cliff.most.winPct)}% win rate. The least-played reply we list, <strong>${escapeHtml(cliff.least.san)}</strong>, has ${cliff.least.games.toLocaleString()}, about ${Math.round(cliff.ratio).toLocaleString()}&times; fewer. That is a margin of ${ciText(cliff.most.winCI)} points against ${ciText(cliff.least.winCI)}. The second number is close to a guess.</p>`
     : '<p class="empty-note">This build did not have a position with enough distinct replies to show a sample-size comparison.</p>';
 
   // Step 3's worked example: a tracked position where the most-played reply
@@ -101,7 +102,7 @@ function render(ctx) {
     }
   }
   const trapHtml = trap
-    ? `<p>For example, in the <a href="${escapeHtml(trap.openingSlug)}.html">${escapeHtml(trap.openingName)}</a> position at ${escapeHtml(trap.band)}, the most-played reply is <strong>${escapeHtml(trap.mostPlayed.san)}</strong> (${formatGamesAbbrev(trap.mostPlayed.games)} games), scoring ${formatPct(trap.mostPlayed.score)}% for ${sideName(trap.side)}. But <strong>${escapeHtml(trap.bestScoring.san)}</strong> (${formatGamesAbbrev(trap.bestScoring.games)} games) scores ${formatPct(trap.bestScoring.score)}%, a ${formatPct(trap.gap)}-point difference that comfortably clears both moves&rsquo; &plusmn; ranges.</p>`
+    ? `<p>For example, in the <a href="${escapeHtml(trap.openingSlug)}.html">${escapeHtml(trap.openingName)}</a> position ${escapeHtml(atBand(trap.band))}, the most-played reply is <strong>${escapeHtml(trap.mostPlayed.san)}</strong> (${formatGamesAbbrev(trap.mostPlayed.games)} games), scoring ${formatPct(trap.mostPlayed.score)}% for ${sideName(trap.side)}. But <strong>${escapeHtml(trap.bestScoring.san)}</strong> (${formatGamesAbbrev(trap.bestScoring.games)} games) scores ${formatPct(trap.bestScoring.score)}%, a ${formatPct(trap.gap)}-point difference that comfortably clears both moves&rsquo; &plusmn; ranges.</p>`
     : '<p>Right now, none of the openings here has a popular reply that is clearly worse than its best one. That changes as you go deeper, so keep checking.</p>';
 
   // Step 4's count: how many tracked positions have at least one common move

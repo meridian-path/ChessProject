@@ -9,6 +9,8 @@
  * a human should spot-check the rendered output before it ships publicly.
  */
 
+const { atBand } = require('../ratingBands');
+
 const SLUG = 'how-to-beat-the-london-system';
 
 const meta = {
@@ -66,7 +68,7 @@ function render(ctx) {
   const mistakesHtml = hasMistakes
     ? `<ul>${model.mistakes
         .map(
-          (m) => `<li class="callout"><strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games in this exact position, but scores only ${formatPct(m.score)}% for Black at ${escapeHtml(model.defaultBand)}${
+          (m) => `<li class="callout"><strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games in this exact position, but scores only ${formatPct(m.score)}% for Black ${escapeHtml(atBand(model.defaultBand))}${
             m.punishingReply
               ? ` - White&rsquo;s most common answer, <strong>${escapeHtml(m.punishingReply.san)}</strong>, scores ${formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2)}% for White.`
               : '.'
@@ -78,11 +80,11 @@ function render(ctx) {
       ${renderBoardDiagram(applyUciMoves(londonBoard, [topScoring.uci]), { label: `Position after 1.d4 d5 2.Bf4 ${topScoring.san}` })}
       <figcaption>After 2...${escapeHtml(topScoring.san)}.</figcaption>
     </figure>
-    <p>${formatPct(topScoring.playedPct)}% of players choose it at ${escapeHtml(model.defaultBand)}.${mostCommon && topScoring.san !== mostCommon.san ? ' Learn the next few moves and you will often know the position better than your opponent.' : ''}</p>`
+    <p>${formatPct(topScoring.playedPct)}% of players choose it ${escapeHtml(atBand(model.defaultBand))}.${mostCommon && topScoring.san !== mostCommon.san ? ' Learn the next few moves and you will often know the position better than your opponent.' : ''}</p>`
       : '<p class="empty-note">Not enough reply data was available in this build to identify a top-scoring line.</p>';
 
   return `
-    <p>${topScoring ? `<strong>Try 2...${escapeHtml(topScoring.san)}.</strong> Of Black&rsquo;s common replies to the London (1.d4 d5 2.Bf4), it scores best at ${escapeHtml(model.defaultBand)}: ${formatPct(topScoring.blackScore)}% for Black over ${topScoring.games.toLocaleString()} games.${topScoring.games < 1000 ? ' That is a small sample, so call it a good bet, not a proof.' : ''}` : 'The London (1.d4 d5 2.Bf4) is easy for White to play and hard to punish.'}${mainBand.scoreForSide != null ? ` Against everything together, White scores ${formatPct(mainBand.scoreForSide)}%.` : ''}</p>
+    <p>${topScoring ? `<strong>Try 2...${escapeHtml(topScoring.san)}.</strong> Of Black&rsquo;s common replies to the London (1.d4 d5 2.Bf4), it scores best ${escapeHtml(atBand(model.defaultBand))}: ${formatPct(topScoring.blackScore)}% for Black over ${topScoring.games.toLocaleString()} games.${topScoring.games < 1000 ? ' That is a small sample, so call it a good bet, not a proof.' : ''}` : 'The London (1.d4 d5 2.Bf4) is easy for White to play and hard to punish.'}${mainBand.scoreForSide != null ? ` Against everything together, White scores ${formatPct(mainBand.scoreForSide)}%.` : ''}</p>
 
     ${spriteDefsHtml()}
     <figure class="board-figure">

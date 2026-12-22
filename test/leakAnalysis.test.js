@@ -593,6 +593,7 @@ test('inferRatingForPool: returns null when the player has no recorded games in 
 });
 
 test('bandRangeFor: parses every real band label the site actually offers', () => {
+  assert.deepEqual(bandRangeFor('u1200'), [0, 1200]);
   assert.deepEqual(bandRangeFor('1400-1600'), [1400, 1600]);
   assert.deepEqual(bandRangeFor('1600-1800'), [1600, 1800]);
   assert.deepEqual(bandRangeFor('1800-2000'), [1800, 2000]);

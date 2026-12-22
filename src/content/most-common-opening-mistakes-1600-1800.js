@@ -1,18 +1,19 @@
 'use strict';
 
+const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
 
 const { weakestRepliesHtml } = require('./weakestReplies');
 
 // This page predates ./mostCommonOpeningMistakesByBand.js's 3-sibling
-// factory (1400-1600/1800-2000/2000+) and stays its own file rather than
+// factory (every other rating) and stays its own file rather than
 // folding into that factory -- it was the original, is still this site's
 // DEFAULT_BAND, and its own targetQuery/description wording differs slightly
 // from the generated siblings'. See that factory's own header comment for
 // why the siblings only became buildable once findCommonMistakes() was
 // generalized to run against every already-fetched band, not just this one.
 const SLUG = 'most-common-opening-mistakes-1600-1800';
-const { mistakesPageSlug } = require('./mostCommonOpeningMistakesByBand');
+const { OTHER_BANDS, mistakesPageSlug } = require('./mostCommonOpeningMistakesByBand');
 
 const meta = {
   slug: SLUG,
@@ -34,7 +35,7 @@ function render(ctx) {
             m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'
           }% for the side punishing it.`
         : '';
-      return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games at ${escapeHtml(m.defaultBand)} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
+      return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games ${escapeHtml(atBand(m.defaultBand))} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
     })
     .join('');
 
@@ -51,7 +52,7 @@ function render(ctx) {
     <p>A win counts as 1 and a draw as half, so 50% means breaking even. A move at 45% is not losing by force. It just earns less than its share at this rating.</p>
 
     <h2>What to do next</h2>
-    <p>If one of these is your move, <a href="drill.html">practice the opening from the board &rarr;</a> Other ratings: <a href="${mistakesPageSlug('1400-1600')}.html">Mistakes at 1400-1600</a> &middot; <a href="${mistakesPageSlug('1800-2000')}.html">Mistakes at 1800-2000</a> &middot; <a href="${mistakesPageSlug('2000+')}.html">Mistakes at 2000+</a>.</p>
+    <p>If one of these is your move, <a href="drill.html">practice the opening from the board &rarr;</a> Other ratings: ${OTHER_BANDS.map((b) => `<a href="${mistakesPageSlug(b)}.html">Mistakes ${escapeHtml(atBand(b))}</a>`).join(' &middot; ')}.</p>
   `;
 }
 

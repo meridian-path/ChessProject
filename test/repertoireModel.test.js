@@ -35,7 +35,7 @@ test('VALID_BANDS matches leakModel.js VALID_BANDS exactly (spec: kept in sync, 
 
 test('createRepertoire rejects an unrecognized side/band/pool', () => {
   assert.throws(() => createRepertoire({ name: 'x', side: 'red', band: '1600-1800' }), /side/);
-  assert.throws(() => createRepertoire({ name: 'x', side: 'white', band: 'u1200' }), /band/);
+  assert.throws(() => createRepertoire({ name: 'x', side: 'white', band: '800-1000' }), /band/);
   assert.throws(() => createRepertoire({ name: 'x', side: 'white', band: '1600-1800', pool: 'ultrabullet' }), /pool/);
 });
 
@@ -318,7 +318,8 @@ test('isValidRepertoire rejects an unrecognized format version, band, or pool', 
   const rep = createRepertoire({ name: 'x', side: 'white', band: '1600-1800' });
   assert.equal(isValidRepertoire(rep), true);
   assert.equal(isValidRepertoire({ ...rep, v: 2 }), false);
-  assert.equal(isValidRepertoire({ ...rep, band: 'u1200' }), false);
+  assert.equal(isValidRepertoire({ ...rep, band: '800-1000' }), false);
+  assert.equal(isValidRepertoire({ ...rep, band: 'u1200' }), true);
   assert.equal(isValidRepertoire({ ...rep, pool: 'ultrabullet' }), false);
   assert.equal(isValidRepertoire({ ...rep, side: 'red' }), false);
   assert.equal(isValidRepertoire(null), false);

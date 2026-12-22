@@ -53,6 +53,7 @@ const { posKeyFor } = require('./bandShards');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
 const { newCardState, schedule } = require('./scheduler');
 const { getOpening } = require('./openings');
+const { RATING_BAND_KEYS } = require('./ratingBands');
 
 const STORAGE_KEY = 'rb.drill.v2';
 const LEGACY_KEY = 'lichess-stats.drill.italian-game.v1';
@@ -410,8 +411,12 @@ async function seedFromBandMeta({ band, pool, openingSlug, count = 8, lookupFn, 
  *   position: the Italian and the Ruy Lopez ask for different third moves
  *   from the same position, and both need to fit in one deck.
  */
-function seedFromOpeningDeck(openingDeck, band) {
-  const cards = (openingDeck && openingDeck.bands && openingDeck.bands[band]) || [];
+function seedFromOpeningDeck(openingDeck, wantedBand) {
+  const built = (openingDeck && openingDeck.bands) || {};
+  // Too few games at this rating to build a deck: take the next rating up.
+  const band = RATING_BAND_KEYS.slice(Math.max(RATING_BAND_KEYS.indexOf(wantedBand), 0))
+    .find((b) => built[b] && built[b].length > 0);
+  const cards = band ? built[band] : [];
   return cards.map((c) => ({
     id: `${makeCardId({ band, side: openingDeck.side, posKey: posKeyForPlay(c.play) })}|${c.answerUci}`,
     play: c.play.slice(),

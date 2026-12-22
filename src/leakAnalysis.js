@@ -66,6 +66,7 @@ const { Chess } = require('chess.js');
 const { posKeyFor } = require('./bandShards');
 const { parse: parseLeakReport, buildLeakReport, UCI_RE, VALID_BANDS, VALID_POOLS } = require('./leakModel');
 const { parsePgnSafe } = require('./pgnWrapper');
+const { RATING_BAND_KEYS } = require('./ratingBands');
 
 // -- band-mismatch detection (site-audit item, 2026-08-29) -------------------
 //
@@ -112,11 +113,20 @@ function inferRatingForPool(perfs, pool) {
  *   open-ended "2000+" band), or null for an unrecognized band string.
  */
 function bandRangeFor(band) {
+  if (band === 'u1200') return [0, 1200];
   const plusMatch = /^(\d+)\+$/.exec(band);
   if (plusMatch) return [Number(plusMatch[1]), Infinity];
   const rangeMatch = /^(\d+)-(\d+)$/.exec(band);
   if (rangeMatch) return [Number(rangeMatch[1]), Number(rangeMatch[2])];
   return null;
+}
+
+/** @returns {string|null} the band a rating falls in. */
+function bandForPlayerRating(rating) {
+  return RATING_BAND_KEYS.find((band) => {
+    const [min, max] = bandRangeFor(band);
+    return rating >= min && rating < max;
+  }) || null;
 }
 
 // -- spec 3.2.1 / 3.7 constants ---------------------------------------------
@@ -758,4 +768,5 @@ module.exports = {
   decodeShareFragment,
   inferRatingForPool,
   bandRangeFor,
+  bandForPlayerRating,
 };

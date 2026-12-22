@@ -8,10 +8,10 @@ output here is small enough to check in directly, and the deploy build must
 not depend on a live crawl (this directory's own generator script has the
 full spec-level reasoning).
 
-## Currently empty -- 2026-08-16 incident
+## Why it must come from data/aggregates/ -- 2026-08-16 incident
 
-This directory is empty as of 2026-08-16. It previously held real (if
-wrongly-scoped) crawl output that was removed as part of fixing a
+This directory once held real (if wrongly-scoped) crawl output that was
+removed as part of fixing a
 data-integrity bug: `repertoire.html` and `repertoire-builder.html` showed a
 ~6,900x-different games-count for the identical rating band and move. Both
 numbers were genuinely real and correctly rating/pool-filtered -- the
@@ -43,7 +43,9 @@ from the same source.
 3. `node scripts/verifyBandShards.js data/rep` to check the output.
 4. Commit the resulting `data/rep/<band>/*.json` and `data/rep/manifest.json`.
 
-Until step 1-4 run again, `repertoire-builder.html`'s band table degrades
+Run this again whenever a new month of games is released, or the builder
+will show older counts than the rest of the site. Without these files,
+`repertoire-builder.html`'s band table degrades
 gracefully to "Band data could not be loaded right now" (see
 `src/browser/bandData.client.js`'s `coverage: 'unavailable'` path) rather
 than showing a number from the wrong scope.

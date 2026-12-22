@@ -6,6 +6,7 @@
  * from the JSON at the foot of the page.
  */
 
+const { atBand, bandLabel } = require('./ratingBands');
 const {
   escapeHtml, displayName, formatPct, sideName, renderDocumentHead, renderHeader, renderFooter, renderBreadcrumb, HEADER_BAND_DEFAULT,
 } = require('./render');
@@ -72,7 +73,7 @@ function playable(winRates, band, side) {
 function bestSentence(winRates, band) {
   const [w, b] = ['white', 'black'].map((side) => playable(winRates, band, side)[0]);
   if (!w || !b) return '';
-  return `At ${band}, the opening with the highest score for White is ${displayName(withThe(w.name))} (${formatPct(w.bands[band].score)}%), and for Black it is ${displayName(withThe(b.name))} (${formatPct(b.bands[band].score)}%).`;
+  return `${atBand(band, true)}, the opening with the highest score for White is ${displayName(withThe(w.name))} (${formatPct(w.bands[band].score)}%), and for Black it is ${displayName(withThe(b.name))} (${formatPct(b.bands[band].score)}%).`;
 }
 
 function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, dataDate }) {
@@ -86,30 +87,30 @@ function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, da
   const drawish = playable(winRates, band, null).sort((a, b) => b.bands[band].draw - a.bands[band].draw)[0];
   const questions = [];
   if (answer) {
-    const climb = BANDS.map((b) => playable(winRates, b, 'black')[0] && `${displayName(withThe(playable(winRates, b, 'black')[0].name))} at ${b} (${formatPct(playable(winRates, b, 'black')[0].bands[b].score)}%)`).filter(Boolean);
-    const climbWhite = BANDS.map((b) => playable(winRates, b, 'white')[0] && `${displayName(withThe(playable(winRates, b, 'white')[0].name))} at ${b} (${formatPct(playable(winRates, b, 'white')[0].bands[b].score)}%)`).filter(Boolean);
+    const climb = BANDS.map((b) => playable(winRates, b, 'black')[0] && `${displayName(withThe(playable(winRates, b, 'black')[0].name))} ${atBand(b)} (${formatPct(playable(winRates, b, 'black')[0].bands[b].score)}%)`).filter(Boolean);
+    const climbWhite = BANDS.map((b) => playable(winRates, b, 'white')[0] && `${displayName(withThe(playable(winRates, b, 'white')[0].name))} ${atBand(b)} (${formatPct(playable(winRates, b, 'white')[0].bands[b].score)}%)`).filter(Boolean);
     questions.push(['Which opening has the highest win rate for White?', `By score, it is ${climbWhite.join(', ')}.`]);
-    questions.push(['Which opening has the highest win rate for Black?', `By score, it is ${climb.join(', ')}. Black scores ${formatPct(winRates.average[band].black)}% on average at ${band}, so anything near 50% is a good result.`]);
-    questions.push(['Which opening leads to the most draws?', `${displayName(withThe(drawish.name).replace(/^the/, 'The'))} at ${band}, and even there only ${formatPct(drawish.bands[band].draw)}% of games are drawn. Blitz games at club level almost always have a winner.`]);
+    questions.push(['Which opening has the highest win rate for Black?', `By score, it is ${climb.join(', ')}. Black scores ${formatPct(winRates.average[band].black)}% on average ${atBand(band)}, so anything near 50% is a good result.`]);
+    questions.push(['Which opening leads to the most draws?', `${displayName(withThe(drawish.name).replace(/^the/, 'The'))} ${atBand(band)}, and even there only ${formatPct(drawish.bands[band].draw)}% of games are drawn. Blitz games at club level almost always have a winner.`]);
     questions.push(['Should I just play the one at the top?', 'Not for that reason alone. Rare openings score well partly because opponents don’t know them, and the people who choose an opening are not the same players who choose another. Use the ranking to rule out openings that do badly at your rating, then pick the one you enjoy.']);
   }
   const shortHtml = short.length > 0
-    ? `\n    <p class="footnote">Not ranked at ${escapeHtml(band)} yet, with under 1,000 games: ${short.map((r) => `<a href="${escapeHtml(r.href)}">${displayName(r.name)}</a>`).join(', ')}.</p>`
+    ? `\n    <p class="footnote">Not ranked ${escapeHtml(atBand(band))} yet, with under 1,000 games: ${short.map((r) => `<a href="${escapeHtml(r.href)}">${displayName(r.name)}</a>`).join(', ')}.</p>`
     : '';
   const ecoHtml = ecoIndexLink
     ? `\n\n    <h2>Looking for a rarer line?</h2>
     <p>The <a href="${escapeHtml(ecoIndexLink.href)}">opening encyclopedia</a> has all ${ecoIndexLink.lineCount.toLocaleString('en-US')} named lines in ${ecoIndexLink.familyCount} families, with their moves and codes.</p>`
     : '';
-  const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === band}">${escapeHtml(b.replace('-', ' to '))}</button>`).join('');
+  const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === band}">${escapeHtml(bandLabel(b).replace('-', ' to '))}</button>`).join('');
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
     title: scored.length >= 10 ? `Chess Opening Win Rates: ${scored.length} Openings Ranked by Rating` : 'Chess Opening Win Rates, Ranked by Rating',
-    description: `Chess openings ranked by real win rate at every level from 1400 to 2000+. ${listed.length > 0 ? `${scored.length} openings from Lichess games, for White and Black.` : 'From Lichess games, for White and Black.'} Free table and CSV.`,
+    description: `Chess openings ranked by real win rate at every rating, from under 1200 to 2000+. ${listed.length > 0 ? `${scored.length} openings from Lichess games, for White and Black.` : 'From Lichess games, for White and Black.'} Free table and CSV.`,
     canonical: absoluteUrl(OPENINGS_FILE),
-    jsonLd: [breadcrumbJsonLd(crumbs), ...(listed.length > 0 ? [itemListJsonLd({ name: `Chess openings by score at ${band}`, items: listed.map((r) => ({ name: r.name, url: absoluteUrl(r.href) })) }), datasetJsonLd({
+    jsonLd: [breadcrumbJsonLd(crumbs), ...(listed.length > 0 ? [itemListJsonLd({ name: `Chess openings by score ${atBand(band)}`, items: listed.map((r) => ({ name: r.name, url: absoluteUrl(r.href) })) }), datasetJsonLd({
       name: 'Chess opening win rates by rating',
-      description: `Win, draw and loss rates for ${scored.length} chess openings at four rating levels, counted from Lichess blitz games.`,
+      description: `Win, draw and loss rates for ${scored.length} chess openings at ${BANDS.length} rating levels, counted from Lichess blitz games.`,
       url: absoluteUrl(OPENINGS_FILE),
       fileUrl: absoluteUrl('data/chess-opening-win-rates.csv'),
       dateModified: dataDate,
@@ -126,19 +127,19 @@ ${renderDocumentHead({
       <h1 class="page-title">Chess opening win rates, ranked</h1>
       <p class="subtitle">${answer || 'How each opening scores in real Lichess games, for the side that plays it.'}</p>
       <div class="rank-tools" id="rank-tools">
-        <div class="switch switch--ratings" role="group" aria-label="Rating">${bandButtons}</div>
+        <div class="switch switch--ratings switch--wide" role="group" aria-label="Rating">${bandButtons}</div>
         <div class="switch" role="group" aria-label="Color"><button type="button" data-side="" aria-pressed="true">Both</button><button type="button" data-side="white" aria-pressed="false">White</button><button type="button" data-side="black" aria-pressed="false">Black</button></div>
       </div>
     </section>
 
     <section class="table-scroll rank-scroll" aria-label="Openings ranked by score" tabindex="0">
       <table class="rank-table">
-        <caption class="sr-only" id="rank-caption">Openings ranked by score at ${escapeHtml(band)}</caption>
+        <caption class="sr-only" id="rank-caption">Openings ranked by score ${escapeHtml(atBand(band))}</caption>
         <thead><tr><th scope="col" class="num rank-pos">#</th><th scope="col">Opening</th><th scope="col" class="rank-split">Won, drawn, lost</th><th scope="col" class="num">Games</th><th scope="col" class="num">Score</th></tr></thead>
         <tbody id="rank-body">${listed.length > 0 ? rankBodyHtml(winRates, band, null) : '<tr><td colspan="5">Not enough games in this build to rank any opening.</td></tr>'}</tbody>
       </table>
     </section>
-    <p class="footnote">Score is wins plus half the draws, for the side that plays the opening. ${games > 0 ? `${games.toLocaleString('en-US')} blitz games at ${escapeHtml(band)}. ` : ''}Counted on ${longDate(dataDate)}. With 1,300 games a score can be off by about 3 points either way, with 5,000 by about 1.4.</p>${shortHtml}
+    <p class="footnote">Score is wins plus half the draws, for the side that plays the opening. ${games > 0 ? `${games.toLocaleString('en-US')} blitz games ${escapeHtml(atBand(band))}. ` : ''}Counted on ${longDate(dataDate)}. With 1,300 games a score can be off by about 3 points either way, with 5,000 by about 1.4.</p>${shortHtml}
     <div class="action-row"><a class="action-link action-link--primary" href="chess-opening-tier-list.html">See it as a tier list</a><a class="action-link" href="compare-openings.html">Compare two</a><a class="action-link" href="/${CSV_FILE}" download>Download the data (CSV)</a></div>
 ${questions.map(([q, a]) => `
     <h2>${q}</h2>

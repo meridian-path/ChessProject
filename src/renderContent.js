@@ -18,6 +18,7 @@
  * only what that same page already renders visibly, never anything extra.
  */
 
+const { atBand, bandLabel, bandSlug, gamesCountText } = require('./ratingBands');
 const { escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, wrapTable, renderSheetHead, renderBreadcrumb, HEADER_BAND_OPTIONS } = require('./render');
 const { SITE_NAME, SITE_AUTHOR, BUILD_DATE, absoluteUrl, dataSourceHtml, lastChanged, longDate, pageTitle } = require('./site');
 const { breadcrumbJsonLd, articleJsonLd, faqPageJsonLd, datasetJsonLd } = require('./structuredData');
@@ -185,7 +186,7 @@ function bandVerdictHtml(model) {
   const side = model.side === 'white' ? 'White' : 'Black';
   const clear = best.scoreForSide - worst.scoreForSide > (best.scoreForSideCI || 0) + (worst.scoreForSideCI || 0);
   const text = clear
-    ? `${side} does best with it at ${escapeHtml(best.band)}, scoring ${formatPct(best.scoreForSide)}%, and worst at ${escapeHtml(worst.band)}, at ${formatPct(worst.scoreForSide)}%.`
+    ? `${side} does best with it ${escapeHtml(atBand(best.band))}, scoring ${formatPct(best.scoreForSide)}%, and worst ${escapeHtml(atBand(worst.band))}, at ${formatPct(worst.scoreForSide)}%.`
     : `${side} scores about the same with it at every rating, between ${formatPct(worst.scoreForSide)}% and ${formatPct(best.scoreForSide)}%.`;
   return `<p class="opening-verdict">${text}</p>
         `;
@@ -208,10 +209,13 @@ function popularityHtml(model, bandTotals) {
   const ratio = last.pct / first.pct;
   const trend = ratio > 1.25 ? 'It gets more common as players improve.' : (ratio < 0.8 ? 'It gets rarer as players improve.' : 'It is about as common at every level.');
   const pct = (n) => (n >= 1 ? n.toFixed(1) : n.toFixed(2));
+  // Too rare at some ratings to have been counted at all.
+  const unseen = model.bands.filter((b) => !b.games).map((b) => atBand(b.band));
+  const reach = unseen.length > 0 ? `Almost nobody plays it ${escapeHtml(unseen.join(' or '))}.` : 'Players of every rating here use it.';
   return `
       <section>
         <h2>What rating is it for?</h2>
-        <p>Players of every rating here use it. The ${displayName(model.name)} appears in ${pct(first.pct)}% of games at ${escapeHtml(first.band)} and ${pct(last.pct)}% at ${escapeHtml(last.band)}. ${trend}</p>
+        <p>${reach} The ${displayName(model.name)} appears in ${pct(first.pct)}% of games ${escapeHtml(atBand(first.band))} and ${pct(last.pct)}% ${escapeHtml(atBand(last.band))}. ${trend}</p>
       </section>`;
 }
 
@@ -268,7 +272,7 @@ function renderBandsTable(model) {
   const rows = model.bands
     .map((b) => {
       if (!b.enoughData) {
-        return `<tr><td>${escapeHtml(b.band)}</td><td class="num">${b.games.toLocaleString()}</td><td colspan="4" class="rep-pct">Not enough games at this band yet.</td></tr>`;
+        return `<tr><td>${escapeHtml(bandLabel(b.band))}</td><td class="num">${gamesCountText(b.games)}</td><td colspan="4" class="rep-pct">Not enough games at this band yet.</td></tr>`;
       }
       // buildOpeningModel only stores the Wilson HALF-WIDTH per band rate
       // (whiteCI/drawCI/blackCI), not the exact (slightly asymmetric) low/
@@ -305,7 +309,7 @@ function renderBandsTable(model) {
       // so the row is flagged if ANY of its own figures is genuinely wide.
       const wideNote = wideIntervalNote(Math.max(b.whiteCI || 0, b.drawCI || 0, b.blackCI || 0, b.scoreForSideCI || 0));
       return `<tr>
-        <td>${escapeHtml(b.band)}</td>
+        <td>${escapeHtml(bandLabel(b.band))}</td>
         <td class="num">${b.games.toLocaleString()}</td>
         <td>${bar}</td>
         <td class="num">${formatPct(b.scoreForSide)}%${scoreCI}${wideNote}</td>
@@ -345,10 +349,10 @@ function renderTopRepliesTable(model) {
     .join('');
   return wrapTable(`
     <table>
-      <caption class="sr-only">Most common replies at ${escapeHtml(model.defaultBand)}</caption>
+      <caption class="sr-only">Most common replies ${escapeHtml(atBand(model.defaultBand))}</caption>
       <thead><tr><th scope="col">Move</th><th scope="col" class="num">Games</th><th scope="col" class="num">Played</th><th scope="col">Win / draw / loss</th></tr></thead>
       <tbody>${rows}</tbody>
-    </table>`, `Most common replies at ${model.defaultBand}`);
+    </table>`, `Most common replies ${atBand(model.defaultBand)}`);
 }
 
 function renderMistakesSection(model) {
@@ -464,7 +468,7 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // pre-escaped inline.
   const poolLabel = manifest ? 'Lichess blitz games' : 'Lichess blitz &amp; rapid games';
   const totalGamesNote = mainBand && mainBand.games
-    ? `data from ${mainBand.games.toLocaleString()} ${poolLabel} at ${escapeHtml(model.defaultBand)}`
+    ? `data from ${mainBand.games.toLocaleString()} ${poolLabel} ${escapeHtml(atBand(model.defaultBand))}`
     : `data from ${poolLabel}`;
 
   // Worded the way people search ("caro kann win rate"). The description
@@ -473,14 +477,14 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   const title = pageTitle(`${model.name} Win Rate by Rating`);
   const sideWinPct = mainBand ? (model.side === 'white' ? mainBand.whitePct : mainBand.blackPct) : null;
   let description = sideWinPct != null
-    ? `${model.name} win rate for ${sideName(model.side)} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare 1400 to 2000+, with replies and common mistakes.`
+    ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating, with replies and common mistakes.`
     : `${model.name} (${model.eco}): win rates, replies, and master games by rating band, from real Lichess data.`;
   // Meta descriptions must stay <=160 chars (spec 2.2) -- fall back to a
   // shorter form rather than truncate mid-sentence for the handful of
   // longer opening names/lines (e.g. "King's Indian Defense").
   if (description.length > 160) {
     description = sideWinPct != null
-      ? `${model.name} win rate for ${sideName(model.side)} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every band from 1400 to 2000+.`
+      ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating from under 1200 to 2000+.`
       : `${model.name} (${model.eco}): win rates and master games by rating band, from real Lichess data.`;
   }
   const canonical = absoluteUrl(`${openingConfig.slug}.html`);
@@ -524,7 +528,7 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // no further code change needed here.
   const recentGamesHtml = model.recentGames.length > 0
     ? `\n\n    <h2>Recent club games in this line</h2>
-    <p>Recent rated games at ${escapeHtml(model.defaultBand)}: not model games, just what actually happens at that rating.</p>
+    <p>Recent rated games ${escapeHtml(atBand(model.defaultBand))}: not model games, just what actually happens at that rating.</p>
     ${renderGamesTable(model.recentGames, 'Recent games in this line')}`
     : '';
 
@@ -580,10 +584,10 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     <p class="footnote">${totalGamesNote[0].toUpperCase()}${totalGamesNote.slice(1)}. ECO code ${escapeHtml(model.eco)}.</p>
 
     <h2>What ${sideName(model.opponentColor)} actually plays next</h2>
-    <p>The most common replies at ${escapeHtml(model.defaultBand)}. Win, draw and loss are from ${sideName(model.opponentColor)}&rsquo;s side.</p>
+    <p>The most common replies ${escapeHtml(atBand(model.defaultBand))}. Win, draw and loss are from ${sideName(model.opponentColor)}&rsquo;s side.</p>
     <div class="table-fits">${renderTopRepliesTable(model)}</div>${variationsHtml}
 
-    <h2>Common mistakes at ${escapeHtml(model.defaultBand)}</h2>
+    <h2>Common mistakes ${escapeHtml(atBand(model.defaultBand))}</h2>
     ${renderMistakesSection(model)}
 
     <h2>Model games</h2>
@@ -593,7 +597,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     <div class="two-up">${matchupsHtml}
       <section>
         <h2>Where to go next</h2>
-        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}">Everything ${sideName(openingConfig.side)} plays at ${escapeHtml(model.defaultBand)}</a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html">Where it sits on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
+        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}">Everything ${sideName(openingConfig.side)} plays ${escapeHtml(atBand(model.defaultBand))}</a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html">Where it sits on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
       </section>
     </div>${relatedHtml}
 
@@ -692,14 +696,14 @@ const CHOOSING_GUIDES = [
 /** The guides that exist once per rating, as one table instead of twelve cards. */
 function guidesByRatingHtml(slugs) {
   const cols = HEADER_BAND_OPTIONS.map((band) => {
-    const at = band.replace('+', '-plus');
+    const at = bandSlug(band);
     const links = [
       [`best-white-openings-${at}`, 'Best openings for White'],
       [`best-black-openings-${at}`, 'Best openings for Black'],
       [`most-common-opening-mistakes-${at}`, 'Most common mistakes'],
     ].filter(([slug]) => slugs.has(slug));
     return links.length > 0
-      ? `<div><h3>${escapeHtml(band)}</h3>${links.map(([slug, label]) => `<p><a href="${slug}.html">${label}</a></p>`).join('')}</div>`
+      ? `<div><h3>${escapeHtml(bandLabel(band))}</h3>${links.map(([slug, label]) => `<p><a href="${slug}.html">${label}</a></p>`).join('')}</div>`
       : '';
   }).filter(Boolean).join('');
   return cols ? `<div class="rating-grid">${cols}</div>` : '';
@@ -862,7 +866,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
       <p>We counted them on ${longDate(manifest.retrievedAt || BUILD_DATE)}.</p>`
     : `<p>This version asks the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a> for its numbers. It asked on ${longDate(BUILD_DATE)}. The games behind it are free for anyone to use, at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>.</p>`;
 
-  const bucketingSection = `<p>By <strong>rating</strong>, using the average of the two players at the time of the game. The Lichess Opening Explorer groups games the same way, so our numbers can be compared with it. Our groups run from 1400-1600 to 2000+.</p>
+  const bucketingSection = `<p>By <strong>rating</strong>, using the average of the two players at the time of the game. The Lichess Opening Explorer groups games the same way, so our numbers can be compared with it. Our groups run from under 1200 to 2000+.</p>
     <p>By <strong>speed</strong>. You see blitz unless a page says otherwise. Correspondence games are left out: they last days and allow opening books, so they say little about what people play over the board.</p>
     <p>We also keep a smaller group of <strong>balanced</strong> games, where the two ratings are within ${balancedEloWindow} points. When one player is much stronger, the result says more about the players than the opening. Rankings and mistakes use the balanced games wherever there are enough.</p>`;
 
