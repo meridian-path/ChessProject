@@ -50,12 +50,14 @@
  */
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
 const { iterateGames } = require('../src/ingest/pgnStream');
 const { classifyGame, resultLetter } = require('../src/ingest/gameFilter');
-const { walkPositions } = require('../src/ingest/positionWalk');
+const { toNodes } = require('../src/ingest/fastWalk');
+const { WalkPool } = require('../src/ingest/walkPool');
 const { AggregateBuilder } = require('../src/ingest/aggregate');
 const { writeShards } = require('../src/ingest/writeShards');
 const { buildEcoCodeToFamilySlug, familySlugForGame } = require('../src/ingest/familyLookup');
@@ -77,11 +79,15 @@ const MAX_RETRIES = 2;
 // or not) leaves a real trail instead of a silent jump from "started" to
 // "crashed".
 const DEFAULT_PROGRESS_EVERY = 250_000;
+// Replaying the moves is four fifths of the work, so it is spread over the
+// machine's cores, one of them left for reading and counting.
+const DEFAULT_WORKERS = Math.max(0, Math.min(8, os.availableParallelism() - 1));
+const GAMES_PER_BATCH = 1000;
 
 function parseArgs(argv) {
   const args = {
     out: DEFAULT_OUT_DIR, maxPlies: DEFAULT_MAX_PLIES, minGames: DEFAULT_MIN_GAMES, games: Infinity,
-    progressEvery: DEFAULT_PROGRESS_EVERY,
+    progressEvery: DEFAULT_PROGRESS_EVERY, workers: DEFAULT_WORKERS,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -94,6 +100,7 @@ function parseArgs(argv) {
       case '--max-plies': args.maxPlies = Number(next()); break;
       case '--min-games': args.minGames = Number(next()); break;
       case '--progress-every': args.progressEvery = Number(next()); break;
+      case '--workers': args.workers = Number(next()); break;
       default:
         throw new Error(`ingestDump: unrecognized argument "${arg}"`);
     }
@@ -204,6 +211,26 @@ async function run(argv) {
   const familyDisplayNames = new Map(buildFamilyIndex(ecoDataset.lines).map((f) => [f.slug, f.family]));
 
   const builder = new AggregateBuilder();
+  const pool = new WalkPool({ size: args.workers, maxPlies: args.maxPlies });
+  const inFlight = [];
+  let batch = [];
+
+  // Batches are counted in the order they were read, whichever core finishes
+  // first, so the output does not depend on how many workers there are.
+  async function countOldestBatch() {
+    const { games, walked } = inFlight.shift();
+    (await walked).forEach((flat, i) => {
+      builder.addGame({ ...games[i].facts, nodes: toNodes(flat) });
+    });
+  }
+  function sendBatch() {
+    if (batch.length === 0) return;
+    const games = batch;
+    batch = [];
+    const walked = pool.walk(games.map((g) => g.moves));
+    walked.catch(() => {}); // reported when the batch is counted
+    inFlight.push({ games, walked });
+  }
 
   let gamesScanned = 0;
   let gamesUsed = 0;
@@ -244,16 +271,21 @@ async function run(argv) {
         ecoHeader: game.headers.ECO,
         openingHeader: game.headers.Opening,
       });
-      const nodes = walkPositions(game.movetextPrefix, { maxPlies: args.maxPlies });
-      builder.addGame({
-        band: classification.band,
-        pool: classification.pool,
-        balanced: classification.balanced,
-        avgElo: classification.avgElo,
-        resultLetter: resultLetter(game.headers.Result),
-        nodes,
-        familySlug,
+      batch.push({
+        moves: game.movetextPrefix,
+        facts: {
+          band: classification.band,
+          pool: classification.pool,
+          balanced: classification.balanced,
+          avgElo: classification.avgElo,
+          resultLetter: resultLetter(game.headers.Result),
+          familySlug,
+        },
       });
+      if (batch.length >= GAMES_PER_BATCH) {
+        sendBatch();
+        if (inFlight.length > args.workers * 2) await countOldestBatch();
+      }
     }
 
     if (args.progressEvery > 0 && gamesScanned % args.progressEvery === 0) {
@@ -268,6 +300,9 @@ async function run(argv) {
       break;
     }
   }
+  sendBatch();
+  while (inFlight.length > 0) await countOldestBatch();
+  await pool.close();
   {
     const heapUsed = process.memoryUsage().heapUsed;
     if (heapUsed > peakHeapUsedBytes) peakHeapUsedBytes = heapUsed;
