@@ -95,7 +95,7 @@ function matchupHtml(matchup) {
 
 function allMarksHtml(headline) {
   const cells = OPENINGS.map((o) => `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`).join('');
-  return page(`<div class="grid">${cells}</div><div class="foot" style="height:230px"><h1 style="font-size:84px;max-width:740px">${headline}</h1>${brand}</div>`);
+  return page(`<div class="grid">${cells}</div><div class="foot" style="height:230px"><h1 style="font-size:76px;max-width:760px">${headline}</h1>${brand}</div>`);
 }
 
 function tierListHtml() {
