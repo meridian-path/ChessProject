@@ -17,6 +17,32 @@ const SITE_TAGLINE = 'The chess opening meta, by rating band: what players at yo
 // Organization, not a fabricated person, unless the human supplies a real name.
 const SITE_AUTHOR = SITE_NAME;
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
+// The last day the wording or layout of the pages really changed. Bump it by
+// hand with such a change. Search engines stop trusting a "last changed" date
+// that moves on every build, so sitemap.xml and the guides use this one and the
+// day the games were counted, whichever is later.
+const CONTENT_REVISED = '2026-12-22';
+
+/** @param {string|null} dataDate ISO day the games were counted */
+function lastChanged(dataDate) {
+  return dataDate && dataDate > CONTENT_REVISED ? dataDate : CONTENT_REVISED;
+}
+
+/** '2026-08-29' as 'August 29, 2026'. Anything else comes back untouched. */
+function longDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso || '')) return String(iso || '');
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * Where the numbers on a page come from. A build with counted games says so
+ * and gives the day they were counted; one without asks Lichess live.
+ */
+function dataSourceHtml(dataDate) {
+  return dataDate
+    ? `Results counted from the <a href="https://database.lichess.org" rel="noopener noreferrer">Lichess open database</a> on ${longDate(dataDate)}.`
+    : `Results from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>, retrieved ${longDate(BUILD_DATE)}.`;
+}
 
 /**
  * @param {string} file a flat filename as written to dist/, e.g. 'italian-game.html'.
@@ -51,6 +77,10 @@ module.exports = {
   SITE_TAGLINE,
   SITE_AUTHOR,
   BUILD_DATE,
+  CONTENT_REVISED,
+  lastChanged,
+  longDate,
+  dataSourceHtml,
   absoluteUrl,
   pageTitle,
 };

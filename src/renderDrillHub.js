@@ -24,7 +24,7 @@
  * committed data/rep/ shards), not passed in as a parameter.
  */
 
-const { escapeHtml, displayName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead } = require('./render');
+const { escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead } = require('./render');
 const { renderBreadcrumb } = require('./renderContent');
 const { DRILL_CSS, CANDIDATE_TABLE_PLACEHOLDER } = require('./renderDrill');
 const { START_BOARD } = require('./chessPosition');
@@ -40,18 +40,18 @@ const IS_PLACEHOLDER = false;
  * @param {{nav: object, legalLinks: object}} opts
  * @returns {string} a full, standalone HTML document.
  */
-function renderDrillHubPage({ nav, legalLinks }) {
-  const title = pageTitle('Opening drill');
-  const description = 'Train the openings your rating band actually plays, spaced-repetition style. Seed a deck from your opening report, a repertoire, or any tracked opening - free, no account, no signup.';
+function renderDrillHubPage({ nav, legalLinks, deckSlugs = [] }) {
+  const title = pageTitle('Chess Opening Practice, by Rating');
+  const description = 'Practice a chess opening one position at a time. Play the move, see how it scores at your rating, and review the ones you miss. Free, no signup.';
   const canonical = absoluteUrl('drill.html');
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
-    { label: 'Opening drill' },
+    { label: 'Practice' },
   ];
   const softwareAppJsonLd = jsonLdScript({
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Opening Drill',
+    name: 'Chess Opening Practice',
     applicationCategory: 'GameApplication',
     operatingSystem: 'Any (web browser)',
     url: canonical,
@@ -60,8 +60,11 @@ function renderDrillHubPage({ nav, legalLinks }) {
   });
   const jsonLd = [breadcrumbJsonLd(breadcrumbItems), softwareAppJsonLd].join('\n  ');
 
+  // Only openings with a built deck, so no choice in the list can come up
+  // empty. A build without the monthly dataset has none, and lists them all.
   const openingOptions = OPENINGS
-    .map((o) => `<option value="${escapeHtml(o.slug)}">${displayName(o.name)} (${o.side})</option>`)
+    .filter((o) => deckSlugs.length === 0 || deckSlugs.includes(o.slug))
+    .map((o) => `<option value="${escapeHtml(o.slug)}">${displayName(o.name)} (${sideName(o.side)})</option>`)
     .join('');
 
   // The session board starts painted at the ordinary starting position --
@@ -83,14 +86,16 @@ function renderDrillHubPage({ nav, legalLinks }) {
 ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: DRILL_CSS })}
 <body>
 <div class="page page--wide">
-  ${renderHeader(nav, 'drill')}
+  ${renderHeader(nav, 'drill', { sheet: 'canary' })}
   ${spriteDefsHtml()}
   <main id="main-content">
+    <section class="sheet sheet--canary">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'Opening drill',
-      subtitle: 'Play the move your rating band actually plays. Seed a deck from your opening report, a saved repertoire, or any opening below, then drill it with spaced repetition so due cards come back when you need them.',
+      title: 'Practice an opening',
+      subtitle: 'Pick an opening and play it from the board. You get the opening&rsquo;s own moves first, then the replies you will actually face at your rating. Positions you miss come back sooner.',
     })}
+    </section>
 
     <noscript>
       <p class="empty-note">This drill needs JavaScript: your deck is saved only in your own browser, so there is nothing to fetch or personalize without it. Every opening&rsquo;s full lines are still readable, no script required, at <a href="drill-reference.html">the drill reference page</a>.</p>
@@ -99,49 +104,54 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
     <section id="drill-hub" aria-labelledby="drill-hub-heading">
       <h2 id="drill-hub-heading" class="sr-only">Your deck</h2>
 
-      <div class="drill-verdict" id="drill-verdict">
-        <p class="drill-verdict-count"><span class="n" id="drill-due-count">0</span> cards due</p>
+      <p class="drill-summary" id="drill-summary" role="status" hidden></p>
+
+      <div class="drill-verdict" id="drill-verdict" hidden>
+        <p class="drill-verdict-count"><span class="n" id="drill-due-count">0</span> to review</p>
         <p class="drill-verdict-note" id="drill-fresh-note" hidden></p>
-        <button type="button" class="drill-primary-action" id="drill-start-session" disabled>Start session</button>
+        <p class="drill-verdict-note" id="drill-next-review" hidden></p>
+        <button type="button" class="drill-primary-action" id="drill-start-session" disabled>Start review</button>
+        <div class="drill-session-length" role="group" aria-label="Review length" id="drill-session-length">
+          <button type="button" data-length="10" aria-pressed="true">10 positions</button>
+          <button type="button" data-length="25" aria-pressed="false">25 positions</button>
+          <button type="button" data-length="all-due" aria-pressed="false">All due</button>
+        </div>
       </div>
 
-      <div class="drill-session-length" role="group" aria-label="Session length" id="drill-session-length">
-        <button type="button" data-length="10" aria-pressed="true">10 cards</button>
-        <button type="button" data-length="25" aria-pressed="false">25 cards</button>
-        <button type="button" data-length="all-due" aria-pressed="false">All due</button>
-      </div>
-
-      <h3>Decks by opening</h3>
-      <ul class="drill-deck-list" id="drill-decks-list">
-        <li class="empty-note">Your deck is empty. Add cards from an opening report or from the band data below.</li>
-      </ul>
-
-      <h3 id="drill-stuck-heading">Lines that keep beating you</h3>
-      <ul class="drill-stuck-list" id="drill-stuck-list" aria-labelledby="drill-stuck-heading">
-        <li class="empty-note">None yet.</li>
-      </ul>
-
-      <div class="drill-seed-card" id="drill-seed-from-report">
-        <h3>Drill your leaks</h3>
-        <p class="empty-note" id="drill-seed-report-empty">Get your <a href="opening-report.html">personal opening report</a> first, then come back here to drill exactly the moves it flags.</p>
-      </div>
-
-      <div class="drill-seed-card">
-        <h3>Add cards from band data</h3>
-        <p>Pick an opening. We will find where your rating band&rsquo;s own most-played lines branch and add a card at each one.</p>
+      <div class="drill-seed-card drill-seed-card--main">
+        <h3>Pick an opening</h3>
         <form class="drill-seed-form" id="drill-seed-form">
           <label>Opening
             <select id="drill-seed-opening">${openingOptions}</select>
           </label>
-          <button type="submit">Add cards</button>
+          <button type="submit" class="drill-primary-action">Start practicing</button>
         </form>
-        <p class="empty-note" id="drill-seed-status" role="status" aria-live="polite"></p>
+        <p class="drill-seed-note">Up to 8 short positions, set to the rating band at the top of the page. Your progress stays in this browser.</p>
+        <p class="drill-seed-note" id="drill-seed-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="drill-deck-panel" hidden>
+        <h3>Your openings</h3>
+        <ul class="drill-deck-list" id="drill-decks-list">
+          <li class="empty-note">Nothing here yet. Pick an opening above to start.</li>
+        </ul>
+
+        <h3 id="drill-stuck-heading">Positions you keep missing</h3>
+        <ul class="drill-stuck-list" id="drill-stuck-list" aria-labelledby="drill-stuck-heading">
+          <li class="empty-note">None yet.</li>
+        </ul>
+      </div>
+
+      <div class="drill-seed-card" id="drill-seed-from-report">
+        <h3>Practice your own weak spots</h3>
+        <p id="drill-seed-report-empty">Enter your Lichess name in the <a href="opening-report.html">opening report</a>. It finds the opening moves that cost you the most points, and you can practice them here.</p>
       </div>
     </section>
 
     <section id="drill-session" class="drill-layout" hidden aria-labelledby="drill-session-heading">
       <div class="drill-column-play">
         <h2 id="drill-session-heading">Play the move</h2>
+        <p class="drill-progress" id="drill-progress"></p>
         <p id="drill-announce" role="status" aria-live="polite">Loading your session&hellip;</p>
         <form class="drill-move-input" id="drill-move-form">
           <label class="sr-only" for="drill-move-text">Type your move (SAN or UCI)</label>
@@ -154,10 +164,11 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
         </figure>
         <button type="button" class="drill-show-answer" id="drill-show-answer">Show me the answer</button>
         <p class="drill-feedback" id="drill-feedback" role="status" aria-live="polite"></p>
+        <button type="button" class="drill-primary-action" id="drill-next" hidden>Next position</button>
         <p><button type="button" id="drill-end-session">End session</button></p>
       </div>
       <div class="drill-column-candidates">
-        <h2 id="drill-candidates-heading">Candidates at this position</h2>
+        <h2 id="drill-candidates-heading">What players choose here</h2>
         <p class="table-hint">Scroll to see more &rarr;</p>
         <section id="drill-candidate-table" class="table-scroll" tabindex="0" aria-label="Candidate moves at this position">${CANDIDATE_TABLE_PLACEHOLDER}</section>
       </div>
@@ -165,12 +176,12 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
 
     <section>
       <h2>Keep exploring</h2>
-      <p><a href="drill-reference.html">See full opening lines for every band &rarr;</a></p>
+      <p><a href="drill-reference.html">Read the full opening lines for every rating &rarr;</a></p>
     </section>
 
     <script src="drill-hub.js" defer></script>
   </main>
-  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your deck and progress are saved only in your own browser (local storage) - see the privacy policy.', legalLinks)}
+  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your progress is saved only in your own browser.', legalLinks)}
 </div>
 </body>
 </html>
@@ -207,11 +218,11 @@ function renderReferenceBandSection(bandEntry) {
  */
 function renderDrillReferencePage({ nav, legalLinks }) {
   const title = pageTitle('Drill reference');
-  const description = 'Full opening lines by rating band, with real Lichess win rates on every move - the answers for the opening drill, listed here so a drill attempt is never spoiled.';
+  const description = 'Full opening lines by rating band, with real Lichess win rates on every move. These are the answers for the opening drill, listed here so a drill attempt is never spoiled.';
   const canonical = absoluteUrl('drill-reference.html');
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
-    { label: 'Opening drill', href: 'drill.html' },
+    { label: 'Practice', href: 'drill.html' },
     { label: 'Reference' },
   ];
   const jsonLd = breadcrumbJsonLd(breadcrumbItems);
@@ -243,7 +254,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd 
       <p><a href="drill.html">Back to the opening drill &rarr;</a></p>
     </section>
   </main>
-  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage) - see the privacy policy.', legalLinks)}
+  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage). See the privacy policy.', legalLinks)}
 </div>
 </body>
 </html>

@@ -20,12 +20,12 @@ test('renderMethodologyPage: exactly one h1, and all 7 required sections as h2 h
   assert.equal(h2s.length, 7);
   assert.deepEqual(h2s, [
     'Where the numbers come from',
-    'How games are bucketed',
-    'How rates are computed',
-    'What we do not control for',
-    'How &ldquo;common mistake&rdquo; is defined',
-    'What would change a number',
-    'Corrections policy',
+    'How games are grouped',
+    'What the numbers mean',
+    'What they can&rsquo;t tell you',
+    'What counts as a common mistake',
+    'What changes a number',
+    'Corrections',
   ]);
 });
 
@@ -64,8 +64,8 @@ test('renderMethodologyPage: title, canonical, and meta description are all pres
 
 test('renderMethodologyPage: without a manifest (today\'s live-Explorer-API fallback), honestly describes the live API as the source, not a dump it never ran', () => {
   const html = renderMethodologyPage({ nav: NAV, manifest: null, thresholds: MISTAKE_THRESHOLDS });
-  assert.match(html, /live.*Lichess Opening Explorer API/i);
-  assert.doesNotMatch(html, /This build used/); // that sentence only appears in the manifest-present branch
+  assert.match(html, /This version asks the <a[^>]*>Lichess Opening Explorer<\/a>/);
+  assert.doesNotMatch(html, /This version uses games from/); // that sentence only appears in the manifest-present branch
 });
 
 test('renderMethodologyPage: with a manifest, names the actual dump month(s) and observed date range rather than a generic claim', () => {
@@ -77,16 +77,16 @@ test('renderMethodologyPage: with a manifest, names the actual dump month(s) and
     gamesUsed: 480000,
   };
   const html = renderMethodologyPage({ nav: NAV, manifest, thresholds: MISTAKE_THRESHOLDS });
-  assert.match(html, /2026-07/);
-  assert.match(html, /2026-07-01/);
-  assert.match(html, /2026-07-04/);
+  assert.match(html, /This version uses games from July 2026\./);
+  assert.match(html, /played between July 1, 2026 and July 4, 2026/);
+  assert.match(html, /We counted them on August 1, 2026\./);
   assert.match(html, /480,000/);
 });
 
 test('renderMethodologyPage: renders the LIVE threshold values, not a hardcoded paraphrase', () => {
   const html = renderMethodologyPage({ nav: NAV, manifest: null, thresholds: { minPlayedPct: 5, minBalancedN: 999, limit: 2 } });
   assert.match(html, /5%/);
-  assert.match(html, /999 games/);
+  assert.match(html, /At least 999 between players/);
 });
 
 test('renderMethodologyPage: footer links to privacy/about/contact/methodology, none broken by omission', () => {

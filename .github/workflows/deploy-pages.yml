@@ -138,11 +138,19 @@ jobs:
       # note above). data-2026-07-2 stays published as the rollback until
       # this bump is verified live, then gets deleted via a separate,
       # human-approved decision, same standing rule as above.
+      #
+      # BUMPED 2026-12-22: data-2026-07 -> data-2026-11. The July data had
+      # passed verifyAggregates.js's 100-day limit, which fails every build.
+      # games=1,800,000 again, counted with the multi-core import on a PC and
+      # uploaded by hand; on a 500,000-game trial of the same month its data
+      # files were byte-for-byte what ingest-dump.yml produced. data-2026-07
+      # stays published as the rollback until this bump is verified live, then
+      # gets deleted via a separate, human-approved decision, as above.
       - name: Download aggregate data release
         id: aggregate_data
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AGGREGATE_DATA_TAG: data-2026-07
+          AGGREGATE_DATA_TAG: data-2026-11
         run: |
           if gh release view "$AGGREGATE_DATA_TAG" >/dev/null 2>&1; then
             gh release download "$AGGREGATE_DATA_TAG" \

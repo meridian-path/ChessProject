@@ -46,7 +46,7 @@ function createPage(side, band) {
 
   const meta = {
     slug,
-    title: `Best ${label} Openings at ${band}, by Win Rate`,
+    title: `Best openings for ${label} at ${band}, by win rate`,
     description: `The ${side}-side openings this site tracks, ranked by measured score at ${band}, with the sample size for every number shown.`,
     targetQuery: `best openings for ${band} as ${side}`,
     related: [],
@@ -71,7 +71,7 @@ function createPage(side, band) {
     // Plain text, not displayName() -- meta.description is escaped exactly
     // once downstream (renderDocumentHead / renderGuidesHub's card markup),
     // same contract every other guide's static description string follows.
-    const rich = `${top.name} leads ${label}'s tracked openings at ${band}, scoring ${score}% - full ranking and sample size for every number shown.`;
+    const rich = `${top.name} scores best for ${label} at ${band}: ${score}%. See how every ${label} opening we follow compares, and how many games are behind each number.`;
     return rich.length <= 160 ? rich : meta.description;
   }
 
@@ -110,6 +110,16 @@ function createPage(side, band) {
     const topOther = otherRanked[0] || null;
     const topThis = ranked[0] || null;
 
+    // The answer first. Openings sharing rank 1 are a tie the data cannot
+    // break, so they are all named rather than crowning the first row.
+    const tied = ranked.filter((r) => r.rank === 1);
+    const linkTo = (r) => `<a href="${escapeHtml(r.slug)}.html">${displayName(r.name)}</a>`;
+    const names = tied.map((r) => linkTo(r));
+    const nameList = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    let leadHtml = `There are not enough games at ${escapeHtml(band)} to rank ${escapeHtml(label)}&rsquo;s openings yet.`;
+    if (tied.length === 1) leadHtml = `<strong>The ${nameList} scores best for ${escapeHtml(label)} at ${escapeHtml(band)}.</strong> Here is how all ${sideEntries.length} openings we follow for ${escapeHtml(label)} compare.`;
+    if (tied.length > 1) leadHtml = `<strong>At ${escapeHtml(band)}, the top ${escapeHtml(label)} openings are too close to call: ${nameList}.</strong> Pick the one whose positions you enjoy most.`;
+
     const bandIndex = BANDS.indexOf(band);
     const prevBand = bandIndex > 0 ? BANDS[bandIndex - 1] : null;
     const nextBand = bandIndex < BANDS.length - 1 ? BANDS[bandIndex + 1] : null;
@@ -119,26 +129,25 @@ function createPage(side, band) {
     ].filter(Boolean).join(' &middot; ');
 
     return `
-      <p>&ldquo;Best opening for ${escapeHtml(side)} at ${escapeHtml(band)}&rdquo; gets asked constantly and answered mostly with opinion. This page answers a narrower, checkable version of the question: among the ${sideEntries.length} ${escapeHtml(side)}-side openings this site tracks, which ones actually score best for ${escapeHtml(label)} at ${escapeHtml(band)}, based on real Lichess games?</p>
-
-      <div class="callout">This is not a claim that these are the only good openings for ${escapeHtml(label)} at ${escapeHtml(band)}, or that a higher score here means &ldquo;easier to learn&rdquo; - it means players in this rating band who reached this exact position won more often with this piece configuration than with the others on this list. Style, how much you enjoy a position, and how much time you want to spend on theory all matter too, and none of those are measurable from a database.</div>
+      <p>${leadHtml}</p>
 
       <h2>Ranked by score at ${escapeHtml(band)}</h2>
       <p class="confound-note">${usedBalanced
-        ? 'Ranked by score among games between similarly-rated opponents (rating gap &le;50), with the all-games score shown alongside - this removes the biggest confound in a raw comparison like this (players who choose one opening are not the same players who choose another). Rows too close to call given their own sample sizes share a rank number.'
-        : 'This ranking uses each opening&rsquo;s all-games score and does NOT control for who tends to choose each opening - a real confound in any list like this. Rows too close to call given their own sample sizes share a rank number.'}</p>
+        ? 'Ranked on games between players within 50 rating points of each other, so a strong player&rsquo;s favorite does not look better than it is. The score from all games is in brackets. Openings that share a rank are too close to separate.'
+        : 'Ranked on all games, so part of any gap is who tends to choose each opening. Openings that share a rank are too close to separate.'}</p>
       ${rows ? wrapTable(`<table><caption class="sr-only">${escapeHtml(label)} openings ranked by score at ${escapeHtml(band)}</caption><thead><tr><th scope="col">#</th><th scope="col">Opening</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${rows}</tbody></table>`, `${label} openings ranked by score at ${band}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
       <h2>How this compares to ${escapeHtml(otherLabel)}</h2>
       <p>${topThis && topOther
-        ? `At ${escapeHtml(band)}, ${escapeHtml(label)}&rsquo;s top-scoring tracked opening is <a href="${escapeHtml(topThis.slug)}.html">${displayName(topThis.name)}</a> at ${formatPct(topThis.scoreForSideBalanced != null ? topThis.scoreForSideBalanced : topThis.scoreForSide)}%, versus <a href="${escapeHtml(topOther.slug)}.html">${displayName(topOther.name)}</a> at ${formatPct(topOther.scoreForSideBalanced != null ? topOther.scoreForSideBalanced : topOther.scoreForSide)}% for ${escapeHtml(otherLabel)}. Scores for the two sides aren&rsquo;t directly comparable (White and Black start from a different position and this site doesn&rsquo;t track every possible opening for either side), so read this as &ldquo;here is each side&rsquo;s own best pick&rdquo;, not a claim that one side has an edge.`
-        : `Not enough band data was available in this build to compare against ${escapeHtml(otherLabel)}&rsquo;s own top pick at ${escapeHtml(band)}.`}</p>
+        ? `At ${escapeHtml(band)}, ${escapeHtml(label)}&rsquo;s top opening is the <a href="${escapeHtml(topThis.slug)}.html">${displayName(topThis.name)}</a> at ${formatPct(topThis.scoreForSideBalanced != null ? topThis.scoreForSideBalanced : topThis.scoreForSide)}%, versus the <a href="${escapeHtml(topOther.slug)}.html">${displayName(topOther.name)}</a> at ${formatPct(topOther.scoreForSideBalanced != null ? topOther.scoreForSideBalanced : topOther.scoreForSide)}% for ${escapeHtml(otherLabel)}. White moves first, so White&rsquo;s scores run a little higher across the board.`
+        : `There are not enough games yet to compare with ${escapeHtml(otherLabel)}&rsquo;s own top pick at ${escapeHtml(band)}.`}</p>
 
-      <h2>Why a &ldquo;score&rdquo; isn&rsquo;t the whole story</h2>
-      <p>Score here means the standard chess scoring convention (a win counts 1, a draw counts 0.5) as a percentage, for ${escapeHtml(label)}, from real games at ${escapeHtml(band)}. A high score can partly reflect that a line is comfortable and hard to go wrong in, rather than that it&rsquo;s objectively strongest - which matters more at some rating bands than others, since a beginner and a 2000+ player are not choosing an opening for the same reasons.</p>
+      <h2>How to read the score</h2>
+      <p>A win counts as 1 and a draw as half, so 50% means breaking even. A high score can also mean an opening is comfortable to play, not that it is the strongest on paper. At club level, comfortable is often the better reason to choose it.</p>
 
-      <h2>Go deeper</h2>
-      <p>Every opening in the table above links to its own page with a full rating-band breakdown, common mistakes at this level, and real recent games. New to openings entirely? Start with <a href="best-chess-openings-for-beginners.html">best chess openings for beginners &rarr;</a> (1400-1600, unsplit by side). See the <a href="openings.html">full openings comparison &rarr;</a> for all four rating bands and both sides at once${bandNavLinks ? `, or jump between bands for ${escapeHtml(label)}: ${bandNavLinks}` : ''}. See <a href="upgrade-your-repertoire-as-you-improve.html">how to upgrade your repertoire as you improve &rarr;</a> for how these rankings shift as you move up through the rating bands.</p>
+      <h2>What to do next</h2>
+      <p>Open any opening above to see what your opponents will play against it, or <a href="drill.html">practice one from the board &rarr;</a></p>
+      <p>${bandNavLinks ? `${escapeHtml(label)} at other ratings: ${bandNavLinks}. ` : ''}Moving up? See <a href="upgrade-your-repertoire-as-you-improve.html">how to upgrade your repertoire as you improve &rarr;</a></p>
     `;
   }
 

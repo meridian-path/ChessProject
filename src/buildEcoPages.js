@@ -25,7 +25,7 @@ const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamili
 const { FAMILY_STRATEGY, VOLUME_STRATEGY, assertFamilyStrategyComplete } = require('./ecoFamilyStrategy');
 const { buildFamilyBandStats } = require('./processEcoFamilies');
 const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
-const { fetchMoves, AGGREGATES_DIR } = require('./explorerSource');
+const { fetchMoves, AGGREGATES_DIR, countedOn } = require('./explorerSource');
 const { OPENINGS } = require('./openings');
 const {
   VOLUME_LABELS,
@@ -39,15 +39,11 @@ const { assertPageMetadata, extractTitle, extractDescription } = require('./buil
 
 const OUT_DIR = path.join(__dirname, '..', 'dist');
 
-// The paginated all-families browse index (T2's "paginated all-codes
-// index") splits the full 149-family index into 2 pages -- a genuinely
-// different traversal than the 5 code-ordered (and therefore volume-bound
-// by construction) volume pages, so real <a href> pagination links stay
-// crawlable rather than degenerating into a single 149-row page. ceil(149/2)
-// keeps both pages close to evenly sized without
-// hardcoding a family count that would silently go stale if the vendored
-// dataset is ever re-pinned to a newer commit with a different family count.
-const ECO_INDEX_PAGE_COUNT = 2;
+// How many pages the all-families browse index is split across. One: with two,
+// half the family hubs were linked only from page 2, which search engines had
+// not crawled, so nothing they had crawled led to those hubs. The pagination
+// code stays, in case the family count ever outgrows a single table.
+const ECO_INDEX_PAGE_COUNT = 1;
 
 /**
  * Fetches one family's main-line 4-band stats, one request at a time (see
@@ -207,6 +203,8 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
   assertFamilyStrategyComplete(t1.map((f) => f.slug), Object.keys(VOLUME_LABELS));
 
   const written = [];
+  const familyStats = [];
+  const dataDate = countedOn(aggregatesDir);
 
   // --- T1: family hub pages ---------------------------------------------
   for (const familyEntry of t1) {
@@ -230,10 +228,11 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
     // which is the right call too: no data was even attempted.
     const noindex = bandStats.bands.every((b) => !b.enoughData);
     const strategy = FAMILY_STRATEGY[familyEntry.slug];
-    const html = renderFamilyHubPage({ familyEntry, bandStats, nav, t0CrossLink, drillCrossLink, relatedFamilies, mainLineSide, noindex, strategy });
+    const html = renderFamilyHubPage({ dataDate, familyEntry, bandStats, nav, t0CrossLink, drillCrossLink, relatedFamilies, mainLineSide, noindex, strategy });
     const file = familyHubFilename(familyEntry.slug);
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: familyEntry.slug, title: extractTitle(html), description: extractDescription(html), noindex });
+    familyStats.push({ slug: familyEntry.slug, family: familyEntry.family, side: mainLineSide, eco: familyEntry.mainLine.eco, line: familyEntry.mainLine.plies, bands: bandStats.bands, href: file });
   }
 
   // --- T2: ECO volume index pages (A-E) -----------------------------------
@@ -259,7 +258,7 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
 
   assertPageMetadata(written);
 
-  return { written, familyIndex, t1, stats };
+  return { written, familyIndex, t1, stats, familyStats };
 }
 
 module.exports = {

@@ -246,8 +246,10 @@ function itemListJsonLd({ name, items }) {
  *   expects a single string; this function formats a 2-element array as
  *   "start/end" (the ISO 8601 interval form) and passes a single date
  *   through unchanged.
+ * @param {string} [opts.fileUrl] a CSV of the data, when there is one to download
+ * @param {string} [opts.dateModified] ISO day the games were counted
  */
-function datasetJsonLd({ name, description, url, creatorName = SITE_NAME, license, temporalCoverage }) {
+function datasetJsonLd({ name, description, url, creatorName = SITE_NAME, license, temporalCoverage, fileUrl, dateModified }) {
   const temporal = Array.isArray(temporalCoverage) && temporalCoverage.length === 2
     ? `${temporalCoverage[0]}/${temporalCoverage[1]}`
     : temporalCoverage || undefined;
@@ -260,6 +262,8 @@ function datasetJsonLd({ name, description, url, creatorName = SITE_NAME, licens
     creator: { '@type': 'Organization', name: creatorName },
     ...(license ? { license } : {}),
     ...(temporal ? { temporalCoverage: temporal } : {}),
+    ...(dateModified ? { dateModified } : {}),
+    ...(fileUrl ? { isAccessibleForFree: true, distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: fileUrl }] } : {}),
   });
 }
 

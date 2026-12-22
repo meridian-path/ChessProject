@@ -30,7 +30,7 @@
 const fs = require('fs');
 const path = require('path');
 const { escapeHtml, renderDocumentHead, renderHeader, renderFooter } = require('./render');
-const { SITE_NAME, absoluteUrl, pageTitle } = require('./site');
+const { SITE_NAME, absoluteUrl, pageTitle, longDate } = require('./site');
 const { breadcrumbJsonLd, jsonLdScript } = require('./structuredData');
 const { spriteDefsHtml } = require('./boardSvg');
 const { RATING_BANDS } = require('./processRepertoire');
@@ -87,13 +87,8 @@ const FIXED_POOL = 'blitz';
  * changes by one byte.
  */
 const BUILDER_CSS = `
-  .rb-create-panel, .rb-saved-panel {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-5);
-    margin: var(--space-4) 0 var(--space-6);
-    background: var(--color-surface);
-  }
+  .rb-create-panel, .rb-saved-panel { margin: var(--space-6) 0; }
+  .rb-saved-panel { border-top: 2px solid var(--color-text); padding-top: var(--space-4); }
   .rb-create-panel h2, .rb-saved-panel h2 { margin-top: 0; }
   .rb-field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); max-width: 40ch; }
   .rb-field label { font-weight: var(--weight-bold); font-size: var(--text-sm); }
@@ -113,16 +108,16 @@ const BUILDER_CSS = `
     min-height: 44px; font: inherit; padding: var(--space-2) var(--space-3);
     border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
     background: var(--color-surface); cursor: pointer; text-align: center;
+    white-space: nowrap;
   }
   .rb-band-choice[aria-pressed="true"] {
-    background: var(--color-accent); border-color: var(--color-accent-dark); color: var(--color-accent-contrast);
-    outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);
+    background: var(--color-text); border-color: var(--color-text); color: var(--color-bg);
   }
 
   .btn-primary {
     min-height: 44px; font: inherit; font-weight: var(--weight-bold);
     padding: var(--space-3) var(--space-5); border: none; border-radius: var(--radius-md);
-    background: var(--color-accent-dark); color: var(--color-accent-contrast); cursor: pointer;
+    background: var(--color-text); color: var(--color-bg); cursor: pointer;
   }
   .btn-secondary {
     min-height: 44px; font: inherit; padding: var(--space-2) var(--space-4);
@@ -190,7 +185,7 @@ const BUILDER_CSS = `
     padding: var(--space-2) var(--space-3); border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
     background: var(--color-surface); cursor: pointer;
   }
-  .rb-play-btn[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent-dark); color: var(--color-accent-contrast); }
+  .rb-play-btn[aria-pressed="true"] { background: var(--color-text); border-color: var(--color-text); color: var(--color-bg); }
 
   .rb-out-of-book { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); }
   .rb-out-of-book h4 { margin-top: 0; }
@@ -215,7 +210,7 @@ const BUILDER_CSS = `
   }
   .rb-tree-delete:hover { color: var(--color-loss-text); }
 
-  .rb-provenance { color: var(--color-muted); font-size: var(--text-xs); margin: var(--space-3) 0; }
+  .rb-provenance { color: inherit; font-size: var(--text-xs); margin: var(--space-3) 0; }
   .rb-empty-note { color: var(--color-muted); }
 
   .rb-import-toggle-wrapper { margin: var(--space-4) 0; }
@@ -279,25 +274,26 @@ function renderRepertoireBuilderPage({ nav, legalLinks }) {
     .join('\n          ');
 
   const manifestSentence = manifest && manifest.totalPositions > 0
-    ? `Band data comes from ${manifest.totalPositions.toLocaleString()} real positions across ${manifest.bandCount} rating bands (${BAND_CHOICES.join(', ')}), crawled from Lichess&rsquo;s Opening Explorer (${escapeHtml(manifest.pool)} games) and last retrieved ${escapeHtml(manifest.retrieved)}.`
-    : 'Band data comes from real games crawled from Lichess&rsquo;s Opening Explorer, rating band by rating band.';
+    ? `Covers ${manifest.totalPositions.toLocaleString()} positions across ${manifest.bandCount} rating levels, from Lichess ${escapeHtml(manifest.pool)} games counted on ${longDate(manifest.retrieved)}.`
+    : 'Every number comes from real Lichess games, rating by rating.';
 
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: BUILDER_CSS })}
 <body>
 <div class="page page--wide">
-  ${renderHeader(nav, 'builder')}
+  ${renderHeader(nav, 'builder', { sheet: 'canary' })}
   ${spriteDefsHtml()}
   <main id="main-content">
+    <section class="sheet sheet--canary">
     <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li aria-current="page">Repertoire builder</li></ol></nav>
     <h1 class="page-title">Repertoire builder</h1>
     <p class="subtitle">Play out an opening and see, at every move, what players at your rating band actually play and how it scores. Save the moves you want, and export a real PGN when you are done.</p>
-
     <p class="rb-provenance">${manifestSentence}</p>
+    </section>
 
     <noscript>
-      <p class="rb-empty-note">The Repertoire Builder needs JavaScript: it looks up live rating-band data as you play moves on the board, and saves your work to this browser. With JavaScript on, everything below runs entirely in your browser - nothing you build here is sent to any server.</p>
+      <p class="rb-empty-note">The Repertoire Builder needs JavaScript: it looks up live rating-band data as you play moves on the board, and saves your work to this browser. With JavaScript on, everything below runs entirely in your browser. Nothing you build here is sent to any server.</p>
     </noscript>
 
     <section id="rb-library" aria-label="Your repertoires">

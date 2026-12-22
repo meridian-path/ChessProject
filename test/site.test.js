@@ -37,3 +37,12 @@ test('absoluteUrl() with no argument (or empty string) also resolves to the root
 test('absoluteUrl passes a flat filename through unchanged', () => {
   assert.equal(absoluteUrl('italian-game.html'), 'https://repertoire-builder.com/italian-game.html');
 });
+
+test('longDate and lastChanged: dates read as words, and "last changed" never moves just because the site was rebuilt', () => {
+  const { longDate, lastChanged, CONTENT_REVISED } = require('../src/site');
+  assert.equal(longDate('2026-08-18'), 'August 18, 2026');
+  assert.equal(longDate('2026-08-01T00:00:00.000Z'), 'August 1, 2026');
+  assert.equal(lastChanged(null), CONTENT_REVISED);
+  assert.equal(lastChanged('2020-01-01'), CONTENT_REVISED);
+  assert.equal(lastChanged('2099-01-01'), '2099-01-01');
+});

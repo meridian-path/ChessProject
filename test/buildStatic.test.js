@@ -13,8 +13,6 @@ const {
   buildDrillBundle,
   buildRepertoireBundle,
   buildBandHeaderControlBundle,
-  buildHomeDemoBundle,
-  buildHomeDemoData,
   bundleBrowserEntry,
   indexPage,
   playerLookupPage,
@@ -29,6 +27,7 @@ const { RATING_BANDS } = require('../src/processRepertoire');
 const { REDIRECT_STUBS } = require('../src/sitemap');
 const { getOpening, OPENINGS } = require('../src/openings');
 const { GUIDES } = require('../src/buildContent');
+const { MATCHUPS } = require('../src/matchups');
 const { makeSmartExplorerFetch, fakeResponse } = require('./helpers/fakeExplorer');
 
 const FIXTURES = path.join(__dirname, 'fixtures');
@@ -198,13 +197,12 @@ test('buildStatic writes the collapsed repertoire.html + repertoire.js, all 8 re
       assert.match(html, /<script src="band-header\.js" defer><\/script>/, `expected ${page} to load band-header.js`);
       assert.match(html, /data-band-header-control/, `expected ${page} to render the band control`);
     }
-    // Craft-audit item 2: index.html DOES show band-dependent numbers (the
-    // ranked opening cards and the hero demo) and previously had no band
-    // control at all despite that -- it now carries the same control every
-    // other band-dependent page above does.
+    // The homepage has its own rating switch, which reads and writes the same
+    // saved rating, so it does not carry the header's.
     const indexHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-    assert.match(indexHtml, /<script src="band-header\.js" defer><\/script>/, 'index.html shows band-dependent numbers and must load band-header.js');
-    assert.match(indexHtml, /data-band-header-control/, 'index.html must render the band control');
+    assert.match(indexHtml, /<script src="home\.js" defer><\/script>/);
+    assert.match(indexHtml, /aria-label="Your rating"/);
+    assert.doesNotMatch(indexHtml, /data-band-header-control/);
   })
 );
 
@@ -257,13 +255,21 @@ test('buildStatic also writes one page per configured opening plus the openings 
     const { fetchImpl } = fakeExplorerFetch();
     const { outDir, contentWritten } = await buildStatic({ fetchImpl, useCache: false });
 
-    // openings + openings hub + guides + guides hub + FAQ (phase 2).
-    assert.equal(contentWritten.length, OPENINGS.length + 1 + GUIDES.length + 1 + 1);
+    // openings, ranking, tier list, daily five, head-to-heads, guides, guides hub, FAQ
+    assert.equal(contentWritten.length, OPENINGS.length + 3 + MATCHUPS.length + GUIDES.length + 2);
     for (const { file } of contentWritten) {
       assert.ok(fs.existsSync(path.join(outDir, file)), `expected ${file} to exist on disk`);
     }
     const homeHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
     assert.match(homeHtml, /href="openings\.html"/);
+
+    // Everything the new pages load is really there.
+    for (const file of ['llms.txt', 'data/chess-opening-win-rates.csv', 'data/daily.json', 'home.js', 'openings.js', 'tiers.js', 'daily.js', 'play.js', 'social/openings.png', 'embed/italian-game.html']) {
+      assert.ok(fs.existsSync(path.join(outDir, file)), `expected ${file} to exist on disk`);
+    }
+    const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /\/chess-opening-tier-list\.html</);
+    assert.doesNotMatch(sitemap, /\/embed\//, 'the embeds are noindex and stay out of the sitemap');
   })
 );
 
@@ -362,7 +368,7 @@ test('buildStatic also writes methodology.html (WS-3.3 B4), linked from the foot
     const methodologyPath = path.join(outDir, 'methodology.html');
     assert.ok(fs.existsSync(methodologyPath), 'expected methodology.html to exist on disk');
     const html = fs.readFileSync(methodologyPath, 'utf8');
-    assert.match(html, /<h1 class="page-title">How Repertoire Builder computes its numbers<\/h1>/);
+    assert.match(html, /<h1 class="page-title">How the numbers are counted<\/h1>/);
     assert.equal((html.match(/<h2[^>]*>/g) || []).length >= 7, true);
     assert.doesNotMatch(html, /"@type":"FAQPage"/);
     assert.match(html, /"@type":"Dataset"/);
@@ -393,18 +399,6 @@ test('buildStatic writes a dist/_headers file (Cloudflare Pages header config) w
 test('indexPage footer never mentions TESTING.md or other internal build artifacts', () => {
   const html = indexPage([]);
   assert.doesNotMatch(html, /TESTING\.md/);
-});
-
-// Site-audit fix (item 7c): thinned a doubled-up "actually" in the homepage
-// h1 subtitle ("...actually play, and how often those picks actually
-// win.") down to the one that earns its keep -- not a full purge (this
-// site's own voice keeps the word elsewhere), just the redundant repeat.
-test('indexPage subtitle keeps one "actually" (real emphasis), not the doubled-up pair', () => {
-  const html = indexPage([]);
-  const subtitleMatch = html.match(/<p class="subtitle">([\s\S]*?)<\/p>/);
-  assert.ok(subtitleMatch, 'expected the page-head subtitle paragraph');
-  const occurrences = (subtitleMatch[1].match(/actually/g) || []).length;
-  assert.equal(occurrences, 1);
 });
 
 test('assertFilenamesUnique throws on a duplicate filename and passes for a unique list', () => {
@@ -537,124 +531,6 @@ test('buildBandHeaderControlBundle (WS-1 spec 3.4, task W4) esbuild-bundles band
   assert.doesNotThrow(() => runBundleInSandbox(bundle));
 });
 
-test('buildHomeDemoBundle (the homepage hero demo) esbuild-bundles homeDemo.client.js + boardWidget.js into one self-contained IIFE that runs with no global require/module/exports (file:// invariant), and stays under the 120KB budget with no chess.js', () => {
-  const bundle = buildHomeDemoBundle();
-  assert.match(bundle, /function mountAllowlistBoard/);
-  assert.match(bundle, /function createBoard/);
-  // No chess.js in this bundle -- spec section 2.3's named budget fallback
-  // (see buildHomeDemoBundle's own doc comment: createBoard + chess.js
-  // together measured at ~120.7KB, already over budget before this file's
-  // own code). Chess.js's own exported class name is a real, specific
-  // enough marker that its absence here is meaningful, not a coincidence.
-  assert.doesNotMatch(bundle, /class Chess\b/);
-  const bytes = Buffer.byteLength(bundle, 'utf8');
-  assert.ok(bytes <= 120000, `home-demo.js must stay <=120000 bytes uncompressed (spec section 2.3); measured ${bytes}`);
-  // Real proof: run it against a DOM stub with no #home-demo-board element
-  // present (the sandbox's getElementById always returns null) -- the
-  // controller must bail out cleanly rather than throw, same invariant
-  // buildRepertoireBundle/buildBandHeaderControlBundle's sibling tests above check.
-  assert.doesNotThrow(() => runBundleInSandbox(bundle));
-});
-
-// Real-shaped fixture matching what a live buildRepertoireCombos() combo
-// looks like for '1600-1800|black' -- root is White's most-played move
-// (mover:'white'), its children are the top-3 Black replies -- verified
-// against a real fetch during this task's own build (see this task's
-// this feature's own build-verification notes for the exact numbers this fixture mirrors).
-const HOME_DEMO_FIXTURE_COMBOS = {
-  '1600-1800|black': {
-    tree: [{
-      uci: 'e2e4', san: 'e4', playedPct: 62.5, mover: 'white',
-      children: [
-        { uci: 'e7e5', san: 'e5', playedPct: 42.1, winPct: 44.8, drawPct: 4.1 },
-        { uci: 'c7c5', san: 'c5', playedPct: 19.5, winPct: 48.4, drawPct: 4 },
-        { uci: 'e7e6', san: 'e6', playedPct: 10.3, winPct: 48.1, drawPct: 4.2 },
-      ],
-    }],
-  },
-};
-
-test('buildHomeDemoData extracts band/opening/replies from a real-shaped repertoireCombos fixture, keyed by UCI with the standard win+draw/2 score', () => {
-  const heroDemo = buildHomeDemoData(HOME_DEMO_FIXTURE_COMBOS);
-  assert.deepEqual(heroDemo, {
-    band: '1600-1800',
-    openingSan: 'e4',
-    openingPlayedPct: 62.5,
-    replies: {
-      e7e5: { san: 'e5', playedPct: 42.1, score: 46.8 },
-      c7c5: { san: 'c5', playedPct: 19.5, score: 50.4 },
-      e7e6: { san: 'e6', playedPct: 10.3, score: 50.2 },
-    },
-  });
-});
-
-test('buildHomeDemoData returns null when the combo is missing entirely (e.g. a caller that only fetched a subset of bands)', () => {
-  assert.equal(buildHomeDemoData({}), null);
-  assert.equal(buildHomeDemoData(undefined), null);
-});
-
-test('buildHomeDemoData returns null rather than shipping a mismatched hero when White\'s top move at this band is not 1. e4 (data-drift guard -- see the function\'s own doc comment)', () => {
-  const drifted = {
-    '1600-1800|black': {
-      tree: [{ uci: 'd2d4', san: 'd4', playedPct: 55.0, mover: 'white', children: [{ uci: 'd7d5', san: 'd5', playedPct: 50, winPct: 45, drawPct: 5 }] }],
-    },
-  };
-  assert.equal(buildHomeDemoData(drifted), null);
-});
-
-test('indexPage renders the hero demo aside, board mount, baked JSON data, and script tag when a heroDemo is passed, and adds piece attribution to the footer', () => {
-  const heroDemo = buildHomeDemoData(HOME_DEMO_FIXTURE_COMBOS);
-  const html = indexPage([], null, heroDemo);
-  assert.match(html, /<div class="home-hero-layout">/);
-  assert.match(html, /<aside class="home-demo" aria-label="Try a real reply to 1\. e4">/);
-  assert.match(html, /<div id="home-demo-board" class="home-demo-board-mount"><\/div>/);
-  assert.match(html, /<p id="home-demo-caption" class="home-demo-caption" role="status" aria-live="polite">1600-1800 plays 1\. e4 62\.5% of the time\. Your move\.<\/p>/);
-  assert.match(html, /<a href="repertoire\.html#band=1600-1800&amp;color=black" id="home-demo-repertoire-link">See the full 1600-1800 repertoire &rarr;<\/a>/);
-  assert.match(html, /<button type="button" id="home-demo-reset" class="home-demo-reset">Reset<\/button>/);
-  const dataMatch = html.match(/<script type="application\/json" id="home-demo-data">([\s\S]*?)<\/script>/);
-  assert.ok(dataMatch, 'expected a #home-demo-data JSON block');
-  const payload = JSON.parse(dataMatch[1]);
-  assert.deepEqual(Object.keys(payload.replies).sort(), ['c7c5', 'e7e5', 'e7e6']);
-  assert.match(html, /<script src="home-demo\.js" defer><\/script>/);
-  assert.match(html, /Board pieces: the Cburnett chess set/, 'footer must credit the piece artwork once a board is actually rendered on this page');
-});
-
-// Accessibility-pass regression: this aside sits between <h1> and the
-// page's first visible <h2>, and cm-chessboard's Accessibility extension
-// injects its own <h3>Move piece</h3> into #home-demo-board at RUNTIME (not
-// present in this server-rendered markup at all) -- without a real <h2>
-// ancestor already in the static HTML, that client-side h3 broke Lighthouse's
-// heading-order audit (h1 -> h3, skipping a level) on every page carrying
-// this hero demo. Confirmed live: index.html scored accessibility=98 before
-// this h2 was added, 100 after, with heading-order the only failing audit.
-test('indexPage: the hero demo aside carries its own sr-only h2, ahead of where cm-chessboard injects an h3 at runtime', () => {
-  const heroDemo = buildHomeDemoData(HOME_DEMO_FIXTURE_COMBOS);
-  const html = indexPage([], null, heroDemo);
-  const asideIndex = html.indexOf('<aside class="home-demo"');
-  const h2Index = html.indexOf('<h2 class="sr-only">Try a real reply to 1. e4</h2>');
-  const boardMountIndex = html.indexOf('<div id="home-demo-board"');
-  assert.ok(asideIndex !== -1, 'expected the home-demo aside to be present');
-  assert.ok(h2Index !== -1, 'expected an sr-only <h2> inside the home-demo aside');
-  assert.ok(h2Index > asideIndex && h2Index < boardMountIndex, 'the h2 must sit inside the aside, before the board mount cm-chessboard writes its own h3 into');
-});
-
-test('indexPage falls back to its earlier single-column header with no hero demo markup, no bundle script, and no piece attribution when heroDemo is null (most existing tests, and the default third argument)', () => {
-  const html = indexPage([]);
-  // Note: SITE_CSS's .home-hero-layout/.home-demo* rules are always present
-  // in the page's <style> block (a static stylesheet, not conditionally
-  // emitted per page) -- these assertions check for the actual MARKUP
-  // (opening tags, ids, the script src), not the bare CSS class name, which
-  // would false-fail against the stylesheet itself.
-  assert.doesNotMatch(html, /<div class="home-hero-layout">/);
-  assert.doesNotMatch(html, /<aside class="home-demo"/);
-  assert.doesNotMatch(html, /id="home-demo-board"/);
-  assert.doesNotMatch(html, /id="home-demo-data"/);
-  assert.doesNotMatch(html, /src="home-demo\.js"/);
-  assert.doesNotMatch(html, /Board pieces: the Cburnett chess set/);
-  // The plain earlier header is still there, unwrapped.
-  assert.match(html, /<h1 class="page-title">The chess opening meta, by rating band<\/h1>/);
-});
-
 test('bundleBrowserEntry strips SITE_CSS comment leaks that would otherwise ride along with any bundle requiring src/render.js', () => {
   // Regression guard for the 6th occurrence of incident class
   // public-repo-hygiene-leak (2026-08-27): a client bundle that
@@ -690,49 +566,6 @@ test('bundleBrowserEntry throws loudly on a syntax error in the entry point, sam
   }
 });
 
-test('indexPage links to opening-report.html and the collapsed repertoire.html (band+color in the fragment), with no server-only routes', () => {
-  const html = indexPage([]);
-  // The Start Here lookup form (site-audit item 2: a real form now, not a
-  // plain link) and the band-picker pills (bandPickerHtml()) stay bare
-  // page-relative filenames -- neither call site goes through
-  // renderHeader()/renderFooter(), and indexPage() itself always lives at
-  // the site root, so a bare filename is correct as-is; this was never
-  // part of the broken-nav-link fix. The NAV link for "openings" (the
-  // "Explore" item in the header, site-audit item 1's nav collapse), by
-  // contrast, goes through renderHeader() and is root-relative per src/
-  // render.js's siteRelativeHref() -- checked below.
-  assert.match(html, /action="opening-report\.html"/);
-  assert.match(html, /href="repertoire\.html#band=1400-1600&amp;color=white"/);
-  assert.match(html, /href="repertoire\.html#band=1400-1600&amp;color=black"/);
-  assert.match(html, /href="\/openings\.html">Explore<\/a>/, 'the nav link must be the real, root-relative static filename');
-  // Must never be the DYNAMIC dev-server route (server.js's SERVER_NAV,
-  // '/repertoire' with no extension).
-  assert.doesNotMatch(html, /href="\/repertoire"/);
-});
-
-test('indexPage carries the meta-framing repositioning: new h1/description/canonical and one pill per band+color combo, all pointing at repertoire.html', () => {
-  const html = indexPage([]);
-  assert.match(html, /<h1 class="page-title">The chess opening meta, by rating band<\/h1>/);
-  assert.match(html, /<title>The Chess Opening Meta by Rating Band \| Repertoire Builder<\/title>/);
-  assert.match(html, /<meta name="description" content="[^"]{1,160}">/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/">/);
-  // G1: one role=group pill picker, one pill per band+color combo (4 bands x 2 colors).
-  assert.match(html, /<div class="band-picker" role="group" aria-label="Pick your rating band and color">/);
-  for (const band of ['1400-1600', '1600-1800', '1800-2000', '2000+']) {
-    // The href's band value is percent-encoded (encodeURIComponent, so "+"
-    // becomes "%2B" -- avoids the classic "+ means space" ambiguity a
-    // fragment parsed with URLSearchParams would otherwise hit); the
-    // data-band attribute and visible label are the plain, unencoded band
-    // string -- matches bandState.client.js's own encode-on-write /
-    // decode-on-read split.
-    const encodedBand = encodeURIComponent(band).replace(/\+/g, '\\+');
-    const literalBand = band.replace('+', '\\+');
-    assert.match(html, new RegExp(`class="band-pill" href="repertoire\\.html#band=${encodedBand}&amp;color=[a-z]+" data-band="${literalBand}" data-color="[a-z]+">${literalBand} `));
-  }
-  assert.match(html, /as White/);
-  assert.match(html, /as Black/);
-});
-
 test('playerLookupPage references the bundled script and has no server-only routes', () => {
   const html = playerLookupPage();
   assert.match(html, /<script src="player-lookup\.js"><\/script>/);
@@ -751,126 +584,6 @@ test('indexPage does NOT opt into the wide layout container (B3: only the three 
   const html = indexPage([]);
   assert.match(html, /<div class="page">/);
   assert.doesNotMatch(html, /<div class="page page--wide">/);
-});
-
-test('indexPage (G1, R7): the rating-band picker is a single role=group pill control; the drill card and opening cards are demoted outline cards, with no link targets added/removed', () => {
-  // No `bands` field -- exercises renderOpeningStatCard's fallback-to-plain-card path (G2).
-  const contentEntries = [{ openingConfig: { slug: 'italian-game' }, model: { name: 'Italian Game', eco: 'C50', side: 'white' } }];
-  const html = indexPage(contentEntries, 'italian-game-drill.html');
-
-  // Band picker: role=group pill control, not a card.
-  assert.match(html, /<div class="band-picker" role="group" aria-label="Pick your rating band and color">/);
-  assert.match(html, /<a class="band-pill" href="repertoire\.html#band=1400-1600&amp;color=white" data-band="1400-1600" data-color="white">1400-1600 <span class="band-pill-color">as White<\/span><\/a>/);
-  // Drill card: card--outline card--nav (pure navigation, no stat data).
-  assert.match(html, /<div class="card card--outline card--nav"><h3><a href="italian-game-drill\.html">Italian Game drill<\/a><\/h3>/);
-  // Opening card: card--nav card--outline too, since this fixture's model has no `bands` (G2 fallback).
-  assert.match(html, /<div class="card card--nav card--outline"><h3><a href="italian-game\.html">Italian Game<\/a><\/h3>/);
-  // Same link targets as before -- nothing added, removed, or reordered.
-  assert.match(html, /href="repertoire\.html#band=1400-1600&amp;color=white"/);
-  assert.match(html, /href="italian-game-drill\.html"/);
-  assert.match(html, /href="italian-game\.html"/);
-});
-
-test('indexPage links to repertoire-packs.html from its own body content (not just the shared top nav), as a demoted outline card that does not add a second accent-filled action', () => {
-  const html = indexPage([]);
-  // A real content-level CTA to the packs page, not just the header nav link.
-  assert.match(html, /<h2>Want it finished and printable\?<\/h2>/);
-  assert.match(html, /<div class="card card--outline card--nav"><h3><a href="repertoire-packs\.html">Repertoire packs, \$9 each<\/a><\/h3>/);
-  // Still no second accent-filled action -- the page's one is .start-here-cta
-  // (see the dedicated Start Here tests below), never a card or a pack-cta.
-  assert.doesNotMatch(html, /class="[^"]*\bcard--primary\b[^"]*"/);
-  assert.doesNotMatch(html, /class="pack-cta"/);
-});
-
-// ---------------------------------------------------------------------------
-// Start Here section (growth-audit fix: the homepage previously surfaced 4
-// competing CTAs -- rating-band picker, packs, drill, opening report -- all
-// at equal weight, with nothing telling a first-time visitor which to try.
-// This promotes the site's own real per-visitor tool, opening-report.html,
-// to the page's one clear next step and demotes the rating-band picker.
-// ---------------------------------------------------------------------------
-
-test('indexPage: Start Here is a real lookup form (site-audit item 2), the page\'s one accent-filled action, positioned before the rating-band section AND before the demo board/data strip', () => {
-  const html = indexPage([]);
-  assert.match(html, /<h2 class="section-lead sr-only">Start here<\/h2>/);
-  assert.match(html, /<form class="lookup-form" action="opening-report\.html" method="get">/);
-  assert.match(html, /<input type="text" id="home-username" name="username"[^>]*required>/);
-  assert.match(html, /<button type="submit">Get my report &rarr;<\/button>/);
-  // A secondary way in for a visitor who doesn't play on Lichess, or wants
-  // to browse first -- jumps down to the (now-demoted) band picker rather
-  // than duplicating it.
-  assert.match(html, /href="#rating-band"/);
-  assert.match(html, /<h2 id="rating-band">Or browse by rating band<\/h2>/);
-  assert.ok(html.indexOf('<form class="lookup-form"') < html.indexOf('id="rating-band"'), 'Start Here must render before the rating-band section, not after');
-});
-
-test('indexPage: the rating-band picker is wrapped for its homepage-only demotion, and the old duplicate bottom "Opening report" link is gone', () => {
-  const html = indexPage([]);
-  assert.match(html, /<div class="home-band-picker"><div class="band-picker" role="group"/);
-  // The form's own action= should appear exactly once now (Start Here) --
-  // the old second, bottom-of-page "Look up any Lichess username" link
-  // this promoted from is gone, not duplicated. (The nav's own root-relative
-  // /opening-report.html link is a separate, expected, unrelated href --
-  // not counted here.)
-  const occurrences = html.match(/action="opening-report\.html"/g) || [];
-  assert.equal(occurrences.length, 1);
-  assert.doesNotMatch(html, /Look up any Lichess username/);
-});
-
-test('indexPage: the Start Here form renders before the hero demo board too, not just before the rating-band section (site-audit item 2\'s "top of the homepage" requirement)', () => {
-  const heroDemo = buildHomeDemoData(HOME_DEMO_FIXTURE_COMBOS);
-  const html = indexPage([], null, heroDemo);
-  assert.ok(html.indexOf('id="home-demo-board"') !== -1, 'expected the hero demo board to render when heroDemo is supplied');
-  assert.ok(html.indexOf('<form class="lookup-form"') < html.indexOf('id="home-demo-board"'), 'Start Here must render before the demo board, not after');
-  // indexOf('home-hero-text') alone would match SITE_CSS's own selector
-  // text inside the inline <style> block in <head>, long before the real
-  // element in <body> -- anchor on the actual opening tag instead.
-  assert.ok(html.indexOf('<div class="home-hero-text">') < html.indexOf('<form class="lookup-form"'), 'Start Here must render inside .home-hero-text, not outside the hero');
-});
-
-test('indexPage (G2): an opening card with real band data shows the WDL bar + score for 1600-1800 inline, never an approximated number', () => {
-  const contentEntries = [{
-    openingConfig: { slug: 'italian-game' },
-    model: {
-      name: 'Italian Game',
-      eco: 'C50',
-      side: 'white',
-      bands: [
-        { band: '1600-1800', enoughData: true, games: 12345, whitePct: 40, drawPct: 20, blackPct: 40, scoreForSide: 50 },
-      ],
-    },
-  }];
-  const html = indexPage(contentEntries, null);
-  assert.match(html, /<div class="card card--stat card--outline" data-stat-card="italian-game">/);
-  assert.match(html, /class="wdl-bar"/);
-  assert.match(html, /Scores 50\.0% for white at 1600-1800 \(12,345 games\)/);
-});
-
-// Craft-audit item 2 (band persistence): the homepage's ranked cards now
-// bake ALL of HEADER_BAND_OPTIONS as data-band-variant panels (only the
-// default band starts visible), instead of being permanently locked to a
-// hardcoded 1600-1800 figure with no way to ever show a different band --
-// src/browser/homeDemo.client.js's switchStatCardBands() reveals whichever
-// band the visitor actually has persisted on load/change.
-test('indexPage (craft-audit item 2): a bandAware ranked card bakes one panel per HEADER_BAND_OPTIONS band, only the default band visible, others honestly showing "not enough games" when that band has no data', () => {
-  const contentEntries = [{
-    openingConfig: { slug: 'italian-game' },
-    model: {
-      name: 'Italian Game',
-      eco: 'C50',
-      side: 'white',
-      bands: [
-        { band: '1600-1800', enoughData: true, games: 12345, whitePct: 40, drawPct: 20, blackPct: 40, scoreForSide: 50 },
-      ],
-    },
-  }];
-  const html = indexPage(contentEntries, null);
-  assert.match(html, /<div class="card-band-panel" data-band-variant="1600-1800">/, 'the default band panel must be visible (no hidden attribute)');
-  for (const band of ['1400-1600', '1800-2000', '2000+']) {
-    const re = new RegExp(`<div class="card-band-panel" data-band-variant="${band.replace('+', '\\+')}" hidden>`);
-    assert.match(html, re, `band ${band} has no data in this fixture and must render its own hidden "not enough games" panel, not be dropped`);
-  }
-  assert.match(html, /Not enough games at 1400-1600 yet\./);
 });
 
 test('indexPage embeds WebSite + Organization JSON-LD', () => {
@@ -898,8 +611,8 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // privacy/about/contact/methodology + 404 +
     // drill.html (the WS-1 hub, drillFile) + repertoire.html = 13 fixed
     // entries + 8 redirect stubs + one page per configured opening + hub + all guides + hub + FAQ
-    // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 2 T2
-    // browse-index pages + (Phase 7e) 1 ECO explorer page + (M2) 3
+    // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 1 T2
+    // browse-index page + (Phase 7e) 1 ECO explorer page + (M2) 3
     // Repertoire Pack pages + (site-audit item 11) 1 Compare Openings page.
     // pageFilenames includes 404.html, the 8 repertoire redirect stubs,
     // player.html/italian-game-drill.html (also now redirect stubs), and
@@ -912,7 +625,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // see the separate assertion below, and src/sitemap.js's
     // buildSitemapEntries/REDIRECT_STUBS plus src/buildStatic.js's own
     // noindexPackFiles/noindexPlaceholderFiles filters.
-    const expectedPageCount = 13 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + packWritten.length;
+    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + packWritten.length;
     assert.equal(pageFilenames.length, expectedPageCount);
     assert.ok(pageFilenames.includes('404.html'));
     assert.ok(pageFilenames.includes('eco-explorer.html'));
@@ -923,14 +636,14 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     assert.match(sitemapXml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
     const locMatches = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     // Excluded from the sitemap: 404.html (1), the 8 repertoire redirect
-    // stubs, and player.html + italian-game-drill.html (2, now redirect
-    // stubs). All four WS-1 pages (repertoire-builder.html [W1a],
+    // stubs, and player.html + italian-game-drill.html + eco-openings-2.html
+    // (3, now redirect stubs). All four WS-1 pages (repertoire-builder.html [W1a],
     // opening-report.html [W2], drill.html and drill-reference.html [Drill
     // Engine v2]) have shipped for real and are no longer excluded, so
     // there are zero remaining WS-1 placeholder pages to subtract. The pack
     // pages are NOT excluded either -- STORE (src/render.js) now carries
     // real, non-placeholder Gumroad urls, so they're indexable.
-    const excludedCount = 1 + repertoireStubs.length + 2;
+    const excludedCount = 1 + repertoireStubs.length + 3;
     assert.equal(locMatches.length, expectedPageCount - excludedCount, '404.html and the redirect stubs must be excluded from the sitemap; the now-indexable pack pages and shipped WS-1 pages must be included');
     assert.ok(locMatches.some((loc) => loc.includes('repertoire-packs')), 'the now-indexable pack pages should appear in the sitemap');
     assert.ok(locMatches.includes('https://repertoire-builder.com/'), 'home should canonicalize to the directory form');
@@ -950,7 +663,18 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     assert.ok(locMatches.includes('https://repertoire-builder.com/drill-reference.html'), 'the WS-1 drill reference is real now and must be indexed');
     assert.ok(locMatches.includes('https://repertoire-builder.com/repertoire-builder.html'), 'the WS-1 repertoire builder shipped for real (WS-1 W1a) and must be indexed');
     assert.ok(locMatches.includes('https://repertoire-builder.com/opening-report.html'), 'the WS-1 opening report shipped for real (WS-1 W2) and must be indexed');
-    assert.equal(ecoWritten.length, 64 + 5 + 2, 'Phase 7d: 64 T1 hubs + 5 T2 volume pages + 2 T2 browse-index pages');
+    assert.equal(ecoWritten.length, 64 + 5 + 1, 'Phase 7d: 64 T1 hubs + 5 T2 volume pages + 1 T2 browse-index page');
+    // Crawl path to the variation pages: an opening page links to its own, and
+    // the one browse-index page links to all of them.
+    const caroKann = fs.readFileSync(path.join(outDir, 'caro-kann-defense.html'), 'utf8');
+    assert.match(caroKann, /href="caro-kann-defense-variations\.html"/, 'an opening page must link to its own variations page');
+    const familyIndexHtml = fs.readFileSync(path.join(outDir, 'eco-openings.html'), 'utf8');
+    for (const { file } of ecoWritten.filter((e) => e.file.endsWith('-variations.html'))) {
+      assert.ok(familyIndexHtml.includes(`href="${file}"`), `${file} must be linked from eco-openings.html`);
+    }
+    const oldPage2 = fs.readFileSync(path.join(outDir, 'eco-openings-2.html'), 'utf8');
+    assert.match(oldPage2, /http-equiv="refresh" content="0; url=\/eco-openings\.html"/, 'the old second index page must redirect, not 404');
+    assert.ok(!locMatches.includes('https://repertoire-builder.com/eco-openings-2.html'), 'a redirect source must never appear in the sitemap');
     assert.ok(locMatches.includes('https://repertoire-builder.com/sicilian-defense-variations.html'));
     assert.ok(locMatches.includes('https://repertoire-builder.com/eco-volume-b.html'));
     assert.ok(locMatches.includes('https://repertoire-builder.com/eco-openings.html'));
@@ -988,7 +712,7 @@ test('buildStatic writes dist/404.html with the shared shell, noindex, and copie
 
     const notFoundHtml = fs.readFileSync(path.join(outDir, '404.html'), 'utf8');
     assert.match(notFoundHtml, /<meta name="robots" content="noindex">/);
-    assert.match(notFoundHtml, /class="site-header"/);
+    assert.match(notFoundHtml, /class="site-header /);
     assert.match(notFoundHtml, /class="site-nav"/);
     assert.match(notFoundHtml, /class="site-footer"/);
 
@@ -1034,7 +758,7 @@ test('buildStatic writes italian-game-drill.html as a redirect stub to drill.htm
     assert.match(stubHtml, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/drill\.html">/);
 
     const drillHtml = fs.readFileSync(path.join(outDir, 'drill.html'), 'utf8');
-    assert.match(drillHtml, /<h1 class="page-title">Opening drill<\/h1>/);
+    assert.match(drillHtml, /<h1 class="page-title">Practice an opening<\/h1>/);
     // Real now (Drill Engine v2 shipped this task) -- no longer noindexed.
     assert.doesNotMatch(drillHtml, /<meta name="robots" content="noindex">/);
 
@@ -1062,7 +786,7 @@ test('the home page links to the (now WS-1 hub) drill, and the opening report is
 
     const homeHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
     assert.match(homeHtml, /href="drill\.html"/);
-    assert.match(homeHtml, /Drill it: play the move your rating band plays/);
+    assert.match(homeHtml, /<a href="drill\.html"><b>Practice an opening<\/b>/);
     assert.match(homeHtml, /action="opening-report\.html"/);
   })
 );
@@ -1078,7 +802,7 @@ test('the nav on an existing static page includes the (WS-1 hub) drill link; the
     assert.match(openingsHtml, /href="\/drill\.html"/);
 
     const indexHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-    assert.match(indexHtml, /href="repertoire-builder\.html">Repertoire Builder<\/a>/);
+    assert.match(indexHtml, /<a href="repertoire-builder\.html"><b>Build your repertoire<\/b>/);
   })
 );
 

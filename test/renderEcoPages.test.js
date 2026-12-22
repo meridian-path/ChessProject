@@ -142,9 +142,11 @@ test('renderFamilyHubPage: mainLineSide override changes which side the bands ta
   ] });
   const entry = makeFamilyEntry({ lines: [line] });
   assert.equal(entry.mainLineSide, 'white'); // last ply is White's c4
-  const bandStats = buildFamilyBandStats({ side: 'black', bandResponses: {} });
+  const bandStats = buildFamilyBandStats({ side: 'black', bandResponses: { '1600-1800': { white: 900, draws: 100, black: 1000 } } });
   const html = renderFamilyHubPage({ familyEntry: entry, bandStats, nav: NAV, mainLineSide: 'black' });
-  assert.match(html, /playing as black/);
+  assert.match(html, /played by Black/);
+  assert.match(html, /Score for Black by rating/);
+  assert.match(html, /52\.5/); // (1000 + 100 / 2) / 2000, not White's 47.5
 });
 
 test('renderFamilyHubPage: noindex defaults to false -- no robots meta tag unless the caller explicitly passes noindex:true', () => {
@@ -152,7 +154,7 @@ test('renderFamilyHubPage: noindex defaults to false -- no robots meta tag unles
   const entry = makeFamilyEntry({ lines: [line] });
   const bandStats = buildFamilyBandStats({ side: entry.mainLineSide, bandResponses: {} });
   const html = renderFamilyHubPage({ familyEntry: entry, bandStats, nav: NAV });
-  assert.doesNotMatch(html, /name="robots"/);
+  assert.doesNotMatch(html, /content="noindex/);
 });
 
 test('renderFamilyHubPage: noindex:true (src/buildEcoPages.js, main line too few games at every band) renders the noindex robots meta tag', () => {
@@ -276,6 +278,7 @@ test('renderEcoIndexPage: pagination links appear only when totalPages > 1, and 
   const pageFamilies = [{ family: 'A Family', slug: 'a-family', lineCount: 10, ecoCodes: ['A10'] }];
   const single = renderEcoIndexPage({ pageFamilies, pageNum: 1, totalPages: 1, stats: { totalFamilies: 1, t1Count: 1, totalLines: 10 }, nav: NAV });
   assert.ok(!single.includes('class="pagination"'));
+  assert.doesNotMatch(single, /^[ \t]+$/m, 'no whitespace-only line where the pagination would have been');
 
   const page1 = renderEcoIndexPage({ pageFamilies, pageNum: 1, totalPages: 2, stats: { totalFamilies: 1, t1Count: 1, totalLines: 10 }, nav: NAV });
   assert.match(page1, /href="eco-openings-2\.html" rel="next"/);

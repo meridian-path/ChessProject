@@ -86,7 +86,7 @@ ${renderDocumentHead({ title, description, canonical })}
         <p class="repertoire-intro">Most-played moves at each ply for players in this rating band, with win/draw/loss rates per move.
            Your color&rsquo;s plies show the top choices actually played at this rating; the opponent&rsquo;s replies show
            only their single most common response, to keep the tree readable. Pick a different rating band or
-           color above - the whole tree updates without leaving this page.</p>
+           color above and the whole tree updates without leaving this page.</p>
         <!-- sr-only h2 (accessibility fix, same pattern src/buildStatic.js's
              homeDemoMarkup() already established for the homepage's own hero
              demo board): this aside was the page's only section between

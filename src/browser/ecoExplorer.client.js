@@ -189,7 +189,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     freeBoardHandle = mountFreeBoard(boardMount, {
       fen,
       onMove: (info) => {
-        currentLineEl.textContent = `Free play - last move ${info.san}`;
+        currentLineEl.textContent = `Free play. Last move: ${info.san}`;
         identifyFen(info.fen);
       },
     });
@@ -197,7 +197,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
       currentLineEl.textContent = 'Free play from a pasted position.';
       if (autoIdentify) identifyFen(freeBoardHandle.chess.fen());
     } else {
-      currentLineEl.textContent = 'Free play from the starting position - move a piece to begin.';
+      currentLineEl.textContent = 'Free play from the starting position. Move a piece to begin.';
       identifyStatusEl.textContent = '';
     }
   }
@@ -240,7 +240,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
       return;
     }
     resultCountEl.textContent = totalMatched > rows.length
-      ? `Showing ${rows.length} of ${totalMatched} matches - narrow your search to see more.`
+      ? `Showing ${rows.length} of ${totalMatched} matches. Narrow your search to see more.`
       : `${totalMatched} match${totalMatched === 1 ? '' : 'es'}.`;
 
     const table = document.createElement('table');

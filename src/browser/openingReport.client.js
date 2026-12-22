@@ -389,10 +389,10 @@ function formatSanLineFromUci(play) {
           await navigator.clipboard.writeText(url);
           btn.textContent = note ? `Link copied (${note})` : 'Link copied';
         } else {
-          btn.textContent = 'Copy failed - select and copy the address bar';
+          btn.textContent = 'Copy failed. Copy the address bar instead';
         }
       } catch (err) {
-        btn.textContent = 'Copy failed - select and copy the address bar';
+        btn.textContent = 'Copy failed. Copy the address bar instead';
       }
     });
   }
@@ -427,14 +427,14 @@ function formatSanLineFromUci(play) {
     const top = report.leaks[0];
     const verdict = top
       ? `Your biggest opening leak is ${escapeHtml(top.yourMove.san)}${top.opening && top.opening.name ? ` in the ${displayName(top.opening.name)}` : ''}. It costs you about ${top.costPer100.toFixed(1)} points per 100 games.`
-      : 'No leak cleared our statistical floor - your play is close to what your rating band recommends at the positions we could compare.';
+      : 'No leak cleared our statistical floor. Your play is close to what your rating band recommends at the positions we could compare.';
     const platformLabel = platform === 'chesscom' ? ' (Chess.com)' : '';
     // Ordered to match the real pipeline (fetched -> usable for analysis ->
     // reached band-data coverage), so two close-but-different numbers (e.g.
     // 241 usable, 240 in coverage) read as "almost all, minus the odd one
     // out" instead of a contradiction (site-audit item: "caption math reads
     // contradictory").
-    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable for analysis, ${report.gamesInCoverage.toLocaleString()} of those reached data we have coverage for. ${escapeHtml(report.band)} band, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You cancelled the fetch early - this is based on the games already retrieved.)' : ''}`;
+    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable for analysis, ${report.gamesInCoverage.toLocaleString()} of those reached data we have coverage for. ${escapeHtml(report.band)} band, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You cancelled the fetch early, so this is based on the games already retrieved.)' : ''}`;
 
     const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i)).join('');
 

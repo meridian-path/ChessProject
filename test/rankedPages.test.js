@@ -1,0 +1,125 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv } = require('../src/winRates');
+const { buildRankedPages } = require('../src/rankedPages');
+const { MATCHUPS, matchupFile, matchupsFor } = require('../src/matchups');
+const { OPENINGS } = require('../src/openings');
+const { llmsTxtContent } = require('../src/llmsTxt');
+const { BANDS, sampleEntries } = require('./helpers/sampleWinRates');
+
+const BAND = '1600-1800';
+const TOTALS = Object.fromEntries(BANDS.map((b) => [b, { white: 49000, draws: 4000, black: 47000 }]));
+const NAV = { home: '/', openings: 'openings.html', tiers: 'chess-opening-tier-list.html', daily: 'daily.html', guides: 'guides.html' };
+
+function pages(entries = sampleEntries()) {
+  const built = buildRankedPages({ entries, totals: TOTALS, nav: NAV, legalLinks: {}, dataDate: '2026-08-18' });
+  return { ...built, page: (file) => built.pages.find((p) => p.file === file).html };
+}
+
+test('scoreHalfWidth matches the textbook margin for an even coin and shrinks with more games', () => {
+  assert.equal(scoreHalfWidth(50, 0, 10000).toFixed(2), '0.98');
+  assert.ok(scoreHalfWidth(50, 0, 40000) < scoreHalfWidth(50, 0, 10000));
+  assert.equal(scoreHalfWidth(50, 0, 0), null);
+});
+
+test('rankedRows sorts by score, can keep one color, and leaves out openings short of games', () => {
+  const wr = buildWinRates({ entries: sampleEntries(), totals: TOTALS });
+  assert.deepEqual(rankedRows(wr, BAND).map((r) => r.slug), ['scotch-game', 'italian-game', 'caro-kann-defense', 'french-defense']);
+  assert.deepEqual(rankedRows(wr, BAND, 'black').map((r) => r.slug), ['caro-kann-defense', 'french-defense']);
+});
+
+test('each color is measured against its own average, and small samples are pulled toward it', () => {
+  const wr = buildWinRates({ entries: sampleEntries({ 'scotch-game': [55, 1000], 'italian-game': [55, 9000] }), totals: TOTALS });
+  assert.deepEqual(wr.average[BAND], { white: 51, black: 49 });
+  const edge = (slug) => wr.rows.find((r) => r.slug === slug).bands[BAND].edge;
+  assert.equal(edge('scotch-game'), 2);
+  assert.ok(Math.abs(edge('italian-game') - 3.6) < 1e-9);
+});
+
+test('tierFor puts an edge exactly on a line in the higher tier', () => {
+  assert.deepEqual([2, 1.99, 0.75, 0.74, -0.75, -0.76, -2, -2.01].map(tierFor), ['S', 'A', 'A', 'B', 'B', 'C', 'C', 'D']);
+});
+
+test('a defense whose main line stops on a White move is never filed under White, and first moves stay out of the tiers', () => {
+  const family = (name, side) => ({ slug: name.toLowerCase().replace(/\W+/g, '-'), family: name, side, eco: 'A00', line: [{ uci: 'e2e4', san: 'e4' }], href: 'x.html', bands: sampleEntries()[0].model.bands });
+  const wr = buildWinRates({ entries: [], families: [family('Pirc Defense', 'white'), family("King's Pawn Game", 'white'), family('Vienna Game', 'white'), family('Four Knights Game', 'black')], totals: TOTALS });
+  assert.deepEqual(wr.rows.map((r) => r.name), ["King's Pawn Game", 'Vienna Game']);
+  assert.deepEqual(tierList(wr, BAND, 'white').flatMap((t) => t.rows.map((r) => r.name)), ['Vienna Game']);
+});
+
+test('the CSV has one row per opening and rating with enough games, and numbers that add up', () => {
+  const lines = winRatesCsv(buildWinRates({ entries: sampleEntries(), totals: TOTALS })).trim().split('\n').map((l) => l.split(','));
+  assert.equal(lines.length, 1 + 4 * BANDS.length);
+  for (const row of lines) assert.equal(row.length, lines[0].length);
+  for (const [, , , , , , win, draw, loss, score] of lines.slice(1)) {
+    assert.equal(Number(win) + Number(draw) + Number(loss), 100);
+    assert.equal(Number(win) + Number(draw) / 2, Number(score));
+  }
+});
+
+test('the ranking page leads with the answer, lists every ranked opening, and names the ones it cannot rank', () => {
+  const html = pages().page('openings.html');
+  assert.match(html, /<h1 class="page-title">Chess opening win rates, ranked<\/h1>/);
+  assert.match(html, /highest score for White is the <?[^.]*Scotch Game/);
+  assert.match(html, /href="scotch-game\.html"/);
+  // King's Indian has 518 games: it must be said out loud, not silently dropped.
+  assert.match(html, /Not ranked at 1600-1800 yet, with under 1,000 games: <a href="kings-indian-defense\.html">/);
+  const dataset = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((b) => b['@type'] === 'Dataset');
+  assert.equal(dataset.dateModified, '2026-08-18');
+  assert.equal(dataset.distribution[0].contentUrl, 'https://repertoire-builder.com/data/chess-opening-win-rates.csv');
+});
+
+test('the tier list says which opening comes out on top and dates its numbers', () => {
+  const html = pages().page('chess-opening-tier-list.html');
+  assert.match(html, /Scotch Game comes out on top for White and the Caro-Kann Defense for Black/);
+  assert.match(html, /on August 18, 2026\./);
+});
+
+test('with no openings at all, every ranked page still builds and claims nothing', () => {
+  const { page } = pages([]);
+  assert.match(page('openings.html'), /Not enough games in this build to rank any opening/);
+  assert.doesNotMatch(page('openings.html') + page('chess-opening-tier-list.html'), /undefined|NaN|"@type":"Dataset"/);
+});
+
+test('head-to-heads compare two different openings for the same color, once each', () => {
+  const side = (slug) => OPENINGS.find((o) => o.slug === slug).side;
+  const seen = new Set();
+  for (const m of MATCHUPS) {
+    assert.notEqual(m.a, m.b);
+    assert.equal(side(m.a), side(m.b), m.slug);
+    const key = [m.a, m.b].sort().join('|');
+    assert.ok(!seen.has(key), `${m.slug} repeats a pair`);
+    seen.add(key);
+    assert.ok(matchupsFor(m.a).some((x) => x.file === matchupFile(m)) && matchupsFor(m.b).some((x) => x.file === matchupFile(m)));
+  }
+});
+
+test('a head-to-head page only names a better opening when the gap is bigger than chance', () => {
+  const file = 'caro-kann-vs-french-defense.html';
+  const clear = pages().page(file);
+  assert.match(clear, /<h1[^>]*>Caro-Kann or French\?<\/h1>/);
+  assert.doesNotMatch(clear, /within the margin of error at every rating/);
+  const level = pages(sampleEntries({ 'caro-kann-defense': [49.5, 1500], 'french-defense': [49.9, 1500] })).page(file);
+  assert.match(level, /within the margin of error at every rating/);
+});
+
+test('llms.txt points at the data file, the method and each page once', () => {
+  const text = llmsTxtContent([{ file: 'openings.html', title: 'Win rates | Repertoire Builder', description: 'Ranked.' }, { file: 'italian-game.html', title: 'Italian', description: 'One opening.' }]);
+  assert.match(text, /^# Repertoire Builder\n/);
+  assert.match(text, /chess-opening-win-rates\.csv/);
+  assert.equal(text.split('/openings.html').length, 2);
+  assert.equal(text.split('/italian-game.html').length, 2);
+});
+
+test('withThe leaves the article off a person\'s name and keeps it for a piece', () => {
+  assert.equal(withThe("Petrov's Defense"), "Petrov's Defense");
+  assert.equal(withThe("Queen's Gambit"), "the Queen's Gambit");
+  assert.equal(withThe("Bishop's Opening"), "the Bishop's Opening");
+  assert.equal(withThe('Caro-Kann Defense'), 'the Caro-Kann Defense');
+});
+
+test('sanText numbers the moves the way a score sheet does', () => {
+  assert.equal(sanText([{ san: 'e4' }, { san: 'e5' }, { san: 'Nf3' }]), '1. e4 e5 2. Nf3');
+});

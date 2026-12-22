@@ -271,9 +271,8 @@ test('designTokens: --color-accent-contrast clears 4.5:1 against --color-accent 
   }
 });
 
-test('designTokens: .band-pill-color is restored to full opacity on :hover and [aria-current="true"], the two states whose fill is the thinner-margin --color-accent', () => {
-  assert.match(
-    SITE_CSS,
-    /\.band-pill:hover \.band-pill-color,\s*\n?\s*\.band-pill\[aria-current="true"\] \.band-pill-color \{\s*opacity:\s*1;\s*\}/
-  );
+test('designTokens: .band-pill-color is never faded, so its contrast is the plain text contrast', () => {
+  const rules = SITE_CSS.match(/\.band-pill-color\s*\{[^}]*\}/g) || [];
+  assert.ok(rules.length > 0);
+  for (const rule of rules) assert.doesNotMatch(rule, /opacity/);
 });

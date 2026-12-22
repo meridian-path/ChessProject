@@ -23,7 +23,10 @@
  */
 
 const { escapeHtml, renderDocumentHead, renderHeader, renderFooter } = require('./render');
-const { SITE_NAME, BUILD_DATE, absoluteUrl } = require('./site');
+const { SITE_NAME, absoluteUrl, longDate } = require('./site');
+
+// The day the policy itself last changed. Bump it with any change to its text.
+const PRIVACY_EFFECTIVE = '2026-12-22';
 
 /**
  * @param {{nav: object, legalLinks: {privacy:string, about:string, contact:string}}} opts
@@ -39,17 +42,20 @@ function renderPrivacyPage({ nav, legalLinks }) {
 ${renderDocumentHead({ title, description, canonical })}
 <body>
 <div class="page">
-  ${renderHeader(nav)}
-  <main class="prose" id="main-content">
-    <h1 class="page-title">Privacy Policy</h1>
-    <p class="subtitle">Effective ${escapeHtml(BUILD_DATE)}</p>
+  ${renderHeader(nav, null, { sheet: 'canary' })}
+  <main id="main-content">
+    <section class="sheet sheet--canary">
+      <h1 class="page-title">Privacy policy</h1>
+      <p class="subtitle">Effective ${longDate(PRIVACY_EFFECTIVE)}</p>
+    </section>
+    <div class="prose">
 
     <h2>What this site is</h2>
     <p>${escapeHtml(SITE_NAME)} is a set of static pages showing chess opening and rating
       statistics computed from Lichess&rsquo;s public API and Opening Explorer. There are no user
       accounts, no logins, and no forms that collect personal information anywhere on this
       site (the player-lookup page sends only the Lichess username you type directly to
-      Lichess&rsquo;s own public API, from your browser - this site&rsquo;s own servers never see or
+      Lichess&rsquo;s own public API, from your browser. This site&rsquo;s own servers never see or
       store it).</p>
 
     <h2>Analytics</h2>
@@ -71,24 +77,27 @@ ${renderDocumentHead({ title, description, canonical })}
       <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses information from sites that use its services</a>
       and <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">how Google uses data in advertising</a>.
       This site&rsquo;s own code does not read, set, or have access to any AdSense cookie or
-      identifier - that data goes directly between your browser and Google.</p>
+      identifier. That data goes directly between your browser and Google.</p>
 
     <h2>Third-party links</h2>
     <p>Pages on this site link out to <a href="https://lichess.org" target="_blank" rel="noopener noreferrer">lichess.org</a>
       for game analysis and data, and to a voluntary support link
       (<a href="https://ko-fi.com/flavaa" target="_blank" rel="noopener noreferrer">Ko-fi</a>).
-      That is operated by its own company under its own privacy policy - review theirs
+      That is operated by its own company under its own privacy policy. Review theirs
       before using it. See the disclosure note in this site&rsquo;s footer for more on that
       link.</p>
 
     <h2>Cookies</h2>
     <p>This site&rsquo;s own code does not set any cookies. GoatCounter&rsquo;s default configuration
       (described above) is cookieless. Google AdSense (described above under Advertising)
-      does use cookies or similar identifiers, set directly by Google, not by this site -
-      see the Advertising section above for how to control that.</p>
-    <p>The opening drill saves your progress (which level you have reached) in your own
-      browser using local storage. That data never leaves your device, is not a cookie, is
-      not sent to us or anyone else, and clearing your browser data removes it.</p>
+      does use cookies or similar identifiers, set directly by Google, not by this site.
+      See the Advertising section above for how to control that.</p>
+    <p>Some pages remember things for you in your own browser, using local storage: the
+      positions you have practiced and when they are due for review, the rating and color you
+      last chose, the last position you explored, your last opening report, and your answers and
+      streak in the daily five. That data never
+      leaves your device, is not a cookie, is not sent to us or anyone else, and clearing your
+      browser data removes it.</p>
 
     <h2>Children&rsquo;s privacy</h2>
     <p>This site is not directed at children and does not knowingly collect information from
@@ -100,6 +109,7 @@ ${renderDocumentHead({ title, description, canonical })}
 
     <h2>Contact</h2>
     <p>Questions about this policy? See the <a href="${escapeHtml(legalLinks.contact)}">Contact page</a>.</p>
+    </div>
   </main>
   ${renderFooter('This is the privacy policy for the whole site.', legalLinks)}
 </div>
@@ -114,7 +124,7 @@ ${renderDocumentHead({ title, description, canonical })}
  */
 function renderAboutPage({ nav, legalLinks }) {
   const title = `About | ${SITE_NAME}`;
-  const description = `${SITE_NAME} shows chess opening and rating statistics computed directly from Lichess's public data - what this site is and how it works.`;
+  const description = `${SITE_NAME} helps you choose chess openings that work at your rating, using real Lichess games. What it does and where the numbers come from.`;
   const canonical = absoluteUrl('about.html');
 
   return `<!DOCTYPE html>
@@ -122,44 +132,43 @@ function renderAboutPage({ nav, legalLinks }) {
 ${renderDocumentHead({ title, description, canonical })}
 <body>
 <div class="page">
-  ${renderHeader(nav)}
-  <main class="prose" id="main-content">
-    <h1 class="page-title">About ${escapeHtml(SITE_NAME)}</h1>
-
-    <h2>What this is</h2>
-    <p>${escapeHtml(SITE_NAME)} shows chess opening win rates, common replies, and rating-band
-      repertoire trees, all computed directly from real games via Lichess&rsquo;s public API and
-      Opening Explorer. Nothing here is opinion or an engine evaluation dressed up as
-      statistics - every percentage, table, and &ldquo;common mistake&rdquo; callout on this site traces
-      back to an actual count of games played at that rating.</p>
+  ${renderHeader(nav, null, { sheet: 'canary' })}
+  <main id="main-content">
+    <section class="sheet sheet--canary">
+      <h1 class="page-title">About ${escapeHtml(SITE_NAME)}</h1>
+      <p class="subtitle">It helps you choose chess openings that work at your rating, then practice them until they stick.</p>
+    </section>
+    <div class="prose">
 
     <h2>Why it exists</h2>
-    <p>Most opening guides describe a line in the abstract, without saying how it actually
-      performs for players at your own rating. This site pairs each opening with the data:
-      how it scores at 1400-1600 versus 2000+, what opponents actually play in reply (not
-      just the &ldquo;book&rdquo; line), and where real games at your rating band tend to go wrong.</p>
+    <p>Most opening advice comes from master games. Players at 1500 do not play like masters. They
+      choose different replies and make different mistakes, so different openings do well. This site
+      counts what happens in real games at your level and shows you the result.</p>
 
-    <h2>How it&rsquo;s built</h2>
-    <p>Every page is generated from Lichess&rsquo;s public, keyless Opening Explorer API and the
-      general Lichess API - no proprietary or private data source is used. Pages are
-      pre-rendered as plain static HTML; the player-lookup page is the one exception, calling
-      Lichess&rsquo;s API directly from your browser so it can look up any username on demand.</p>
+    <h2>Where the numbers come from</h2>
+    <p>Lichess publishes every rated game played on it. We take a large sample, sort it by rating
+      and count the wins, draws and losses after each move. No engine and no opinion goes into a
+      score. If a sample is small, the page says so. The
+      <a href="methodology.html">full method &rarr;</a> covers the details.</p>
 
-    <h2>Who runs this</h2>
-    <p>This site is independently run. No individually-attributed author byline is published
-      on these pages at this time - where authorship needs to be named (for example, in
-      structured data on article pages), it is attributed to ${escapeHtml(SITE_NAME)} as a
-      publisher rather than to an invented person.</p>
+    <h2>What you can do here</h2>
+    <ul>
+      <li><a href="drill.html">Practice an opening</a> against the moves people at your rating play.</li>
+      <li><a href="openings.html">Compare openings</a> by how they score at each rating.</li>
+      <li><a href="repertoire-builder.html">Build a repertoire</a> move by move and take it with you as a file.</li>
+      <li><a href="opening-report.html">Check your own games</a> to see which openings cost you points.</li>
+    </ul>
 
-    <h2>Support</h2>
-    <p>This site is free to use. If you find it useful, a voluntary support link appears in the
-      footer of every page (Ko-fi) - see the disclosure note there for what that does and
-      doesn&rsquo;t mean.</p>
+    <h2>Who makes it</h2>
+    <p>It is a small independent site, not part of Lichess. The tools are free and need no account.
+      Ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and a voluntary support
+      link in the footer pay for it.</p>
 
     <h2>Questions</h2>
     <p>See the <a href="${escapeHtml(legalLinks.contact)}">Contact page</a>.</p>
+    </div>
   </main>
-  ${renderFooter('Data source for every page on this site: <a href="https://lichess.org/api" rel="noopener noreferrer">lichess.org/api</a>.', legalLinks)}
+  ${renderFooter('Every number on this site comes from <a href="https://lichess.org" rel="noopener noreferrer">Lichess</a> games.', legalLinks)}
 </div>
 </body>
 </html>
@@ -181,9 +190,12 @@ function renderContactPage({ nav, legalLinks }) {
 ${renderDocumentHead({ title, description, canonical })}
 <body>
 <div class="page">
-  ${renderHeader(nav)}
-  <main class="prose" id="main-content">
-    <h1 class="page-title">Contact</h1>
+  ${renderHeader(nav, null, { sheet: 'canary' })}
+  <main id="main-content">
+    <section class="sheet sheet--canary">
+      <h1 class="page-title">Contact</h1>
+    </section>
+    <div class="prose">
 
     <p>Questions, corrections (for example, a wrong move order or a stat that looks off), or
       privacy requests? Reach out using the contact method below.</p>
@@ -194,6 +206,7 @@ ${renderDocumentHead({ title, description, canonical })}
 
     <p>See also the <a href="${escapeHtml(legalLinks.privacy)}">Privacy policy</a> and
       <a href="${escapeHtml(legalLinks.about)}">About page</a>.</p>
+    </div>
   </main>
   ${renderFooter('This is the contact page for the whole site.', legalLinks)}
 </div>
@@ -227,16 +240,19 @@ function render404Page({ nav, legalLinks, homeLink, openingsLink, repertoireLink
 ${renderDocumentHead({ title, description, noindex: true })}
 <body>
 <div class="page">
-  ${renderHeader(nav)}
-  <main class="prose" id="main-content">
-    <h1 class="page-title">That page doesn&rsquo;t exist</h1>
-    <p class="subtitle">The link you followed may be out of date, or the page may have moved.
-      Here&rsquo;s where to pick back up.</p>
+  ${renderHeader(nav, null, { sheet: 'canary' })}
+  <main id="main-content">
+    <section class="sheet sheet--canary">
+      <h1 class="page-title">That page doesn&rsquo;t exist</h1>
+      <p class="subtitle">The link you followed may be out of date, or the page may have moved. Here&rsquo;s where to pick back up.</p>
+    </section>
+    <div class="prose">
     <ul>
       <li><a href="${escapeHtml(homeLink)}">Home</a></li>
       <li><a href="${escapeHtml(openingsLink)}">Openings index</a></li>
       <li><a href="${escapeHtml(repertoireLink)}">Repertoire explorer</a></li>
     </ul>
+    </div>
   </main>
   ${renderFooter('If you think this is a broken link on our end, the Contact page below can reach us.', legalLinks)}
 </div>

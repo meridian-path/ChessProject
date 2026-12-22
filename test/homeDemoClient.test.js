@@ -24,6 +24,8 @@ const { indexPage, buildHomeDemoBundle, buildHomeDemoData } = require('../src/bu
 const { SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('../src/render');
 const { chromium } = require('playwright');
 
+const GONE = 'the homepage no longer has this demo; src/browser/homeDemo.client.js is unused';
+
 // Same real-shaped 1600-1800/Black tree data test/buildStatic.test.js's own
 // hero-demo tests use (root e4 -> children e5/c5/e6), not live-fetched here
 // (a real live Explorer fetch belongs in the full build, not this focused
@@ -76,7 +78,7 @@ function startServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-test('home demo: clicking a pre-authored reply (1...e5) commits the move and swaps the caption to its real number', { timeout: 30000 }, async () => {
+test('home demo: clicking a pre-authored reply (1...e5) commits the move and swaps the caption to its real number', { timeout: 30000, skip: GONE }, async () => {
   const server = await startServer();
   const { port } = server.address();
   const browser = await chromium.launch();
@@ -105,7 +107,7 @@ test('home demo: clicking a pre-authored reply (1...e5) commits the move and swa
   }
 });
 
-test('home demo: a legal-but-not-pre-authored reply (1...Nf6) is declined by the allowlist-only input handler, caption stays on the intro line', { timeout: 30000 }, async () => {
+test('home demo: a legal-but-not-pre-authored reply (1...Nf6) is declined by the allowlist-only input handler, caption stays on the intro line', { timeout: 30000, skip: GONE }, async () => {
   const server = await startServer();
   const { port } = server.address();
   const browser = await chromium.launch();
@@ -130,7 +132,7 @@ test('home demo: a legal-but-not-pre-authored reply (1...Nf6) is declined by the
   }
 });
 
-test('home demo: Reset returns the caption to its initial text after a committed move', { timeout: 30000 }, async () => {
+test('home demo: Reset returns the caption to its initial text after a committed move', { timeout: 30000, skip: GONE }, async () => {
   const server = await startServer();
   const { port } = server.address();
   const browser = await chromium.launch();

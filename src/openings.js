@@ -78,7 +78,7 @@ const OPENINGS = [
     name: 'French Defense',
     ecoHint: 'C00',
     side: 'black',
-    strategy: "Black prepares d5 without committing the light-squared bishop first, accepting that it may stay boxed in behind its own pawns for a while. After the common continuation d4 d5 e5, White typically gets more space and kingside attacking chances, while Black's plan is to attack that pawn chain at both ends - c5 against its base, f6 against its head - rather than contest the center head-on.",
+    strategy: "Black prepares d5 without committing the light-squared bishop first, accepting that it may stay boxed in behind its own pawns for a while. After the common continuation d4 d5 e5, White typically gets more space and kingside attacking chances, while Black's plan is to attack that pawn chain at both ends (c5 against its base, f6 against its head) rather than contest the center head-on.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'e7e6', san: 'e6' },
@@ -123,7 +123,7 @@ const OPENINGS = [
     name: 'London System',
     ecoHint: 'D02',
     side: 'white',
-    strategy: "White develops the same pieces to nearly the same squares in almost every game, whatever Black plays: bishop to f4 before the knight blocks it in, then e3, Bd3, and castling. That's the appeal, not a weakness - it's a low-theory, low-risk setup that avoids memorizing a different plan for each of Black's replies, in exchange for less fighting chance at a real opening edge than a more theoretically demanding first move would give.",
+    strategy: "White develops the same pieces to nearly the same squares in almost every game, whatever Black plays: bishop to f4 before the knight blocks it in, then e3, Bd3, and castling. That's the appeal, not a weakness: it's a low-theory, low-risk setup that avoids memorizing a different plan for each of Black's replies, in exchange for less fighting chance at a real opening edge than a more theoretically demanding first move would give.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'd7d5', san: 'd5' },

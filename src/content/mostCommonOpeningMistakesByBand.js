@@ -1,5 +1,9 @@
 'use strict';
 
+const { sideName } = require('../render');
+
+const { weakestRepliesHtml } = require('./weakestReplies');
+
 /**
  * Factory for the 3 "most common opening mistakes at [band]" guides that
  * parallel the original most-common-opening-mistakes-1600-1800.js (kept as
@@ -55,8 +59,8 @@ function createPage(band) {
 
   const meta = {
     slug,
-    title: `The Most Common Opening Mistakes at ${band}`,
-    description: `Moves that are played often but score badly at ${band}, aggregated across every opening this site tracks, straight from the arithmetic of real game outcomes.`,
+    title: `The most common opening mistakes at ${band}`,
+    description: `The popular opening moves that score worst at ${band}, from real Lichess games in 12 openings.`,
     targetQuery: `most common opening mistakes at ${band}`,
     related: [],
   };
@@ -68,7 +72,7 @@ function createPage(band) {
     const { entries, aggregateMistakesAcrossOpenings, formatPct } = ctx;
     const worst = aggregateMistakesAcrossOpenings(entries, band)[0];
     if (!worst) return meta.description;
-    const rich = `At ${band}, ${worst.san} in the ${worst.name} is played ${formatPct(worst.playedPct)}% of the time but scores only ${formatPct(worst.score)}% - the single worst-scoring common move this build tracks at this band.`;
+    const rich = `At ${band}, ${worst.san} in the ${worst.name} is played ${formatPct(worst.playedPct)}% of the time but scores only ${formatPct(worst.score)}% for the side playing it.`;
     return rich.length <= 160 ? rich : meta.description;
   }
 
@@ -84,22 +88,24 @@ function createPage(band) {
               m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'
             }% for the side punishing it.`
           : '';
-        return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games at ${escapeHtml(m.band)} but scores only ${formatPct(m.score)}% for ${escapeHtml(m.opponentColor)}.${follow}</li>`;
+        return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games at ${escapeHtml(m.band)} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
       })
       .join('');
 
     return `
-      <p>Every opening page on this site computes &ldquo;common mistakes&rdquo; the same honest way: a move that&rsquo;s played often enough to matter, but that scores badly for the side playing it, according to real games at that rating band. No engine evaluation, no &ldquo;this loses a piece&rdquo; claims - an engine can tell you a move is objectively bad, but not whether players at your own level actually get punished for it in a real game. Just a move&rsquo;s actual result rate compared to how often it gets played. This page pulls those results together across all ${entries.length} openings this site tracks at ${escapeHtml(band)}, worst-scoring first.</p>
+      <p>${all.length === 0
+        ? 'Some popular opening moves earn less than others. These come from real results at ' + escapeHtml(band) + ', not from an engine.'
+        : 'These are moves people play all the time at ' + escapeHtml(band) + ' that score badly for them. They come from real results, not an engine: a move is only here if players at this rating keep losing points with it.'}</p>
 
       ${all.length === 0
-        ? '<p class="empty-note">No qualifying mistakes were found across the tracked openings in this build. That itself is a real result, not a placeholder.</p>'
-        : `<h2>Ranked worst-scoring first</h2><ul class="callout-list">${items}</ul>`}
+        ? weakestRepliesHtml(ctx, band)
+        : `<h2>Worst-scoring first</h2><ul class="callout-list">${items}</ul>`}
 
-      <h2>How to read this</h2>
-      <p>&ldquo;Scores only X%&rdquo; uses standard chess scoring (a win counts 1, a draw counts 0.5) as a percentage. A move sitting at 40% isn&rsquo;t losing by force. It&rsquo;s simply performing below break-even in practice at this rating band, in this exact position, in the sample of games this site&rsquo;s build actually saw. That&rsquo;s a statement about a rating band&rsquo;s habits, not a claim about the objective evaluation of the move.</p>
+      <h2>How to read the score</h2>
+      <p>A win counts as 1 and a draw as half, so 50% means breaking even. A move at 45% is not losing by force. It just earns less than its share at this rating.</p>
 
-      <h2>Go deeper</h2>
-      <p>Each opening&rsquo;s own page has the full breakdown by rating band, top replies, and real recent club games. See the <a href="openings.html">full openings comparison &rarr;</a>, or see how these same mistakes look at other rating bands: ${bandNavLinks(band, escapeHtml)}.</p>
+      <h2>What to do next</h2>
+      <p>If one of these is your move, <a href="drill.html">practice the opening from the board &rarr;</a> Other ratings: ${bandNavLinks(band, escapeHtml)}.</p>
     `;
   }
 
