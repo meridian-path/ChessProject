@@ -83,7 +83,7 @@ function renderCI(halfWidthPct, scorePct, label, sampleSize) {
 
 function wideIntervalNote(halfWidthPct) {
   if (typeof halfWidthPct !== 'number' || halfWidthPct < WIDE_INTERVAL_THRESHOLD_PP) return '';
-  return '<span class="wide-interval-note">Wide interval, small sample: treat this number cautiously.</span>';
+  return '<span class="wide-interval-note">Small sample, so read this one loosely.</span>';
 }
 
 /**

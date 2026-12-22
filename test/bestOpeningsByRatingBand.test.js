@@ -35,7 +35,7 @@ test('bestOpeningsByRatingBand describeResult: names the real top-scoring openin
   const page = pages.find((p) => p.meta.slug === 'best-white-openings-1600-1800');
   const entries = [makeEntry('italian-game', 'Italian Game', 'white', 62.3), makeEntry('scotch-game', 'Scotch Game', 'white', 58.1), makeEntry('sicilian-defense', 'Sicilian Defense', 'black', 38.0)];
   const description = page.describeResult({ entries, rankOpeningsByScore: rankOpeningsByScoreStub, formatPct });
-  assert.equal(description, `Italian Game leads White's tracked openings at 1600-1800, scoring ${formatPct(62.3)}% - full ranking and sample size for every number shown.`);
+  assert.equal(description, `Italian Game scores best for White at 1600-1800: ${formatPct(62.3)}%. See how every White opening we follow compares, and how many games are behind each number.`);
   assert.notEqual(description, page.meta.description);
 });
 
@@ -57,7 +57,7 @@ test('mostCommonOpeningMistakesByBand describeResult: names the real worst-scori
   });
   assert.equal(
     description,
-    `At 1400-1600, Nc6 in the Italian Game is played ${formatPct(40.2)}% of the time but scores only ${formatPct(33.5)}% - the single worst-scoring common move this build tracks at this band.`
+    `At 1400-1600, Nc6 in the Italian Game is played ${formatPct(40.2)}% of the time but scores only ${formatPct(33.5)}% for the side playing it.`
   );
   assert.notEqual(description, page.meta.description);
 });

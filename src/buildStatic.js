@@ -52,7 +52,7 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { buildRepertoireTree } = require('./buildRepertoire');
 const { RATING_BANDS } = require('./processRepertoire');
-const { renderRedirectStubPage, renderGenericRedirectStub, escapeHtml, displayName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT, stripCssComments, SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('./render');
+const { renderRedirectStubPage, renderGenericRedirectStub, escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT, stripCssComments, SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('./render');
 const { renderRepertoireExplorerPage } = require('./renderRepertoireExplorer');
 const { renderOpeningStatCard, renderMethodologyPage } = require('./renderContent');
 // Board-visibility work (homepage hero demo) -- see
@@ -62,6 +62,7 @@ const { renderOpeningStatCard, renderMethodologyPage } = require('./renderConten
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { MISTAKE_THRESHOLDS } = require('./processOpenings');
 const { loadAggregates } = require('./aggregateSource');
+const { OPENINGS } = require('./openings');
 const { BALANCED_ELO_WINDOW } = require('./ingest/gameFilter');
 const { getApiToken } = require('./fetchOpeningExplorer');
 const { buildContentPages } = require('./buildContent');
@@ -89,6 +90,7 @@ const { aggregatesAvailable, AGGREGATES_DIR } = require('./explorerSource');
 // Drill Engine v2 follow-on task rewrites them into the new hub.
 const { renderRepertoireBuilderPage, IS_PLACEHOLDER: BUILDER_IS_PLACEHOLDER } = require('./renderRepertoireBuilder');
 const { renderOpeningReportPage, IS_PLACEHOLDER: OPENING_REPORT_IS_PLACEHOLDER } = require('./renderOpeningReport');
+const { buildDrillDecks } = require('./buildDrillDecks');
 const { renderDrillHubPage, renderDrillReferencePage, IS_PLACEHOLDER: DRILL_HUB_IS_PLACEHOLDER } = require('./renderDrillHub');
 const { renderCompareOpeningsPage } = require('./renderCompareOpenings');
 
@@ -550,33 +552,32 @@ function startHereSection() {
         <button type="submit">Get my report &rarr;</button>
       </div>
     </form>
-    <p class="start-here-alt">Get a real, personalized read on your own games, or <a href="#rating-band">jump to openings by rating band &darr;</a> if you&rsquo;d rather browse first.</p>`;
+    <p class="start-here-alt">Finds the opening moves that cost you the most points in your own games. Free, no signup. Not on Lichess? <a href="#rating-band">Browse by rating &darr;</a></p>`;
 }
 
-// Drill CTA card for the home page. Kept as its own additive block (a new
-// section, appended without touching any of indexPage()'s existing copy)
-// since a separate, later pass is expected to rework the rest of this
-// page's headline/subtitle/section order -- keeping this isolated avoids
-// that future edit and this one stepping on each other.
-function drillCtaSection(drillFile) {
+// The homepage's three ways in, side by side. They used to be separate
+// one-card sections, which put a screen and a half of near-empty page
+// between the hero and the openings. The builder card is also the only
+// link to repertoire-builder.html outside the hero (it is not in the nav).
+function toolsSection(drillFile) {
+  const drillCard = drillFile
+    ? `<div class="card card--outline card--nav"><h3><a href="${escapeHtml(drillFile)}">Practice an opening</a></h3><p>Play it from the board, one position at a time. The ones you miss come back for review.</p></div>
+      `
+    : '';
+  return `<h2>Three ways to start</h2>
+    <div class="card-grid">
+      ${drillCard}<div class="card card--outline card--nav"><h3><a href="${escapeHtml(BUILDER_FILE)}">Build a repertoire</a></h3><p>Choose your moves and see how each one scores at your rating. Save it here or export it as a PGN.</p></div>
+      <div class="card card--outline card--nav"><h3><a href="openings.html">Compare openings</a></h3><p>See which openings win most at your rating, and what your opponents will play against them.</p></div>
+    </div>`;
+}
+
+// Greets a returning visitor with the reviews waiting in their own browser
+// (src/browser/drill.client.js's deck). Hidden, and empty, for everyone else.
+function returnPromptHtml(drillFile) {
   if (!drillFile) return '';
-  return `<h2>Drill it: play the move your rating band plays</h2>
-    <div class="card-grid card-grid--single">
-      <div class="card card--outline card--nav"><h3><a href="${escapeHtml(drillFile)}">Italian Game drill</a></h3><p>Pick the move, see instantly whether it is the move players at your rating actually make, and what that move scores.</p></div>
-    </div>`;
-}
-
-// Site-audit item 1 (2026-08-26): repertoire-builder.html
-// (the site's own namesake tool) lost its only inbound link when 'builder'
-// was dropped from render.js's NAV_ORDER as part of the nav collapse -- this
-// card is what keeps it reachable, same outline-card treatment as the drill/
-// packs cards below it so it doesn't compete with the band picker's single
-// accent-filled action.
-function builderCtaSection() {
-  return `<h2>Build your own repertoire</h2>
-    <div class="card-grid card-grid--single">
-      <div class="card card--outline card--nav"><h3><a href="${escapeHtml(BUILDER_FILE)}">Repertoire Builder</a></h3><p>Pick your moves, ply by ply, and see the real score and sample size for each one as you go - build a repertoire you chose, not one this site chose for you.</p></div>
-    </div>`;
+  return `
+        <p class="home-return" id="home-return" hidden></p>
+        <script>(function(){try{var deck=JSON.parse(localStorage.getItem('rb.drill.v2'));var now=Date.now();var n=deck.cards.filter(function(c){return c.sm2.dueAt&&new Date(c.sm2.dueAt).getTime()<=now;}).length;if(!n)return;var el=document.getElementById('home-return');el.innerHTML='Welcome back. <a href="${escapeHtml(drillFile)}">'+n+(n===1?' position is':' positions are')+' ready to review &rarr;</a>';el.hidden=false;}catch(e){}})();</script>`;
 }
 
 // Repertoire pack CTA card for the home page (2026-08-19 revenue-path fix:
@@ -596,7 +597,7 @@ function builderCtaSection() {
 function packsCtaSection() {
   return `<h2>Want it finished and printable?</h2>
     <div class="card-grid card-grid--single">
-      <div class="card card--outline card--nav"><h3><a href="${escapeHtml(packsIndexFilename())}">Repertoire packs, $${PRICE_USD} each</a></h3><p>A pruned, finished repertoire for your band: a full PGN, a drill-ready file, and a printable study guide. The rule that picks every move is printed on the page - the free tools above stay free either way.</p></div>
+      <div class="card card--outline card--nav"><h3><a href="${escapeHtml(packsIndexFilename())}">Repertoire packs, $${PRICE_USD} each</a></h3><p>A finished repertoire for your rating: a full PGN, a practice file and a printable study guide. Every move is picked by one published rule. Everything else on this site stays free.</p></div>
     </div>`;
 }
 
@@ -644,7 +645,7 @@ function dataStripHtml(contentEntries) {
     for (const entry of contentEntries) {
       const b = (entry.model.bands || []).find((x) => x.band === bandName);
       if (b && b.enoughData && b.scoreForSide != null && (!best || b.scoreForSide > best.score)) {
-        best = { name: entry.model.name, score: b.scoreForSide, side: entry.model.side, games: b.games };
+        best = { slug: entry.openingConfig.slug, name: entry.model.name, score: b.scoreForSide, side: entry.model.side, games: b.games };
       }
     }
     if (!best) {
@@ -656,13 +657,13 @@ function dataStripHtml(contentEntries) {
     const fillPct = Math.max(0, Math.min(100, ((best.score - domainLo) / (domainHi - domainLo)) * 100));
     return `<div class="data-strip-col">
       <span class="data-strip-band">${escapeHtml(bandName)}</span>
-      <span class="data-strip-opening">${displayName(best.name)}</span>
-      <span class="data-strip-score">${formatPct(best.score)}%<span class="data-strip-meta"> for ${escapeHtml(best.side)}, ${best.games.toLocaleString()} games</span></span>
+      <span class="data-strip-opening"><a href="${escapeHtml(best.slug)}.html">${displayName(best.name)}</a></span>
+      <span class="data-strip-score">${formatPct(best.score)}%<span class="data-strip-meta"> for ${sideName(best.side)}, ${best.games.toLocaleString()} games</span></span>
       <svg class="data-strip-bar" viewBox="0 0 100 12" preserveAspectRatio="none" role="img" aria-hidden="true"><title>${escapeHtml(best.name)} scores ${formatPct(best.score)}% at ${escapeHtml(bandName)}</title><rect class="data-strip-bar-track" x="0" y="0" width="100" height="12"></rect><rect class="data-strip-bar-fill" x="0" y="0" width="${fillPct}" height="12"></rect></svg>
     </div>`;
   }).join('');
   return `<div class="zone-full-bleed data-strip">
-    <div class="data-strip-inner">${cols}</div>
+    <div class="data-strip-inner"><h2 class="data-strip-heading">Top-scoring opening at each rating</h2>${cols}</div>
   </div>`;
 }
 
@@ -843,8 +844,7 @@ function homeDemoMarkup(heroDemo, heroDemoAllBands = null) {
 function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroDemoAllBands = null) {
   const openingsSection = contentEntries.length > 0
     ? `<h2 class="section-lead">Openings by real win rate</h2>
-    <p class="repertoire-intro">${contentEntries.length} openings, ranked by what they actually score in real games
-       at each rating band - see <a href="openings.html">all openings &rarr;</a></p>
+    <p class="repertoire-intro">Scores at the rating picked at the top of the page. A win counts as 1 and a draw as half. <a href="openings.html">See all ${contentEntries.length} openings &rarr;</a></p>
     <div class="card-grid">
       ${contentEntries
         .slice(0, 6)
@@ -858,7 +858,7 @@ function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroD
 
   const pageHeadHtml = renderPageHead({
     title: 'Chess repertoire builder for your rating',
-    subtitle: `See which openings players at your rating actually play and how often those picks win, then <a href="${BUILDER_FILE}">build your own repertoire</a>. Every number on this site comes straight from real Lichess games.`,
+    subtitle: `See what players at your rating actually play and how often it wins, then <a href="${BUILDER_FILE}">build your own repertoire</a>. Every number comes from real Lichess games.`,
   });
   // Board Visibility spec section 2.3's placement: directly under the h1/
   // subtitle, above "Start with your rating band" -- text in the left
@@ -878,7 +878,7 @@ function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroD
   const heroHtml = homeDemoAsideHtml
     ? `<div class="home-hero-layout">
       <div class="home-hero-text">
-        ${pageHeadHtml}
+        ${pageHeadHtml}${returnPromptHtml(drillFile)}
         ${startHereSection()}
       </div>
       ${homeDemoAsideHtml}
@@ -913,18 +913,15 @@ ${renderDocumentHead({
 
     ${dataStripHtml(contentEntries)}
 
-    <h2 id="rating-band">Or browse by rating band</h2>
-    <p class="repertoire-intro">Openings behave differently at every rating. Pick your band - everything below is
-       filtered to real games at that level.</p>
+    ${toolsSection(drillFile)}
+
+    <h2 id="rating-band">Browse by rating</h2>
+    <p class="repertoire-intro">Pick your rating and color to see what players like you play, move by move.</p>
     <div class="home-band-picker">${bandPickerHtml()}</div>
 
-    ${builderCtaSection()}
+    ${openingsSection}
 
     ${packsCtaSection()}
-
-    ${drillCtaSection(drillFile)}
-
-    ${openingsSection}
   </main>
   ${renderFooter(footerCredit, LEGAL_LINKS)}
   ${homeDemoDataScriptHtml}
@@ -1219,6 +1216,22 @@ function assertFilenamesUnique(filenames) {
   }
 }
 
+/**
+ * Writes dist/data/drill/<slug>.json for every opening with a full enough
+ * practice deck.
+ *
+ * @param {string} [aggregatesDir]
+ * @returns {object[]} the decks written; empty when there is no dataset.
+ */
+function writeDrillDecks(aggregatesDir = AGGREGATES_DIR) {
+  if (!aggregatesAvailable(aggregatesDir)) return [];
+  const decks = buildDrillDecks({ aggregates: loadAggregates({ dir: aggregatesDir }), openings: OPENINGS });
+  const outDir = path.join(OUT_DIR, 'data', 'drill');
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const deck of decks) fs.writeFileSync(path.join(outDir, `${deck.slug}.json`), JSON.stringify(deck), 'utf8');
+  return decks;
+}
+
 async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -1258,11 +1271,18 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     lineCount: ecoDatasetForLink.stats.totalLines,
   };
 
+  // Practice decks (src/buildDrillDecks.js): only when the monthly dataset is
+  // on disk. Without it the drill falls back to the data/rep/ shards.
+  const drillDecks = writeDrillDecks();
+  const openingDrillPages = drillDecks.length > 0
+    ? Object.fromEntries(drillDecks.map((d) => [d.slug, `${DRILL_HUB_FILE}#opening=${d.slug}`]))
+    : DRILL_PAGES;
+
   const { written: contentWritten, entries: contentEntries } = await buildContentPages({
     fetchImpl: cachedFetchImpl,
     outDir: OUT_DIR,
     nav: STATIC_NAV,
-    drillPages: DRILL_PAGES,
+    drillPages: openingDrillPages,
     ecoIndexLink,
     familyIndex: ecoFamilyIndexForLink,
   });
@@ -1287,7 +1307,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(path.join(OUT_DIR, OPENING_REPORT_FILE), renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'opening-report.js'), buildOpeningReportBundle(), 'utf8');
 
-  fs.writeFileSync(path.join(OUT_DIR, DRILL_HUB_FILE), renderDrillHubPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, DRILL_HUB_FILE), renderDrillHubPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS, deckSlugs: drillDecks.map((d) => d.slug) }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'drill-hub.js'), buildDrillHubBundle(), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, DRILL_REFERENCE_FILE), renderDrillReferencePage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
 
@@ -1557,6 +1577,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     ...IDENTITY_ASSET_FILES,
     ...packOgAssetFiles,
     ...packSampleFiles,
+    ...drillDecks.map((d) => `data/drill/${d.slug}.json`),
     ...aggregateShardsResult.files,
     ...bandShardsResult.files,
   ]);

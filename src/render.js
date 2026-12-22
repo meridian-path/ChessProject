@@ -50,6 +50,11 @@ function escapeHtmlText(str) {
     .replace(/>/g, '&gt;');
 }
 
+/** 'white' -> 'White'. The colors are proper names in chess writing. */
+function sideName(side) {
+  return side ? side[0].toUpperCase() + side.slice(1) : '';
+}
+
 /**
  * Typographic-apostrophe normalization for opening/family DISPLAY NAMES
  * rendered into visible prose -- craft-audit instance 8's fix for the
@@ -790,7 +795,38 @@ ${designTokensCss(THEME_ROLES.dark)}
      single-word orphan lines in body copy. */
   p { text-wrap: pretty; }
 
-  .subtitle { color: var(--color-muted); margin: var(--space-2) 0 0; font-size: var(--text-base); }
+  .subtitle { color: var(--color-muted); margin: var(--space-3) 0 0; font-size: var(--text-base); }
+
+  /* Links that act as a page's next step. */
+  .action-row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-5) 0 0; padding: 0; }
+  .action-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-5);
+    border: 1.5px solid var(--color-accent-dark);
+    border-radius: var(--radius-md);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+    color: var(--color-accent-dark);
+  }
+  .action-link:hover { background: var(--color-hover); color: var(--color-text); }
+  .action-link--primary { background: var(--color-accent-dark); color: var(--color-accent-contrast); }
+  .action-link--primary:hover { background: var(--color-accent); color: var(--color-accent-contrast); }
+
+  /* Opening pages: the board beside the idea, the short answer and the next
+     step, so none of them sits below a screen of empty space. */
+  .callout > h2:first-child { margin-top: 0; }
+  .opening-lead { margin: var(--space-5) 0 0; }
+  .opening-lead h2 { margin-top: 0; }
+  .opening-lead figure.board-figure { margin: 0 0 var(--space-5); }
+  .opening-verdict { font-weight: var(--weight-bold); }
+  @media (min-width: 800px) {
+    .opening-lead { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  }
+  main .opening-lead { max-width: none; }
+
+  .home-return { background: var(--color-surface-alt); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0 0; font-weight: var(--weight-bold); }
 
   .empty-note {
     color: var(--color-muted);
@@ -1782,8 +1818,18 @@ ${designTokensCss(THEME_ROLES.dark)}
   .explorer-family-meta { display: block; color: var(--color-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
   .explorer-noscript { border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-4); }
 
+  @media (max-width: 389px) {
+    .brand-row .brand { font-size: var(--text-sm); }
+  }
   @media (max-width: 640px) {
     .page { padding: var(--space-4) var(--space-3) var(--space-6); }
+    /* Keeps the header to two rows on a phone; it used to take four. */
+    .brand-row { gap: var(--space-2); flex-wrap: nowrap; }
+    .brand { font-size: var(--text-base); white-space: nowrap; }
+    .band-header-select { padding-left: var(--space-1); padding-right: var(--space-1); }
+    .site-nav { gap: var(--space-1); }
+    .site-nav a { padding-left: var(--space-1); padding-right: var(--space-1); }
+    .lookup-row input { margin-bottom: var(--space-2); }
     h1.page-title { font-size: var(--text-xl); }
     .table-hint { display: block; }
     .wdl-bar { width: 72px; }
@@ -1924,7 +1970,7 @@ ${designTokensCss(THEME_ROLES.dark)}
     margin-bottom: var(--space-6);
   }
   .data-strip-inner {
-    max-width: var(--grid-max);
+    max-width: var(--width-page);
     margin: 0 auto;
     padding: var(--space-5) var(--space-4);
     display: grid;
@@ -1943,6 +1989,8 @@ ${designTokensCss(THEME_ROLES.dark)}
     color: var(--color-muted);
     text-transform: uppercase;
   }
+  .data-strip-heading { grid-column: 1 / -1; margin: 0; font-size: var(--text-base); }
+  .data-strip-opening a { color: inherit; }
   .data-strip-opening { font-family: var(--font-serif); font-weight: var(--weight-bold); color: var(--color-accent-dark); font-size: var(--text-md); }
   .data-strip-score { font-size: var(--text-sm); font-weight: var(--weight-bold); }
   .data-strip-meta { font-weight: var(--weight-regular); color: var(--color-muted); }
@@ -2545,7 +2593,7 @@ const NAV_LABELS = {
   // section 3.3) generalizes this from one hardcoded opening to any
   // opening in the band data, so the nav label no longer needs the
   // "rename back once it generalizes" caveat this used to carry.
-  drill: 'Drill',
+  drill: 'Practice',
   guides: 'Guides',
   faq: 'FAQ',
   // Relabeled "Opening report" -> "My report" per site-audit item 1: top
@@ -3302,6 +3350,7 @@ module.exports = {
   renderRatingTable,
   escapeHtml,
   escapeHtmlText,
+  sideName,
   displayName,
   displayNameText,
   formatPct,

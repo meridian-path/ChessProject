@@ -395,3 +395,19 @@ test('scoreRangeAcrossBands finds the min/max scoring bands and returns null wit
   const singleBandModel = { bands: [{ band: '1400-1600', games: 5000, scoreForSide: 50, enoughData: true }] };
   assert.equal(scoreRangeAcrossBands(singleBandModel), null);
 });
+
+test('weakestPopularReply: the lowest score among replies played at least 5% of the time and 100 times', () => {
+  const { weakestPopularReply } = require('../src/processOpenings');
+  const move = (uci, san, white, draws, black) => ({ uci, san, white, draws, black });
+  const moves = [
+    move('e7e5', 'e5', 500, 100, 400), // Black scores 45%
+    move('c7c5', 'c5', 240, 20, 240), //  50%
+    move('a7a6', 'a6', 60, 0, 10), //     worst, but too few games
+  ];
+  const sum = (k) => moves.reduce((n, m) => n + m[k], 0);
+  const response = { white: sum('white'), draws: sum('draws'), black: sum('black'), moves };
+  const weak = weakestPopularReply(response, 'black');
+  assert.equal(weak.san, 'e5');
+  assert.equal(weak.score, 45);
+  assert.equal(weakestPopularReply({ ...response, moves: moves.slice(0, 1) }, 'black'), null, 'one candidate has nothing to be weaker than');
+});

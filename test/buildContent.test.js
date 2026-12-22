@@ -75,7 +75,7 @@ test('sicilian-vs-french-vs-caro-kann has a grammatical, non-garbled meta descri
     const page = written.find((p) => p.file === 'sicilian-vs-french-vs-caro-kann.html');
     assert.ok(page, 'expected the comparison guide to exist');
     assert.doesNotMatch(page.description, /c-pawn\/e-pawn alternatives/);
-    assert.match(page.description, /Sicilian, French, and Caro-Kann/);
+    assert.match(page.description, /^Sicilian, French or Caro-Kann\?/);
   })
 );
 
@@ -104,7 +104,7 @@ test('the 8 best-openings-by-band guides each carry a real, distinct top-opening
         /^The (white|black)-side openings this site tracks, ranked by measured score at .+, with the sample size for every number shown\.$/,
         `${page.file}'s description must not be the old fixed template verbatim`
       );
-      assert.match(page.description, /leads (White|Black)&#39;s tracked openings at .+, scoring [\d.]+%/, `${page.file} should name a real top opening and score`);
+      assert.match(page.description, /scores best for (White|Black) at .+: [\d.]+%/, `${page.file} should name a real top opening and score`);
     }
     // All 8 must be genuinely distinct from each other (not just distinct
     // from the old template) -- assertPageMetadata's own global uniqueness
@@ -145,10 +145,10 @@ test('how-to-beat-the-london-system renders a real board diagram and never ships
     if (page.html.includes('<h2>A mistake the data flags</h2>')) {
       assert.match(page.html, /<h2>A mistake the data flags<\/h2>\s*<p>[^<]*<\/p>\s*<ul>/, 'a real mistake list must back this heading, not an empty-state note');
     } else {
-      assert.match(page.html, /<h2>The best plan instead<\/h2>/);
+      assert.match(page.html, /<h2>What it looks like<\/h2>/);
       const boardCount = (page.html.match(/<div class="board" role="img"/g) || []).length;
       assert.equal(boardCount, 2, 'expected the London setup board plus the top-scoring-reply board');
-      assert.match(page.html, /highest-scoring reply on this exact table/);
+      assert.match(page.html, /% of players choose it at /);
     }
   })
 );
@@ -450,6 +450,8 @@ test('every real opening in OPENINGS renders its own distinct strategy paragraph
   }
 });
 
+const DRILL_CTA = /class="[^"]*\bdrill-cta\b[^"]*"/;
+
 test('renderOpeningPage: omitting drillFile is byte-identical to no drill CTA; passing it adds exactly one drill-cta section', () => {
   const openingConfig = OPENINGS.find((o) => o.slug === 'italian-game');
   const model = buildOpeningModel({
@@ -470,14 +472,13 @@ test('renderOpeningPage: omitting drillFile is byte-identical to no drill CTA; p
   const withoutDrill = renderOpeningPage(baseOpts);
   const withExplicitNull = renderOpeningPage({ ...baseOpts, drillFile: null });
   assert.equal(withoutDrill, withExplicitNull);
-  assert.doesNotMatch(withoutDrill, /class="drill-cta"/);
+  assert.doesNotMatch(withoutDrill, DRILL_CTA);
 
   const withDrill = renderOpeningPage({ ...baseOpts, drillFile: 'italian-game-drill.html' });
-  const drillCtaMatches = withDrill.match(/class="drill-cta"/g) || [];
+  const drillCtaMatches = withDrill.match(new RegExp(DRILL_CTA, 'g')) || [];
   assert.equal(drillCtaMatches.length, 1);
-  assert.match(withDrill, /Drill this opening/);
+  assert.match(withDrill, /Practice this opening/);
   assert.match(withDrill, /href="italian-game-drill\.html"/);
-  assert.match(withDrill, /Open the Italian Game drill &rarr;/);
 });
 
 test('renderOpeningPage: data-source pool label is manifest-aware, not hardcoded -- "blitz & rapid" on the live-API fallback (manifest omitted), "blitz" only once real aggregate data lands (manifest present), matching renderMethodologyPage\'s own branch', () => {
@@ -640,7 +641,7 @@ test('the upgrade-your-repertoire guide computes its top-by-band and score-range
     const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
     const { rankOpeningsByScore, scoreRangeAcrossBands } = require('../src/processOpenings');
     const emptyHtml = guide.render({ entries: [], rankOpeningsByScore, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable });
-    assert.match(emptyHtml, /empty-note/);
+    assert.match(emptyHtml, /not enough data/);
     assert.doesNotMatch(emptyHtml, /NaN|undefined/);
   })
 );
@@ -828,13 +829,13 @@ test('buildContentPages: only the opening named in drillPages gets a drill CTA; 
     });
 
     const italian = written.find((p) => p.file === 'italian-game.html');
-    assert.match(italian.html, /class="drill-cta"/);
+    assert.match(italian.html, DRILL_CTA);
     assert.match(italian.html, /href="italian-game-drill\.html"/);
 
     const others = written.filter((p) => p.file !== 'italian-game.html' && p.file.endsWith('.html') && p.slug !== 'openings-hub');
     assert.ok(others.length > 0);
     for (const page of others) {
-      assert.doesNotMatch(page.html, /class="drill-cta"/, `${page.file} must not carry a drill CTA`);
+      assert.doesNotMatch(page.html, DRILL_CTA, `${page.file} must not carry a drill CTA`);
     }
   })
 );
@@ -876,7 +877,7 @@ test('best-chess-openings-for-beginners: an opening excluded from `ranked` for i
 
   const html = guide.render({ entries, rankOpeningsByScore, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
 
-  assert.match(html, /among the 2 openings this site tracks/, 'intro paragraph counts every entry, not just ranked ones');
+  assert.match(html, /Start with|Here is how the openings we follow score/, 'the page leads with an answer');
   assert.match(html, /href="under-sampled-opening\.html"/, 'the under-sampled opening must still be a real link in the table');
   assert.match(html, /href="popular-opening\.html"/);
 
@@ -905,7 +906,7 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
   const without = renderOpeningPage(baseOpts);
   assert.match(without, /<title>Italian Game Win Rate by Rating \| Repertoire Builder<\/title>/);
   const description = without.match(/<meta name="description" content="([^"]+)">/)[1];
-  assert.ok(description.includes(`Italian Game win rate for white at 1600-1800: ${band.whitePct.toFixed(1)}%`), description);
+  assert.ok(description.includes(`Italian Game win rate for White at 1600-1800: ${band.whitePct.toFixed(1)}%`), description);
   assert.ok(description.length <= 160);
   assert.doesNotMatch(without, /Every named variation/);
 
@@ -915,4 +916,37 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
   });
   assert.match(withLink, /<h2>Every named variation<\/h2>\s*<p>The Italian Game has 187 named lines, ECO C50 to C59\./);
   assert.match(withLink, /<a href="italian-game-variations\.html">All Italian Game variations, with moves &rarr;<\/a>/);
+});
+
+test('guides say when the numbers were retrieved, not when the page was built, and keep their own publish date', () =>
+  withTempDist(async (outDir) => {
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const aggregatesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-dates-'));
+    fs.writeFileSync(path.join(aggregatesDir, 'root.json'), JSON.stringify({ positions: {}, pathIndex: {} }), 'utf8');
+    fs.writeFileSync(path.join(aggregatesDir, 'manifest.json'), JSON.stringify({ pipelineVersion: 1, retrievedAt: '2026-07-31T00:00:00.000Z', dumpMonths: ['2026-07'], gamesUsed: 500000 }), 'utf8');
+    const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir });
+    const page = written.find((p) => p.file === 'how-to-beat-the-london-system.html');
+    assert.match(page.html, /Numbers updated July 31, 2026/);
+    const article = jsonLdBlocksOf(page.html).find((b) => b['@type'] === 'Article');
+    assert.equal(article.datePublished, '2026-08-11');
+  })
+);
+
+test('every guide has a recorded publish date', () => {
+  const { GUIDES } = require('../src/buildContent');
+  const { publishedDateFor } = require('../src/content/publishedDates');
+  for (const guide of GUIDES) assert.match(publishedDateFor(guide.meta.slug) || '', /^\d{4}-\d\d-\d\d$/, guide.meta.slug);
+});
+
+test('a mistakes guide with no qualifying mistake shows the lowest-scoring popular replies, never an empty page', () => {
+  const guide = require('../src/content/most-common-opening-mistakes-1600-1800');
+  const { aggregateMistakesAcrossOpenings } = require('../src/processOpenings');
+  const entry = (slug, name, score) => ({
+    openingConfig: { slug, name, side: 'white' },
+    model: { slug, name, side: 'white', opponentColor: 'black', defaultBand: '1600-1800', mistakes: [], mistakesByBand: {}, weakestReplyByBand: { '1600-1800': { san: 'd6', uci: 'd7d6', games: 900, playedPct: 12, score } } },
+  });
+  const html = guide.render({ entries: [entry('a', 'Opening A', 48), entry('b', 'Opening B', 41)], aggregateMistakesAcrossOpenings, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
+  assert.ok(html.indexOf('Opening B') < html.indexOf('Opening A'), 'lowest score first');
+  assert.match(html, /No single move at 1600-1800 is a proven mistake/);
+  assert.doesNotMatch(html, /NaN|undefined/);
 });

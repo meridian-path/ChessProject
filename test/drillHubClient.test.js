@@ -60,8 +60,8 @@ function readRealTopMove(play) {
   return { uci, san };
 }
 
-function startServer() {
-  const html = renderDrillHubPage({ nav: NAV, legalLinks: LEGAL_LINKS });
+function startServer({ openingDeck = null } = {}) {
+  const html = renderDrillHubPage({ nav: NAV, legalLinks: LEGAL_LINKS, deckSlugs: openingDeck ? [openingDeck.slug] : [] });
   const bundle = buildDrillHubBundle();
 
   const server = http.createServer((req, res) => {
@@ -74,6 +74,11 @@ function startServer() {
     if (url === '/drill-hub.js') {
       res.writeHead(200, { 'Content-Type': 'application/javascript' });
       res.end(bundle);
+      return;
+    }
+    if (openingDeck && url === `/data/drill/${openingDeck.slug}.json`) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(openingDeck));
       return;
     }
     if (url.startsWith('/data/rep/')) {
@@ -170,11 +175,8 @@ test('drill hub spoiler regression: leak-seeded and band-meta-seeded card answer
     const postRevealHtml1 = await page.evaluate(() => document.documentElement.outerHTML);
     assertSpoilerRevealed(postRevealHtml1, metaCard, 'card 1 (band-meta), after reveal');
 
-    // Advance to card 2 -- gradeAndAdvance()'s auto-advance delay now scales
-    // with the feedback message length (600ms base + 15ms/char, capped at
-    // 2600ms; see drill.client.js's advanceDelayMs()), so wait past the cap
-    // with margin rather than the old flat 1200ms.
-    await page.waitForTimeout(2900);
+    // A revealed answer waits for the visitor, so there is time to read it.
+    await page.locator('#drill-next').click();
 
     // ---- CARD 2 ---------------------------------------------------------
     await page.waitForTimeout(400);
@@ -527,3 +529,78 @@ function assertSpoilerRevealed(html, card, label) {
   assert.match(html, new RegExp(card.answerUci), `${label}: answer UCI "${card.answerUci}" should now be visible (feedback text)`);
   assert.match(html, new RegExp(`<td>${card.answerSan}</td>`), `${label}: candidate table should now show the real answer row`);
 }
+
+const BANDS = ['1400-1600', '1600-1800', '1800-2000', '2000+'];
+function deckCard(kind, play, uci, san) {
+  return { kind, play, answerUci: uci, answerSan: san, moves: [{ uci, san, games: 900, playedPct: 0.3, score: 0.54 }, { uci: 'a2a3', san: 'a3', games: 100, playedPct: 0.03, score: 0.45 }] };
+}
+const ITALIAN_DECK = {
+  v: 1, slug: 'italian-game', name: 'Italian Game', side: 'white', eco: 'C50',
+  bands: Object.fromEntries(BANDS.map((b) => [b, [
+    deckCard('line', [], 'e2e4', 'e4'),
+    deckCard('line', ['e2e4', 'e7e5'], 'g1f3', 'Nf3'),
+  ]])),
+};
+
+async function withDrillPage(options, fn) {
+  const server = await startServer(options);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await fn(page, `http://127.0.0.1:${server.address().port}/drill.html`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+test('drill hub, first visit: only the opening picker shows, and one click starts a session from the built deck', { timeout: 30000 }, () =>
+  withDrillPage({ openingDeck: ITALIAN_DECK }, async (page, url) => {
+    await page.goto(`${url}#opening=italian-game`);
+    assert.equal(await page.locator('#drill-verdict').isHidden(), true, 'no "0 to review" for someone with no deck');
+    assert.equal(await page.locator('#drill-deck-panel').isHidden(), true);
+    assert.equal(await page.locator('#drill-seed-opening').inputValue(), 'italian-game');
+
+    await page.locator('#drill-seed-form button[type=submit]').click();
+    await page.locator('#drill-session').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#drill-progress').innerText(), 'Position 1 of 2');
+  })
+);
+
+test('drill session: "Show me the answer" after a wrong move does not grade the card twice or skip the next one', { timeout: 30000 }, () =>
+  withDrillPage({ openingDeck: ITALIAN_DECK }, async (page, url) => {
+    await page.goto(url);
+    await page.locator('#drill-seed-form button[type=submit]').click();
+    await page.locator('#drill-session').waitFor({ state: 'visible' });
+    await page.waitForTimeout(400);
+
+    await page.locator('#drill-move-text').fill('a3');
+    await page.locator('#drill-submit').click();
+    await page.locator('#drill-next').waitFor({ state: 'visible' });
+    await page.evaluate(() => document.getElementById('drill-show-answer').click());
+    await page.waitForTimeout(3000);
+    assert.equal(await page.locator('#drill-progress').innerText(), 'Position 1 of 2', 'a miss waits to be read');
+
+    await page.locator('#drill-next').click();
+    assert.equal(await page.locator('#drill-progress').innerText(), 'Position 2 of 2');
+    const lapses = await page.evaluate(() => JSON.parse(localStorage.getItem('rb.drill.v2')).cards[0].sm2);
+    assert.ok(lapses.dueAt, 'the missed card was scheduled');
+  })
+);
+
+test('drill session: finishing shows the score and when to come back', { timeout: 30000 }, () =>
+  withDrillPage({ openingDeck: ITALIAN_DECK }, async (page, url) => {
+    await page.goto(url);
+    await page.locator('#drill-seed-form button[type=submit]').click();
+    await page.locator('#drill-session').waitFor({ state: 'visible' });
+    for (const [n, move] of [[1, 'e4'], [2, 'Nf3']]) {
+      await page.waitForFunction((t) => document.getElementById('drill-progress').textContent === t, `Position ${n} of 2`);
+      await page.waitForTimeout(300);
+      await page.locator('#drill-move-text').fill(move);
+      await page.locator('#drill-submit').click();
+    }
+    await page.locator('#drill-summary').waitFor({ state: 'visible', timeout: 8000 });
+    assert.match(await page.locator('#drill-summary').innerText(), /^2 of 2 right on the first try\. Your next review is ready /);
+    assert.equal(await page.locator('#drill-deck-panel').isHidden(), false);
+  })
+);

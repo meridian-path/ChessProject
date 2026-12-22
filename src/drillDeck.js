@@ -64,7 +64,7 @@ const MAX_DECK_CARDS = 500;
 // per spec 3.2.3's own "Non-Negotiable 1 protection" reasoning).
 const MIN_BAND_GAMES = 300;
 
-const VALID_SOURCES = new Set(['leak', 'band-meta', 'repertoire', 'pack']);
+const VALID_SOURCES = new Set(['leak', 'band-meta', 'repertoire', 'pack', 'opening-deck']);
 
 function isFiniteNumber(v) {
   return typeof v === 'number' && Number.isFinite(v);
@@ -399,6 +399,50 @@ async function seedFromBandMeta({ band, pool, openingSlug, count = 8, lookupFn, 
 }
 
 // ---------------------------------------------------------------------
+// SEEDING FROM A BUILT OPENING DECK: src/buildDrillDecks.js's
+// data/drill/<slug>.json, cut from the monthly dataset at build time.
+// ---------------------------------------------------------------------
+
+/**
+ * @param {object} openingDeck one parsed data/drill/<slug>.json document.
+ * @param {string} band
+ * @returns {object[]} fresh cards. The id carries the answer as well as the
+ *   position: the Italian and the Ruy Lopez ask for different third moves
+ *   from the same position, and both need to fit in one deck.
+ */
+function seedFromOpeningDeck(openingDeck, band) {
+  const cards = (openingDeck && openingDeck.bands && openingDeck.bands[band]) || [];
+  return cards.map((c) => ({
+    id: `${makeCardId({ band, side: openingDeck.side, posKey: posKeyForPlay(c.play) })}|${c.answerUci}`,
+    play: c.play.slice(),
+    fen: null,
+    answerUci: c.answerUci,
+    answerSan: c.answerSan,
+    kind: c.kind,
+    side: openingDeck.side,
+    band,
+    pool: 'blitz',
+    openingSlug: openingDeck.slug,
+    openingName: openingDeck.name,
+    eco: openingDeck.eco || null,
+    source: 'opening-deck',
+    sm2: newCardState(),
+  }));
+}
+
+/**
+ * @param {object} deck
+ * @param {Date} now
+ * @returns {Date|null} when the next card not already due comes back.
+ */
+function nextReviewAt(deck, now) {
+  const upcoming = deck.cards
+    .map((c) => (c.sm2.dueAt == null ? NaN : new Date(c.sm2.dueAt).getTime()))
+    .filter((t) => t > now.getTime());
+  return upcoming.length > 0 ? new Date(Math.min(...upcoming)) : null;
+}
+
+// ---------------------------------------------------------------------
 // SEEDING SOURCE 3: from a saved repertoire -- the user's own choices are
 // the answers (spec 3.3). Defensive by necessity: src/repertoireModel.js
 // (W1a, a parallel task) is this shape's real owner, and may not exist in
@@ -558,6 +602,8 @@ function migrationSeedRequest(legacyRaw) {
 }
 
 module.exports = {
+  seedFromOpeningDeck,
+  nextReviewAt,
   STORAGE_KEY,
   LEGACY_KEY,
   MAX_DECK_CARDS,

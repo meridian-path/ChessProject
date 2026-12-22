@@ -18,7 +18,7 @@
  * only what that same page already renders visibly, never anything extra.
  */
 
-const { escapeHtml, displayName, formatPct, renderDocumentHead, renderHeader, renderFooter, wrapTable, renderPageHead, renderBreadcrumb, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT } = require('./render');
+const { escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, wrapTable, renderPageHead, renderBreadcrumb, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT } = require('./render');
 const { START_BOARD, applyUciMoves } = require('./chessPosition');
 const { SITE_NAME, SITE_AUTHOR, BUILD_DATE, absoluteUrl, pageTitle } = require('./site');
 const { breadcrumbJsonLd, articleJsonLd, faqPageJsonLd, datasetJsonLd } = require('./structuredData');
@@ -100,7 +100,7 @@ function renderCI(opts) {
  */
 function wideIntervalNote(halfWidthPct) {
   if (typeof halfWidthPct !== 'number' || halfWidthPct < WIDE_INTERVAL_THRESHOLD_PP) return '';
-  return '<span class="wide-interval-note">Wide interval, small sample: treat this number cautiously.</span>';
+  return '<span class="wide-interval-note">Small sample, so read this one loosely.</span>';
 }
 
 // PIECE_GLYPH removed: its one
@@ -220,7 +220,7 @@ function renderOpeningStatCard(openingConfig, model, extraClass = '', { showScor
     // that html-validate's no-trailing-whitespace rule flags -- so the
     // newline + indent are only added when there's a real line to attach
     // them to.
-    return `\n    <p class="card-score">Scores ${formatPct(band.scoreForSide)}%${scoreCIVisible} for ${escapeHtml(model.side)} at ${escapeHtml(bandLabel)} (${band.games.toLocaleString()} games)${scoreCISr}</p>`;
+    return `\n    <p class="card-score">Scores ${formatPct(band.scoreForSide)}%${scoreCIVisible} for ${sideName(model.side)} at ${escapeHtml(bandLabel)} (${band.games.toLocaleString()} games)${scoreCISr}</p>`;
   };
 
   if (!bandAware) {
@@ -228,7 +228,7 @@ function renderOpeningStatCard(openingConfig, model, extraClass = '', { showScor
     const hasData = band && band.enoughData && band.scoreForSide != null && band.whitePct != null;
     const classes = ['card', hasData ? 'card--stat' : 'card--nav', extraClass].filter(Boolean).join(' ');
     if (!hasData) {
-      return `<div class="${classes}"><h3><a href="${href}">${displayName(model.name)}</a></h3><p>${escapeHtml(model.eco)}, playing as ${escapeHtml(model.side)}</p></div>`;
+      return `<div class="${classes}"><h3><a href="${href}">${displayName(model.name)}</a></h3><p>${escapeHtml(model.eco)}, playing as ${sideName(model.side)}</p></div>`;
     }
     const scoreLine = scoreLineFor(band, '1600-1800');
     return `<div class="${classes}">
@@ -250,7 +250,7 @@ function renderOpeningStatCard(openingConfig, model, extraClass = '', { showScor
   const anyBandHasData = (model.bands || []).some((b) => b.enoughData && b.scoreForSide != null && b.whitePct != null);
   if (!anyBandHasData) {
     const classes = ['card', 'card--nav', extraClass].filter(Boolean).join(' ');
-    return `<div class="${classes}"><h3><a href="${href}">${displayName(model.name)}</a></h3><p>${escapeHtml(model.eco)}, playing as ${escapeHtml(model.side)}</p></div>`;
+    return `<div class="${classes}"><h3><a href="${href}">${displayName(model.name)}</a></h3><p>${escapeHtml(model.eco)}, playing as ${sideName(model.side)}</p></div>`;
   }
   const classes = ['card', 'card--stat', extraClass].filter(Boolean).join(' ');
   const panels = HEADER_BAND_OPTIONS.map((bandName) => {
@@ -258,7 +258,7 @@ function renderOpeningStatCard(openingConfig, model, extraClass = '', { showScor
     const hasData = band && band.enoughData && band.scoreForSide != null && band.whitePct != null;
     const hiddenAttr = bandName === HEADER_BAND_DEFAULT ? '' : ' hidden';
     if (!hasData) {
-      return `<div class="card-band-panel" data-band-variant="${escapeHtml(bandName)}"${hiddenAttr}><p>${escapeHtml(model.eco)}, playing as ${escapeHtml(model.side)}. Not enough games at ${escapeHtml(bandName)} yet.</p></div>`;
+      return `<div class="card-band-panel" data-band-variant="${escapeHtml(bandName)}"${hiddenAttr}><p>${escapeHtml(model.eco)}, playing as ${sideName(model.side)}. Not enough games at ${escapeHtml(bandName)} yet.</p></div>`;
     }
     const scoreLine = scoreLineFor(band, bandName);
     return `<div class="card-band-panel" data-band-variant="${escapeHtml(bandName)}"${hiddenAttr}>
@@ -286,6 +286,25 @@ function formatSanLine(line) {
 
 function lichessAnalysisUrl(line) {
   return `https://lichess.org/analysis/pgn/${encodeURIComponent(formatSanLine(line))}`;
+}
+
+/**
+ * The page's short answer: at which rating the opening scores best, or that
+ * rating makes no measurable difference when the best and worst bands sit
+ * inside each other's margin of error.
+ */
+function bandVerdictHtml(model) {
+  const bands = model.bands.filter((b) => b.enoughData && b.scoreForSide != null);
+  if (bands.length < 2) return '';
+  const best = bands.reduce((a, b) => (b.scoreForSide > a.scoreForSide ? b : a));
+  const worst = bands.reduce((a, b) => (b.scoreForSide < a.scoreForSide ? b : a));
+  const side = model.side === 'white' ? 'White' : 'Black';
+  const clear = best.scoreForSide - worst.scoreForSide > (best.scoreForSideCI || 0) + (worst.scoreForSideCI || 0);
+  const text = clear
+    ? `${side} does best with it at ${escapeHtml(best.band)}, scoring ${formatPct(best.scoreForSide)}%, and worst at ${escapeHtml(worst.band)}, at ${formatPct(worst.scoreForSide)}%.`
+    : `${side} scores about the same with it at every rating, between ${formatPct(worst.scoreForSide)}% and ${formatPct(best.scoreForSide)}%.`;
+  return `<p class="opening-verdict">${text}</p>
+        `;
 }
 
 function lichessOpeningUrl(name) {
@@ -385,10 +404,15 @@ function renderBandsTable(model) {
     <table>
       <caption class="sr-only">Win/draw/loss rate by rating band</caption>
       <thead>
-        <tr><th scope="col">Rating band</th><th scope="col" class="num">Games</th><th scope="col">White / draw / Black</th><th scope="col" class="num">Score for ${escapeHtml(model.side)}</th></tr>
+        <tr><th scope="col">Rating band</th><th scope="col" class="num">Games</th><th scope="col">White / draw / Black</th><th scope="col" class="num">Score for ${sideName(model.side)}</th></tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>`, 'Win/draw/loss rate by rating band');
+}
+
+/** '2026-07-31' -> 'July 31, 2026'. */
+function longDate(iso) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
 function renderTopRepliesTable(model) {
@@ -405,7 +429,7 @@ function renderTopRepliesTable(model) {
         },
       });
       return `<tr>
-        <td><a href="https://lichess.org/analysis/pgn/${encodeURIComponent(m.san)}" rel="noopener noreferrer">${escapeHtml(m.san)}</a>${label}</td>
+        <td><a href="${lichessAnalysisUrl([...(model.line || []), { uci: m.uci, san: m.san }])}" rel="noopener noreferrer">${escapeHtml(m.san)}</a>${label}</td>
         <td class="num">${m.games.toLocaleString()}</td>
         <td class="num">${formatPct(m.playedPct)}%</td>
         <td>${bar}</td>
@@ -422,7 +446,11 @@ function renderTopRepliesTable(model) {
 
 function renderMistakesSection(model) {
   if (model.mistakes.length === 0) {
-    return '<p class="empty-note">No move at this band is both common and clearly low-scoring, controlling for rating gap. Players at this rating aren&rsquo;t making an obvious mistake here.</p>';
+    const weak = (model.weakestReplyByBand || {})[model.defaultBand];
+    const weakest = weak
+      ? ` The lowest-scoring popular one is <strong>${escapeHtml(weak.san)}</strong>, at ${formatPct(weak.score)}% for ${sideName(model.opponentColor)} over ${weak.games.toLocaleString()} games.`
+      : '';
+    return `<p>None of ${sideName(model.opponentColor)}&rsquo;s common replies is a clear mistake here.${weakest}</p>`;
   }
   const items = model.mistakes
     .map((m) => {
@@ -432,9 +460,9 @@ function renderMistakesSection(model) {
         highPct: m.scoreCI != null ? Number((m.score + m.scoreCI).toFixed(1)) : null,
         sampleSize: m.balancedGames,
       });
-      const base = `<strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games here but scores only ${formatPct(m.score)}%${ci} for ${escapeHtml(model.opponentColor)} among games between similarly-rated opponents (rating gap &le;50).`;
+      const base = `<strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games here but scores only ${formatPct(m.score)}%${ci} for ${sideName(model.opponentColor)} among games between similarly-rated opponents (rating gap &le;50).`;
       const follow = m.punishingReply
-        ? ` After ${escapeHtml(m.san)}, <strong>${escapeHtml(m.punishingReply.san)}</strong> is the most common answer and scores ${m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'}% for ${escapeHtml(model.side)}.`
+        ? ` After ${escapeHtml(m.san)}, <strong>${escapeHtml(m.punishingReply.san)}</strong> is the most common answer and scores ${m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'}% for ${sideName(model.side)}.`
         : '';
       return `<li class="callout">${base}${follow}</li>`;
     })
@@ -541,14 +569,14 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   const title = pageTitle(`${model.name} Win Rate by Rating`);
   const sideWinPct = mainBand ? (model.side === 'white' ? mainBand.whitePct : mainBand.blackPct) : null;
   let description = sideWinPct != null
-    ? `${model.name} win rate for ${model.side} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare 1400 to 2000+, with replies and common mistakes.`
+    ? `${model.name} win rate for ${sideName(model.side)} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare 1400 to 2000+, with replies and common mistakes.`
     : `${model.name} (${model.eco}): win rates, replies, and master games by rating band, from real Lichess data.`;
   // Meta descriptions must stay <=160 chars (spec 2.2) -- fall back to a
   // shorter form rather than truncate mid-sentence for the handful of
   // longer opening names/lines (e.g. "King's Indian Defense").
   if (description.length > 160) {
     description = sideWinPct != null
-      ? `${model.name} win rate for ${model.side} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every band from 1400 to 2000+.`
+      ? `${model.name} win rate for ${sideName(model.side)} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every band from 1400 to 2000+.`
       : `${model.name} (${model.eco}): win rates and master games by rating band, from real Lichess data.`;
   }
   const canonical = absoluteUrl(`${openingConfig.slug}.html`);
@@ -566,14 +594,8 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // src/render.js's renderPageHead doc comment for the general form of
   // this same bug.
   const drillCtaHtml = drillFile
-    ? `<section class="drill-cta">
-      <h2>Drill this opening</h2>
-      <p>Play the position out move by move and find out instantly whether you picked what players at your rating
-        actually pick, and what that move scores.</p>
-      <p><a href="${escapeHtml(drillFile)}">Open the Italian Game drill &rarr;</a></p>
-    </section>
-
-    `
+    ? `<a class="action-link action-link--primary drill-cta" href="${escapeHtml(drillFile)}">Practice this opening</a>
+          `
     : '';
 
   // Same reasoning as drillCtaHtml just above: renderRelated() legitimately
@@ -623,39 +645,43 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: `${displayName(model.name)} (${escapeHtml(model.eco)}): win rate by rating`,
-      subtitle: `${escapeHtml(sanLine)}, playing as ${escapeHtml(model.side)}. ${totalGamesNote[0].toUpperCase()}${totalGamesNote.slice(1)}.`,
+      subtitle: `${escapeHtml(sanLine)}, playing as ${sideName(model.side)}. ${totalGamesNote[0].toUpperCase()}${totalGamesNote.slice(1)}.`,
     })}
 
-    <h2>The position</h2>
-    <figure class="board-figure">
-      ${renderBoard(board, { flip, label: `Position after ${sanLine}` })}
-      <figcaption>Position after ${escapeHtml(sanLine)}.
-        <a href="${lichessAnalysisUrl(line)}" rel="noopener noreferrer">Open this line on Lichess &rarr;</a> &middot;
-        <a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a>
-      </figcaption>
-    </figure>
+    <div class="opening-lead">
+      <figure class="board-figure">
+        ${renderBoard(board, { flip, label: `Position after ${sanLine}` })}
+        <figcaption>After ${escapeHtml(sanLine)}.
+          <a href="${lichessAnalysisUrl(line)}" rel="noopener noreferrer">Open on Lichess &rarr;</a>
+        </figcaption>
+      </figure>
+      <div>
+        <h2>The idea</h2>
+        <p>${displayName(openingConfig.strategy)}</p>
+        ${bandVerdictHtml(model)}<div class="action-row">
+          ${drillCtaHtml}<a class="action-link" href="repertoire-builder.html">Build a repertoire</a>
+        </div>
+      </div>
+    </div>
 
-    <h2>The idea</h2>
-    <p>${displayName(openingConfig.strategy)}</p>
-
-    ${drillCtaHtml}<h2>How it scores at your rating</h2>
+    <h2>How it scores at your rating</h2>
     ${renderBandsTable(model)}
 
-    <h2>What ${escapeHtml(model.opponentColor)} actually plays next</h2>
-    <p>Top replies at ${escapeHtml(model.defaultBand)}:</p>
+    <h2>What ${sideName(model.opponentColor)} actually plays next</h2>
+    <p>The most common replies at ${escapeHtml(model.defaultBand)}. Win, draw and loss are from ${sideName(model.opponentColor)}&rsquo;s side.</p>
     ${renderTopRepliesTable(model)}${variationsHtml}
 
     <h2>Common mistakes at ${escapeHtml(model.defaultBand)}</h2>
     ${renderMistakesSection(model)}
 
     <h2>Model games</h2>
-    <p>Real games from the Lichess masters database.</p>
+    <p>How strong players handle this position, from the Lichess masters database.</p>
     ${renderGamesTable(model.masterGames, 'Master games in this line', { asMaster: true })}${recentGamesHtml}
 
-    <h2>Build a repertoire from here</h2>
-    <p>See the full move tree for players in your rating band:
-      ${repFile ? `<a href="${escapeHtml(repFile)}">${escapeHtml(model.defaultBand)} repertoire explorer (${escapeHtml(openingConfig.side)}) &rarr;</a>` : 'no repertoire explorer is published for this opening.'}
-    </p>${relatedHtml}
+    <h2>Where to go next</h2>
+    <p>${repFile ? `<a href="${escapeHtml(repFile)}">See everything ${sideName(openingConfig.side)} plays at ${escapeHtml(model.defaultBand)} &rarr;</a>` : 'See the <a href="openings.html">full openings comparison &rarr;</a>'}
+    </p>
+    <p><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess &rarr;</a></p>${relatedHtml}
   </main>
   ${renderFooter(`Aggregate data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a> (lichess database, ${manifest ? 'blitz' : 'blitz + rapid'}), retrieved ${BUILD_DATE}. Master games from the Lichess masters database. ${pieceAttributionHtml()}`, CONTENT_LEGAL_LINKS)}
 </div>
@@ -866,8 +892,10 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
  * @param {string} opts.bodyHtml pre-rendered article content (inside <article class="prose">)
  * @param {object} opts.nav nav object for renderHeader (STATIC_NAV plus `guides`/`faq`)
  * @param {Array<{label,href,note}>} [opts.related]
+ * @param {string|null} [opts.dataDate] the day the numbers were retrieved, which
+ *   is not the build date when a build reuses an earlier dataset.
  */
-function renderArticlePage({ meta, bodyHtml, nav, related = [], hasBoard = false }) {
+function renderArticlePage({ meta, bodyHtml, nav, related = [], hasBoard = false, dataDate = null }) {
   const title = pageTitle(meta.title);
   const canonical = absoluteUrl(`${meta.slug}.html`);
   const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Guides', href: nav.guides }, { label: meta.title, href: `${meta.slug}.html` }];
@@ -902,11 +930,11 @@ ${renderDocumentHead({ title, description: meta.description, canonical, ogType: 
     ${renderBreadcrumb(breadcrumbItems)}
     <article class="prose">
       <h1 class="page-title">${escapeHtml(meta.title)}</h1>
-      <p class="article-meta">Published ${escapeHtml(meta.datePublished)} &middot; data refreshed ${BUILD_DATE}.</p>
+      <p class="article-meta">Numbers updated ${longDate(dataDate || BUILD_DATE)}</p>
       ${bodyHtml.trim()}
     </article>${relatedHtml}
   </main>
-  ${renderFooter(`Aggregate data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>, retrieved ${BUILD_DATE}. This article is written to reflect that data, not as a substitute for a coach&rsquo;s judgment about your own games.${hasBoard ? ` ${pieceAttributionHtml()}` : ''}`, CONTENT_LEGAL_LINKS)}
+  ${renderFooter(`Aggregate data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>, retrieved ${dataDate || BUILD_DATE}. A guide to the numbers, not a substitute for a coach.${hasBoard ? ` ${pieceAttributionHtml()}` : ''}`, CONTENT_LEGAL_LINKS)}
 </div>
 </body>
 </html>
@@ -928,8 +956,9 @@ ${renderDocumentHead({ title, description: meta.description, canonical, ogType: 
 function startHereForRatingBanner() {
   return `<div class="callout" id="start-here-for-your-rating">
     <h2>Start here for your rating</h2>
-    <p>New or under 1600? <a href="best-chess-openings-for-beginners.html">Best chess openings for beginners &rarr;</a> &middot; <a href="most-common-opening-mistakes-1400-1600.html">The most common opening mistakes at 1400-1600 &rarr;</a></p>
-    <p>1800 and up? <a href="aggressive-vs-positional-openings.html">Aggressive vs. positional openings &rarr;</a> &middot; <a href="rapid-chess-opening-prep.html">Rapid chess opening prep &rarr;</a></p>
+    <p>Under 1600: <a href="best-chess-openings-for-beginners.html">Best chess openings for beginners &rarr;</a> &middot; <a href="most-common-opening-mistakes-1400-1600.html">The most common opening mistakes at 1400-1600 &rarr;</a></p>
+    <p>1600 to 1800: <a href="how-to-build-your-opening-repertoire.html">How to build your opening repertoire &rarr;</a> &middot; <a href="sicilian-vs-french-vs-caro-kann.html">Sicilian, French or Caro-Kann? &rarr;</a></p>
+    <p>1800 and up: <a href="aggressive-vs-positional-openings.html">Aggressive vs. positional openings &rarr;</a> &middot; <a href="rapid-chess-opening-prep.html">Rapid chess opening prep &rarr;</a></p>
   </div>`;
 }
 
@@ -959,7 +988,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
   <main id="main-content">
     ${renderBreadcrumb(breadcrumbItems)}
     <h1 class="page-title">Chess opening guides</h1>
-    <p class="subtitle">${articles.length} articles, each grounded in this site&rsquo;s own Lichess Opening Explorer data.</p>
+    <p class="subtitle">${articles.length} short guides to choosing and learning an opening, using real Lichess games at your rating.</p>
     ${startHereForRatingBanner()}
     <h2>Every guide</h2>
     <div class="card-grid">${cards}</div>

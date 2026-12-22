@@ -88,6 +88,25 @@ function scoreForWithCI(totals, color) {
 // spec's explicit instruction. `maxScoreForMover` from the old rule (a bare
 // score <= 47) is GONE: significance is now a CI comparison (condition 3
 // below), not an arbitrary cutoff.
+const WEAK_REPLY_THRESHOLDS = { minPlayedPct: 5, minGames: 100 };
+
+/**
+ * The popular reply that scores lowest, with no claim that it is a mistake.
+ * findCommonMistakes() below is strict enough to flag nothing at most
+ * ratings, which left whole pages with nothing on them. This is what those
+ * pages show instead, worded as a ranking and never as an error.
+ *
+ * @returns {{san:string, uci:string, games:number, playedPct:number, score:number}|null}
+ */
+function weakestPopularReply(response, moverColor) {
+  const popular = moveStatsFromExplorerResponse(response, moverColor)
+    .filter((m) => m.playedPct >= WEAK_REPLY_THRESHOLDS.minPlayedPct && m.games >= WEAK_REPLY_THRESHOLDS.minGames)
+    .map((m) => ({ san: m.san, uci: m.uci, games: m.games, playedPct: m.playedPct, score: Number((m.winPct + m.drawPct / 2).toFixed(1)) }));
+  // With one candidate there is nothing for it to be weaker than.
+  if (popular.length < 2) return null;
+  return popular.reduce((a, b) => (b.score < a.score ? b : a));
+}
+
 const MISTAKE_THRESHOLDS = {
   minPlayedPct: 2, // condition 1: frequency
   minBalancedN: 300, // condition 2: rating-diff-controlled sample floor
@@ -293,6 +312,11 @@ function buildOpeningModel({
   }
   mistakesByBand[defaultBand] = mistakes;
 
+  const weakestReplyByBand = {};
+  for (const band of Object.keys(bandResponses || {})) {
+    weakestReplyByBand[band] = bandResponses[band] ? weakestPopularReply(bandResponses[band], opponentColor) : null;
+  }
+
   const masterGames = mastersResponse && Array.isArray(mastersResponse.topGames) ? mastersResponse.topGames : [];
   const recentGames = defaultResp && Array.isArray(defaultResp.recentGames) ? defaultResp.recentGames : [];
 
@@ -308,6 +332,7 @@ function buildOpeningModel({
     topReplies,
     mistakes,
     mistakesByBand,
+    weakestReplyByBand,
     masterGames,
     recentGames,
   };
@@ -479,6 +504,7 @@ function scoreRangeAcrossBands(model) {
 }
 
 module.exports = {
+  weakestPopularReply,
   scoreFor,
   scoreForWithCI,
   MISTAKE_THRESHOLDS,

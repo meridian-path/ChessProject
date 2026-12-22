@@ -5,7 +5,7 @@ const SLUG = 'scandinavian-defense-at-club-level';
 const meta = {
   slug: SLUG,
   title: 'The Scandinavian Defense at Club Level',
-  description: '1...d5 gets dismissed as unsound in beginner advice. Here is its measured score by rating band, from real Lichess games at every level this site tracks.',
+  description: 'Is the Scandinavian Defense any good at club level? See how 1...d5 really scores for Black from 1400 to 2000+, and what White plays against it.',
   targetQuery: 'scandinavian defense at club level',
   related: ['scandinavian-defense', 'caro-kann-defense', 'french-defense'],
 };
@@ -32,30 +32,31 @@ function render(ctx) {
   );
   const position = rankedAtMain.findIndex((r) => r.slug === 'scandinavian-defense');
 
+  const mainBand = model.bands.find((b) => b.band === model.defaultBand);
   const topTries = (model.topReplies || []).slice(0, 5);
   const tryRows = topTries
-    .map((m) => `<tr><td><a href="https://lichess.org/analysis/pgn/${encodeURIComponent(m.san)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.san)}</a></td><td>${m.games.toLocaleString()}</td><td>${formatPct(m.playedPct)}%</td></tr>`)
+    .map((m) => `<tr><td><a href="https://lichess.org/analysis/pgn/${encodeURIComponent(`1. e4 d5 2. ${m.san}`)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.san)}</a></td><td>${m.games.toLocaleString()}</td><td>${formatPct(m.playedPct)}%</td></tr>`)
     .join('');
 
   return `
-    <p>1...d5 in reply to 1.e4, the Scandinavian Defense, is a recurring target in beginner-advice threads: &ldquo;gives up the center too early,&rdquo; &ldquo;loses time moving the queen twice.&rdquo; Whatever the theoretical merits, here&rsquo;s what actually happens in the games this site tracked.</p>
+    <p>People love to call 1...d5 a beginner&rsquo;s mistake: it gives up the center, the queen moves twice. ${mainBand && mainBand.enoughData ? `<strong>In real games it scores ${formatPct(mainBand.scoreForSide)}% for Black at ${escapeHtml(model.defaultBand)}</strong>, where 50% is breaking even.` : 'Here is how it does in real games.'}</p>
 
-    <h2>Score by rating band</h2>
+    <h2>How it scores at each rating</h2>
     ${wrapTable(`<table><caption class="sr-only">Scandinavian Defense score for Black by rating band</caption><thead><tr><th scope="col">Rating band</th><th scope="col">Games</th><th scope="col">Score for Black</th></tr></thead><tbody>${bandRows}</tbody></table>`, 'Scandinavian Defense score for Black by rating band')}
 
     ${position >= 0
-      ? `<p>Among the ${rankedAtMain.length} Black-side openings this site tracks with enough data at ${escapeHtml(model.defaultBand)}, the Scandinavian ranks <strong>#${position + 1}</strong> by score. That&rsquo;s a concrete, checkable answer to &ldquo;is it actually bad&rdquo; - see how it compares directly on the <a href="openings.html">full openings comparison &rarr;</a>.</p>`
+      ? `<p>That puts it <strong>#${position + 1} of ${rankedAtMain.length}</strong> among the Black openings we follow at ${escapeHtml(model.defaultBand)}. The gaps are small. <a href="openings.html">Compare them all &rarr;</a></p>`
       : ''}
 
     <h2>What White tries most often</h2>
-    <p>The most common replies White plays against 1...d5 in this position, by frequency:</p>
+    <p>Almost everything you will face starts with one of these. Know your answer to the first two and you are ready to play it.</p>
     ${tryRows ? wrapTable(`<table><caption class="sr-only">Most common White replies against the Scandinavian Defense</caption><thead><tr><th scope="col">Move</th><th scope="col">Games</th><th scope="col">Played</th></tr></thead><tbody>${tryRows}</tbody></table>`, 'Most common White replies against the Scandinavian Defense') : '<p class="empty-note">No reply data was available for this build.</p>'}
 
-    <h2>Reading this honestly</h2>
-    <p>A defense scoring competitively at club level doesn&rsquo;t settle the theoretical debate about its soundness at the very top. Master-level theory and club-level practice are different questions, and this site&rsquo;s masters-database data (see the opening page below) is worth checking too. What this page does show is that &ldquo;unsound&rdquo; as often used in beginner forums usually means &ldquo;objectively imperfect&rdquo; rather than &ldquo;loses in practice at your rating.&rdquo;</p>
+    <h2>So is it any good?</h2>
+    <p>For club play, yes. Top players rarely choose it because White keeps a small, lasting edge, and few games at your rating are decided by an edge that small. What you get in return is an opening White cannot avoid after 1.e4, with fewer lines to learn than the Sicilian.</p>
 
-    <h2>Go deeper</h2>
-    <p>See the full <a href="scandinavian-defense.html">Scandinavian Defense page &rarr;</a> for master games, recent club games, and common mistakes in this exact line.</p>
+    <h2>What to do next</h2>
+    <p>See the <a href="scandinavian-defense.html">Scandinavian Defense page &rarr;</a> for the replies in detail and games by strong players, or <a href="drill.html#opening=scandinavian-defense">practice it from the board &rarr;</a></p>
   `;
 }
 

@@ -30,7 +30,7 @@ test('renderPrivacyPage produces a full document mentioning GoatCounter, Google 
 test('renderPrivacyPage discloses the opening drill\'s local storage use, still claiming no cookies of its own', () => {
   const html = renderPrivacyPage({ nav: NAV, legalLinks: LEGAL_LINKS });
   assert.match(html, /does not set any cookies/);
-  assert.match(html, /opening drill saves your progress/);
+  assert.match(html, /positions you have practiced and when they are due/);
   assert.match(html, /local storage/);
   assert.match(html, /not a cookie/);
 });
@@ -39,7 +39,7 @@ test('renderAboutPage produces a full document and does not invent a personal au
   const html = renderAboutPage({ nav: NAV, legalLinks: LEGAL_LINKS });
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /<title>About \| Repertoire Builder<\/title>/);
-  assert.match(html, /No individually-attributed author byline/);
+  assert.match(html, /small independent site, not part of Lichess/);
   assert.match(html, /href="contact\.html"/);
 });
 

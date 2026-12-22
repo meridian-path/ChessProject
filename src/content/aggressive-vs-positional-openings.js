@@ -1,5 +1,7 @@
 'use strict';
 
+const { sideName } = require('../render');
+
 /**
  * Editorial guide answering "which opening fits my playing style?" -- the
  * aggressive/tactical vs. solid/positional framing players already use to
@@ -18,7 +20,7 @@ const SLUG = 'aggressive-vs-positional-openings';
 const meta = {
   slug: SLUG,
   title: 'Aggressive vs. Positional Openings',
-  description: 'Choosing an opening by playing style: which tracked openings carry a sharp, tactical reputation versus a solid one, checked against real draw rates.',
+  description: 'Do you like attacking or building slowly? See which chess openings suit each style, and how often each one really ends in a draw.',
   targetQuery: 'aggressive chess openings by rating',
   related: ['sicilian-defense', 'caro-kann-defense', 'kings-indian-defense'],
 };
@@ -76,7 +78,7 @@ function render(ctx) {
 
   const tableRows = rows
     .map(
-      (r) => `<tr><td><a href="${escapeHtml(r.slug)}.html">${displayName(r.name)}</a></td><td>${escapeHtml(r.side)}</td><td>${STYLE_LABELS[r.style]}</td><td>${formatGamesAbbrev(r.games)}</td><td>${r.drawPct != null ? `${formatPct(r.drawPct)}%` : 'n/a'}</td><td>${r.scoreForSide != null ? `${formatPct(r.scoreForSide)}%` : 'n/a'}</td></tr>`
+      (r) => `<tr><td><a href="${escapeHtml(r.slug)}.html">${displayName(r.name)}</a></td><td>${sideName(r.side)}</td><td>${STYLE_LABELS[r.style]}</td><td>${formatGamesAbbrev(r.games)}</td><td>${r.drawPct != null ? `${formatPct(r.drawPct)}%` : 'n/a'}</td><td>${r.scoreForSide != null ? `${formatPct(r.scoreForSide)}%` : 'n/a'}</td></tr>`
     )
     .join('');
 
@@ -103,10 +105,13 @@ function render(ctx) {
   const listLinks = (list) => list.map((r) => `<a href="${escapeHtml(r.slug)}.html">${displayName(r.name)}</a>`).join(', ');
 
   return `
-    <p>&ldquo;Aggressive&rdquo; and &ldquo;positional&rdquo; are the two words players reach for most when picking an opening by feel: do you want direct piece play and forcing lines, or a slower buildup around structure and long-term plans? This page keeps that reputation-based framing separate from what this site can actually measure, then checks the two against each other.</p>
+    <p><strong>Pick the opening that gives you positions you enjoy.</strong> You will study it more and play it better. Here is how the ones we follow divide up.</p>
 
-    <h2>How this page defines each style</h2>
-    <p>The style label on each tracked opening below is conventional chess-opening reputation, the kind found in any opening reference, not a measurement this site makes. It is disclosed in full so nothing here is a hidden judgment call:</p>
+    ${aggressiveList.length ? `<p><strong>If you like to attack:</strong> ${listLinks(aggressiveList)}.</p>` : ''}
+    ${positionalList.length ? `<p><strong>If you like to build slowly:</strong> ${listLinks(positionalList)}.</p>` : ''}
+    ${flexibleList.length ? `<p><strong>If you want to choose as you go:</strong> ${listLinks(flexibleList)}.</p>` : ''}
+
+    <h2>What each one feels like</h2>
     <ul>
       ${Object.entries(STYLE).map(([slug, s]) => {
         const entry = entries.find((e) => e.openingConfig.slug === slug);
@@ -115,20 +120,15 @@ function render(ctx) {
       }).join('')}
     </ul>
 
-    <h2>Checked against a real number: draw rate</h2>
-    <p>Draw rate is not the same thing as &ldquo;style,&rdquo; but it is one honest, already-measured proxy for how forcing a line tends to be: a lower draw rate means more games at ${escapeHtml(defaultBand)} end decisively, one way or the other. Every row below is this site&rsquo;s own real data, sorted from the lowest draw rate (most decisive) to the highest (most drawish):</p>
-    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and real draw rate at ${escapeHtml(defaultBand)}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate at ${defaultBand}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    <h2>Do attacking openings really draw less?</h2>
     <p>${aggAvg && posAvg
-      ? `In this build, the ${aggAvg.count} openings labeled &ldquo;aggressive&rdquo; above average a ${formatPct(aggAvg.avg)}% draw rate at ${escapeHtml(defaultBand)}, versus ${formatPct(posAvg.avg)}% for the ${posAvg.count} labeled &ldquo;positional.&rdquo; ${aggAvg.avg < posAvg.avg ? 'That is consistent with the reputation: the aggressive-labeled group draws less often in this build&rsquo;s own data.' : `That does not cleanly confirm the reputation in this build&rsquo;s own numbers, which is worth stating plainly rather than smoothing over - draw rate is only one imperfect proxy, and a small tracked set (${entries.length} openings) can look noisy even where the underlying reputation is well established.`}`
-      : 'This build did not have enough band data across both groups to compute a real comparison.'}
-    A sharp tactical game can still end in a draw by repetition or a forced simplification, and a quiet positional game can end decisively from a single late mistake, so treat this as a supporting data point, not a verdict.</p>
+      ? `${aggAvg.avg < posAvg.avg ? 'Yes' : 'Not in our numbers'}${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? ', though the difference is tiny' : ''}. At ${escapeHtml(defaultBand)}, the attacking openings end in a draw ${formatPct(aggAvg.avg)}% of the time and the slower ones ${formatPct(posAvg.avg)}%. ${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? 'Almost every club game has a winner, whatever you open with.' : ''}`
+      : 'There are not enough games to compare the two groups yet.'} From fewest draws to most:</p>
+    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and real draw rate at ${escapeHtml(defaultBand)}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate at ${defaultBand}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    <p>The style labels are each opening&rsquo;s usual reputation. The draw rates and scores are from real games.</p>
 
-    <h2>Picking by style</h2>
-    <p>${aggressiveList.length ? `If you want direct piece play and forcing lines: ${listLinks(aggressiveList)}.` : ''} ${positionalList.length ? `If you prefer a slower buildup around structure and long-term plans: ${listLinks(positionalList)}.` : ''} ${flexibleList.length ? `A few tracked openings genuinely support either approach depending on the line you choose within them: ${listLinks(flexibleList)}.` : ''}</p>
-    <p>Style preference is a real reason to choose an opening, and it does not need a data justification the way a win-rate claim does - you will study a line you enjoy more than one you don&rsquo;t, whatever its numbers say. Use the table above to see the real sample size and score behind whichever style you lean toward, then read that opening&rsquo;s own page for the full breakdown.</p>
-
-    <h2>Go deeper</h2>
-    <p>See <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a> for a fuller method that starts from this same shortlist, or the <a href="openings.html">full openings comparison &rarr;</a> for every tracked opening at every rating band.</p>
+    <h2>What to do next</h2>
+    <p>Not sure which you are? <a href="drill.html">Practice one of each for five minutes &rarr;</a> You will know. Then see <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a></p>
   `;
 }
 

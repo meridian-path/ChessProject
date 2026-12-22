@@ -91,6 +91,10 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   const seedForm = document.getElementById('drill-seed-form');
   const seedOpeningSelect = document.getElementById('drill-seed-opening');
   const seedStatusEl = document.getElementById('drill-seed-status');
+  const verdictEl = document.getElementById('drill-verdict');
+  const deckPanelEl = document.getElementById('drill-deck-panel');
+  const summaryEl = document.getElementById('drill-summary');
+  const nextReviewEl = document.getElementById('drill-next-review');
 
   const hubSection = document.getElementById('drill-hub');
   const sessionSection = document.getElementById('drill-session');
@@ -98,6 +102,8 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   const moveForm = document.getElementById('drill-move-form');
   const moveInput = document.getElementById('drill-move-text');
   const showAnswerBtn = document.getElementById('drill-show-answer');
+  const nextBtn = document.getElementById('drill-next');
+  const progressEl = document.getElementById('drill-progress');
   const endSessionBtn = document.getElementById('drill-end-session');
   const feedbackEl = document.getElementById('drill-feedback');
   const announceEl = document.getElementById('drill-announce');
@@ -194,11 +200,32 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   // ---------------------------------------------------------------------
   // Hub rendering
   // ---------------------------------------------------------------------
+  function describeWhen(date, now) {
+    const days = Math.round((date.getTime() - now.getTime()) / 86400000);
+    if (days < 1) return 'later today';
+    return days === 1 ? 'tomorrow' : `in ${days} days`;
+  }
+
   function renderHub() {
     const now = new Date();
     const { due, fresh } = drillDeck.cardsDue(deck, now);
+    // A first-time visitor has no deck, so "0 cards due" and empty lists
+    // would be the first thing they read. Show only the opening picker.
+    const hasCards = deck.cards.length > 0;
+    if (verdictEl) verdictEl.hidden = !hasCards;
+    if (deckPanelEl) deckPanelEl.hidden = !hasCards;
+    if (nextReviewEl) {
+      const next = hasCards && due.length === 0 ? drillDeck.nextReviewAt(deck, now) : null;
+      nextReviewEl.textContent = next ? `Your next review is ready ${describeWhen(next, now)}.` : '';
+      nextReviewEl.hidden = !next;
+    }
     if (dueCountEl) dueCountEl.textContent = String(due.length);
-    if (startSessionBtn) startSessionBtn.disabled = due.length + fresh.length === 0;
+    const nothingReady = due.length + fresh.length === 0;
+    if (startSessionBtn) {
+      startSessionBtn.disabled = nothingReady;
+      startSessionBtn.hidden = nothingReady;
+    }
+    if (sessionLengthGroup) sessionLengthGroup.hidden = nothingReady;
 
     // UX audit finding: "0 cards due" read as "nothing to do", even though
     // Start Session still pulls in fresh/never-studied cards for the 10/25
@@ -217,10 +244,10 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     if (decksListEl) {
       const groups = drillDeck.decksByOpening(deck, now);
       if (groups.length === 0) {
-        decksListEl.innerHTML = '<li class="empty-note">Your deck is empty. Add cards from an opening report or from the band data below.</li>';
+        decksListEl.innerHTML = '<li class="empty-note">Nothing here yet. Pick an opening above to start.</li>';
       } else {
         decksListEl.innerHTML = groups
-          .map((g) => `<li class="drill-deck-row"><span>${escapeHtml(g.openingName)}</span><span>${g.due} due of ${g.total}</span></li>`)
+          .map((g) => `<li class="drill-deck-row"><span>${escapeHtml(g.openingName)}</span><span>${g.due} due of ${g.total}</span><button type="button" data-practice="${escapeHtml(g.openingSlug || g.openingName)}">Practice<span class="sr-only"> ${escapeHtml(g.openingName)}</span></button></li>`)
           .join('');
       }
     }
@@ -248,12 +275,12 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
       // ignore
     }
     if (!raw) {
-      seedFromReportEl.innerHTML = '<h3>Drill your leaks</h3><p class="empty-note" id="drill-seed-report-empty">Get your <a href="opening-report.html">personal opening report</a> first, then come back here to drill exactly the moves it flags.</p>';
+      seedFromReportEl.innerHTML = '<h3>Practice your own weak spots</h3><p id="drill-seed-report-empty">Enter your Lichess name in the <a href="opening-report.html">opening report</a>. It finds the opening moves that cost you the most points, and you can practice them here.</p>';
       return;
     }
     const parsed = parseLeakReport(raw);
     if (!parsed.ok) {
-      seedFromReportEl.innerHTML = '<h3>Drill your leaks</h3><p class="empty-note">Your saved opening report could not be read. Generate a fresh one from <a href="opening-report.html">the opening report page</a>.</p>';
+      seedFromReportEl.innerHTML = '<h3>Practice your own weak spots</h3><p class="empty-note">Your saved opening report could not be read. Generate a fresh one from <a href="opening-report.html">the opening report page</a>.</p>';
       return;
     }
     const leakCount = parsed.report.leaks.length;
@@ -264,7 +291,7 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     const buttonHtml = leakCount > 0
       ? `<button type="button" id="drill-seed-report-btn">Add ${leakCount} leak card${leakCount === 1 ? '' : 's'} to your deck</button>`
       : '';
-    seedFromReportEl.innerHTML = `<h3>Drill your leaks</h3><p>Your report found ${leakCount} leak${leakCount === 1 ? '' : 's'} in the ${escapeHtml(parsed.report.band)} band.</p>${buttonHtml}`;
+    seedFromReportEl.innerHTML = `<h3>Practice your own weak spots</h3><p>Your report found ${leakCount} leak${leakCount === 1 ? '' : 's'} in the ${escapeHtml(parsed.report.band)} band.</p>${buttonHtml}`;
     const btn = document.getElementById('drill-seed-report-btn');
     if (btn) {
       btn.addEventListener('click', function () {
@@ -278,33 +305,68 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     }
   }
 
+  // The built decks (src/buildDrillDecks.js). Null when this build has none
+  // for the opening, which falls back to the shallower data/rep/ shards.
+  const openingDecks = new Map();
+  function loadOpeningDeck(slug) {
+    if (!openingDecks.has(slug)) {
+      openingDecks.set(slug, window.fetch(`data/drill/${encodeURIComponent(slug)}.json`)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null));
+    }
+    return openingDecks.get(slug);
+  }
+
+  async function cardsForOpening(slug) {
+    const state = bandState.readBandState();
+    const built = drillDeck.seedFromOpeningDeck(await loadOpeningDeck(slug), state.band);
+    if (built.length > 0) return built;
+    return drillDeck.seedFromBandMeta({ band: state.band, pool: state.pool, openingSlug: slug, count: 6, lookupFn: bandData.lookup });
+  }
+
+  /** Practices one opening: what is due or new first, everything again if nothing is. */
+  function practiceOpening(key) {
+    const now = new Date();
+    const own = deck.cards.filter((c) => (c.openingSlug || c.openingName) === key);
+    const { due, fresh } = drillDeck.cardsDue({ ...deck, cards: own }, now);
+    const ready = due.concat(fresh);
+    if (ready.length > 0) startSession(ready.map((card) => ({ card, requeued: false })));
+    // Practising early is extra, so it must not push the real review back.
+    else startSession(own.map((card) => ({ card, requeued: true })));
+  }
+
   if (seedForm) {
     seedForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       const slug = seedOpeningSelect ? seedOpeningSelect.value : null;
       if (!slug) return;
-      const state = bandState.readBandState();
-      if (seedStatusEl) seedStatusEl.textContent = 'Looking at your rating band’s own data…';
+      if (seedStatusEl) seedStatusEl.textContent = 'Setting up your positions…';
       try {
-        const cards = await drillDeck.seedFromBandMeta({
-          band: state.band,
-          pool: state.pool,
-          openingSlug: slug,
-          count: 6,
-          lookupFn: bandData.lookup,
-        });
-        const result = drillDeck.addCards(deck, cards);
-        deck = result.deck;
-        saveDeck(deck);
-        renderHub();
-        if (seedStatusEl) {
-          seedStatusEl.textContent = cards.length === 0
-            ? 'No band data is covered deeply enough for that opening yet.'
-            : `Added ${result.addedCount} card${result.addedCount === 1 ? '' : 's'} (${result.duplicateCount} already in your deck).`;
+        const cards = await cardsForOpening(slug);
+        if (cards.length === 0) {
+          if (seedStatusEl) seedStatusEl.textContent = 'There are not enough games at your rating to build this one yet. Try another opening.';
+          return;
         }
+        deck = drillDeck.addCards(deck, cards).deck;
+        saveDeck(deck);
+        if (seedStatusEl) seedStatusEl.textContent = '';
+        // By id, not by slug: a first move shared with an opening already in
+        // the deck stays filed under that opening.
+        const ids = new Set(cards.map((c) => c.id));
+        const own = deck.cards.filter((c) => ids.has(c.id));
+        const { due, fresh } = drillDeck.cardsDue({ ...deck, cards: own }, new Date());
+        const ready = due.concat(fresh);
+        startSession((ready.length > 0 ? ready : own).map((card) => ({ card, requeued: ready.length === 0 })));
       } catch (err) {
-        if (seedStatusEl) seedStatusEl.textContent = 'Could not reach the band data. Try again in a moment.';
+        if (seedStatusEl) seedStatusEl.textContent = 'Could not load the positions. Try again in a moment.';
       }
+    });
+  }
+
+  if (decksListEl) {
+    decksListEl.addEventListener('click', function (event) {
+      const btn = event.target.closest ? event.target.closest('button[data-practice]') : null;
+      if (btn) practiceOpening(btn.getAttribute('data-practice'));
     });
   }
 
@@ -335,6 +397,14 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   let cardStartTime = 0;
   let attemptedThisCard = false;
   let correctOnFirstAttempt = false;
+  // True from the moment a card is graded until the next one loads. Without
+  // it a second move, or "Show me the answer" after a wrong move, graded the
+  // same card twice and skipped the one after it.
+  let graded = false;
+  let advanceTimer = null;
+  let sessionTotal = 0;
+  let sessionSeen = 0;
+  let sessionRight = 0;
 
   function boardForCard(card) {
     if (card.fen) return boardFromFen(card.fen);
@@ -379,7 +449,7 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     const rows = candidates
       .map((c) => `<tr data-uci="${escapeHtml(c.uci)}"><td>${escapeHtml(c.san)}</td><td>${c.playedPct != null ? escapeHtml(formatPct(c.playedPct)) + '%' : '-'}</td><td>${c.score != null ? escapeHtml(formatPct(c.score)) + '%' : '-'}</td><td>${c.games != null ? escapeHtml(c.games.toLocaleString()) : '-'}</td></tr>`)
       .join('');
-    candidateTableEl.innerHTML = `<table><thead><tr><th scope="col">Move</th><th scope="col">Pick %</th><th scope="col">Score %</th><th scope="col">Games</th></tr></thead><tbody>${rows}</tbody></table>`;
+    candidateTableEl.innerHTML = `<table><thead><tr><th scope="col">Move</th><th scope="col">Played</th><th scope="col">Score</th><th scope="col">Games</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   /**
@@ -408,6 +478,17 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   }
 
   async function loadCandidatesForCard(card) {
+    if (card.source === 'opening-deck') {
+      const built = await loadOpeningDeck(card.openingSlug);
+      const match = ((built && built.bands && built.bands[card.band]) || [])
+        .find((c) => c.answerUci === card.answerUci && c.play.join() === card.play.join());
+      if (match && match.moves.length > 0) {
+        const known = match.moves.some((m) => m.uci === card.answerUci)
+          ? match.moves
+          : [{ uci: card.answerUci, san: card.answerSan, games: null, playedPct: null, score: null }, ...match.moves];
+        return withAnswerFirst(known, card.answerUci);
+      }
+    }
     if (card.source === 'pack' && card.packStats) {
       return [{ uci: card.answerUci, san: card.answerSan, games: card.packStats.n, playedPct: null, score: card.packStats.score }];
     }
@@ -426,7 +507,8 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
   }
 
   function sideAnnounceText(card) {
-    return `${card.side === 'white' ? 'White' : 'Black'} to play. Type a move, or tap a piece then a destination square.`;
+    const opening = card.openingName ? `${card.openingName}: ` : '';
+    return `${opening}${card.side === 'white' ? 'White' : 'Black'} to play. What is your move?`;
   }
 
   // A White-side example (Bc4/f1c4) reads as the wrong side's move when the
@@ -442,6 +524,11 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     currentCard = entry.card;
     attemptedThisCard = false;
     correctOnFirstAttempt = false;
+    graded = false;
+    if (nextBtn) nextBtn.hidden = true;
+    if (showAnswerBtn) showAnswerBtn.hidden = false;
+    if (!entry.requeued || entry.extra) sessionSeen += 1;
+    updateSessionProgress(entry);
     cardStartTime = Date.now();
     // Orient the board to whichever side this card actually drills, same
     // lichess convention the homepage hero board already follows -- a
@@ -452,21 +539,57 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     setFeedback('', '');
     announce(sideAnnounceText(currentCard));
     if (moveInput) moveInput.placeholder = movePlaceholderFor(currentCard);
-    pendingCandidates = await loadCandidatesForCard(currentCard);
+    pendingCandidates = null;
+    const candidates = await loadCandidatesForCard(currentCard);
+    if (currentEntry === entry) pendingCandidates = candidates;
   }
 
-  function updateSessionProgress() {
-    // no-op placeholder for a future progress readout; announce() already
-    // covers the accessible state change per card.
+  function updateSessionProgress(entry) {
+    if (!progressEl) return;
+    progressEl.textContent = entry.requeued && !entry.extra ? 'One more try' : `Position ${sessionSeen} of ${sessionTotal}`;
+  }
+
+  function renderSummary() {
+    if (!summaryEl) return;
+    if (sessionSeen === 0) {
+      summaryEl.hidden = true;
+      return;
+    }
+    const now = new Date();
+    const next = drillDeck.nextReviewAt(deck, now);
+    const when = next ? ` Your next review is ready ${describeWhen(next, now)}.` : '';
+    summaryEl.textContent = `${sessionRight} of ${sessionSeen} right on the first try.${when}`;
+    summaryEl.hidden = false;
+  }
+
+  // An entry that arrives already `requeued` is practice ahead of schedule:
+  // it counts in the session's score but is never rescheduled.
+  function startSession(entries) {
+    if (entries.length === 0) return;
+    queue = entries.map((e) => (e.requeued ? { ...e, extra: true } : e));
+    sessionTotal = entries.length;
+    sessionSeen = 0;
+    sessionRight = 0;
+    if (summaryEl) summaryEl.hidden = true;
+    hubSection.hidden = true;
+    sessionSection.hidden = false;
+    ensureBoardMounted();
+    sessionSection.scrollIntoView({ block: 'start' });
+    advance();
   }
 
   function finishSession() {
+    // "End session" can land while a right answer is still on its way to the
+    // next card; that pending step must not reopen a finished session.
+    window.clearTimeout(advanceTimer);
+    queue = [];
     sessionSection.hidden = true;
     hubSection.hidden = false;
     currentEntry = null;
     currentCard = null;
     pendingCandidates = null;
     renderHub();
+    renderSummary();
   }
 
   function advance() {
@@ -478,8 +601,17 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     loadCard(next);
   }
 
+  /** Says why the answer is the answer, which depends on where the card came from. */
+  function answerReason(card, answer) {
+    if (card.kind === 'line') return `${answer.san} is the ${card.openingName} move.`;
+    if (card.source === 'repertoire') return `Your repertoire plays ${answer.san}.`;
+    if (answer.score == null) return `The move is ${answer.san}.`;
+    return `${answer.san} is the pick at ${card.band}. It scores ${formatPct(answer.score)}%${answer.games != null ? ` over ${answer.games.toLocaleString()} games` : ''}.`;
+  }
+
   function gradeAndAdvance(rawInput, isReveal) {
-    if (!currentCard || !pendingCandidates) return;
+    if (!currentCard || !pendingCandidates || graded) return;
+    graded = true;
     const responseMs = Date.now() - cardStartTime;
     const noAttemptMade = isReveal && !attemptedThisCard;
 
@@ -517,18 +649,20 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
 
     let feedbackVerdict;
     let feedbackText;
+    const why = answerReason(currentCard, answer);
     if (noAttemptMade) {
       feedbackVerdict = 'unknown';
-      feedbackText = `The move is ${answer.san}${answer.playedPct != null ? ` - ${formatPct(answer.playedPct)}% of players at ${currentCard.band} play this here.` : '.'}`;
+      feedbackText = why;
     } else if (verdict === 'correct') {
       feedbackVerdict = 'correct';
-      feedbackText = `${answer.san} - correct.${answer.playedPct != null ? ` ${formatPct(answer.playedPct)}% of players at ${currentCard.band} play this here.` : ''}`;
+      feedbackText = `Correct. ${why}`;
+      if (!currentEntry.requeued || currentEntry.extra) sessionRight += 1;
     } else if (verdict === 'offmeta') {
       feedbackVerdict = 'offmeta';
-      feedbackText = `${played.san} - a real move, but not the band-typical one here. The band-typical move is ${answer.san}.`;
+      feedbackText = `${played.san} gets played here, but it is not the move to learn. ${why}`;
     } else {
       feedbackVerdict = 'unknown';
-      feedbackText = `That is not a move players make in this position. The band-typical move is ${answer.san}.`;
+      feedbackText = `That move is rare or not legal here. ${why}`;
     }
     setFeedback(feedbackVerdict, feedbackText);
 
@@ -556,7 +690,15 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
       queue.splice(insertAt, 0, { card: currentCard, requeued: true });
     }
 
-    window.setTimeout(advance, advanceDelayMs(feedbackText));
+    // A right answer moves on by itself. A miss waits, so there is time to
+    // read the answer and the table before the position disappears.
+    if (feedbackVerdict === 'correct' || !nextBtn) {
+      advanceTimer = window.setTimeout(advance, advanceDelayMs(feedbackText));
+    } else {
+      if (showAnswerBtn) showAnswerBtn.hidden = true;
+      nextBtn.hidden = false;
+      nextBtn.focus();
+    }
   }
 
   // Board click/drag/keyboard/accessibility-form input all reach here via
@@ -580,6 +722,8 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
     });
   }
 
+  if (nextBtn) nextBtn.addEventListener('click', advance);
+
   if (endSessionBtn) {
     endSessionBtn.addEventListener('click', finishSession);
   }
@@ -589,17 +733,19 @@ const LEAK_REPORT_KEY = 'rb.leakReport.v1';
       const now = new Date();
       const built = drillDeck.buildSessionQueue(deck, now, sessionLimit);
       if (built.length === 0) return;
-      queue = built.map((card) => ({ card, requeued: false }));
-      hubSection.hidden = true;
-      sessionSection.hidden = false;
-      ensureBoardMounted();
-      advance();
+      startSession(built.map((card) => ({ card, requeued: false })));
     });
   }
 
   // ---------------------------------------------------------------------
   // Init
   // ---------------------------------------------------------------------
+  // Opening pages link here as drill.html#opening=<slug>: preselect it.
+  // A fragment, not a query string, so it is never a second indexable URL.
+  const wanted = new URLSearchParams(window.location.hash.slice(1)).get('opening');
+  if (wanted && seedOpeningSelect && Array.from(seedOpeningSelect.options).some((o) => o.value === wanted)) {
+    seedOpeningSelect.value = wanted;
+  }
   migrateLegacyIfNeeded().then(renderHub);
   renderHub();
 })();

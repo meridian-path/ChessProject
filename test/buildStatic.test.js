@@ -762,8 +762,8 @@ test('indexPage (G1, R7): the rating-band picker is a single role=group pill con
   // Band picker: role=group pill control, not a card.
   assert.match(html, /<div class="band-picker" role="group" aria-label="Pick your rating band and color">/);
   assert.match(html, /<a class="band-pill" href="repertoire\.html#band=1400-1600&amp;color=white" data-band="1400-1600" data-color="white">1400-1600 <span class="band-pill-color">as White<\/span><\/a>/);
-  // Drill card: card--outline card--nav (pure navigation, no stat data).
-  assert.match(html, /<div class="card card--outline card--nav"><h3><a href="italian-game-drill\.html">Italian Game drill<\/a><\/h3>/);
+  // Practice card: card--outline card--nav (pure navigation, no stat data).
+  assert.match(html, /<div class="card card--outline card--nav"><h3><a href="italian-game-drill\.html">Practice an opening<\/a><\/h3>/);
   // Opening card: card--nav card--outline too, since this fixture's model has no `bands` (G2 fallback).
   assert.match(html, /<div class="card card--nav card--outline"><h3><a href="italian-game\.html">Italian Game<\/a><\/h3>/);
   // Same link targets as before -- nothing added, removed, or reordered.
@@ -801,7 +801,7 @@ test('indexPage: Start Here is a real lookup form (site-audit item 2), the page\
   // to browse first -- jumps down to the (now-demoted) band picker rather
   // than duplicating it.
   assert.match(html, /href="#rating-band"/);
-  assert.match(html, /<h2 id="rating-band">Or browse by rating band<\/h2>/);
+  assert.match(html, /<h2 id="rating-band">Browse by rating<\/h2>/);
   assert.ok(html.indexOf('<form class="lookup-form"') < html.indexOf('id="rating-band"'), 'Start Here must render before the rating-band section, not after');
 });
 
@@ -844,7 +844,7 @@ test('indexPage (G2): an opening card with real band data shows the WDL bar + sc
   const html = indexPage(contentEntries, null);
   assert.match(html, /<div class="card card--stat card--outline" data-stat-card="italian-game">/);
   assert.match(html, /class="wdl-bar"/);
-  assert.match(html, /Scores 50\.0% for white at 1600-1800 \(12,345 games\)/);
+  assert.match(html, /Scores 50\.0% for White at 1600-1800 \(12,345 games\)/);
 });
 
 // Craft-audit item 2 (band persistence): the homepage's ranked cards now
@@ -1046,7 +1046,7 @@ test('buildStatic writes italian-game-drill.html as a redirect stub to drill.htm
     assert.match(stubHtml, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/drill\.html">/);
 
     const drillHtml = fs.readFileSync(path.join(outDir, 'drill.html'), 'utf8');
-    assert.match(drillHtml, /<h1 class="page-title">Opening drill<\/h1>/);
+    assert.match(drillHtml, /<h1 class="page-title">Practice an opening<\/h1>/);
     // Real now (Drill Engine v2 shipped this task) -- no longer noindexed.
     assert.doesNotMatch(drillHtml, /<meta name="robots" content="noindex">/);
 
@@ -1074,7 +1074,7 @@ test('the home page links to the (now WS-1 hub) drill, and the opening report is
 
     const homeHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
     assert.match(homeHtml, /href="drill\.html"/);
-    assert.match(homeHtml, /Drill it: play the move your rating band plays/);
+    assert.match(homeHtml, /Practice an opening<\/a>/);
     assert.match(homeHtml, /action="opening-report\.html"/);
   })
 );
@@ -1090,7 +1090,7 @@ test('the nav on an existing static page includes the (WS-1 hub) drill link; the
     assert.match(openingsHtml, /href="\/drill\.html"/);
 
     const indexHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
-    assert.match(indexHtml, /href="repertoire-builder\.html">Repertoire Builder<\/a>/);
+    assert.match(indexHtml, /href="repertoire-builder\.html">Build a repertoire<\/a>/);
   })
 );
 

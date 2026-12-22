@@ -19,15 +19,15 @@ const SLUG = 'opening-principles-by-win-rate';
 const meta = {
   slug: SLUG,
   title: 'Opening Principles, by Win Rate',
-  description: 'Develop pieces, fight the center, castle early: classic advice. How moves matching each pattern actually score, by opening, in real Lichess data.',
+  description: 'Develop, fight for the center, castle early. Do moves that follow the classic opening advice really score better? We checked it in real Lichess games.',
   targetQuery: 'opening principles win rate',
   related: [],
 };
 
 const CATEGORIES = [
-  { key: 'king-safety', label: 'King safety', rule: 'the move is castling (O-O or O-O-O)' },
-  { key: 'development', label: 'Development', rule: 'the move is a knight or bishop move (SAN starts with N or B) - develops a minor piece off the back rank' },
-  { key: 'center-control', label: 'Center control', rule: 'the move is a pawn push straight to a central file: c, d, or e (SAN is exactly a c/d/e file letter plus a rank, e.g. "d4" or "e5"; pawn captures and flank pawn moves like a3/h6/g6 don\'t count - see "What this doesn\'t classify" below)' },
+  { key: 'king-safety', label: 'King safety', rule: 'castling, on either side' },
+  { key: 'development', label: 'Development', rule: 'any knight or bishop move' },
+  { key: 'center-control', label: 'Center control', rule: 'any pawn push on the c, d or e file, not counting captures' },
 ];
 
 /**
@@ -50,7 +50,7 @@ function scoreOf(reply) {
 }
 
 function render(ctx) {
-  const { entries, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable } = ctx;
+  const { entries, escapeHtml, displayName, formatPct, wrapTable } = ctx;
 
   const classified = [];
   for (const { openingConfig, model } of entries) {
@@ -94,68 +94,38 @@ function render(ctx) {
     )
     .join('');
 
-  const matchCountBySlug = new Map();
-  for (const m of classified) {
-    matchCountBySlug.set(m.slug, (matchCountBySlug.get(m.slug) || 0) + 1);
-  }
-  const bandRows = entries
-    .map(({ openingConfig, model }) => ({
-      slug: openingConfig.slug,
-      name: model.name,
-      matchCount: matchCountBySlug.get(openingConfig.slug) || 0,
-      range: scoreRangeAcrossBands(model),
-    }))
-    .filter((e) => e.range != null);
-
-  const withMatches = bandRows.filter((e) => e.matchCount > 0);
-  const withoutMatches = bandRows.filter((e) => e.matchCount === 0);
-  const avgRange = (arr) => (arr.length ? Number((arr.reduce((s, e) => s + e.range.range, 0) / arr.length).toFixed(1)) : null);
-  const avgWith = avgRange(withMatches);
-  const avgWithout = avgRange(withoutMatches);
-
-  const bandTableRows = [...bandRows]
-    .sort((a, b) => b.range.range - a.range.range)
-    .map(
-      (e) =>
-        `<tr><td><a href="${escapeHtml(e.slug)}.html">${displayName(e.name)}</a></td><td>${e.matchCount}</td><td>${e.range.minBand} (${formatPct(e.range.minScore)}%)</td><td>${e.range.maxBand} (${formatPct(e.range.maxScore)}%)</td><td>${e.range.range} pts</td></tr>`
-    )
-    .join('');
+  // Only categories with real numbers can lead the page.
+  const scored = categoryStats.filter((c) => c.avgScore != null).sort((a, b) => b.avgScore - a.avgScore);
+  const bestCategory = scored[0] || null;
+  const worstCategory = scored[scored.length - 1] || null;
 
   return `
-    <p>&ldquo;Develop your pieces, fight for the center, get your king safe&rdquo; is standard opening advice, usually stated as general wisdom rather than something anyone checks. This page checks a version of it this site&rsquo;s own data can actually answer: among the real replies players make at ${escapeHtml(entries[0] ? entries[0].model.defaultBand : '1600-1800')} against the ${entries.length} openings this site tracks, do moves that match one of the three classic principle patterns score differently than moves that don&rsquo;t?</p>
+    <p>${bestCategory && worstCategory && bestCategory !== worstCategory
+      ? (bestCategory.avgScore - worstCategory.avgScore < 2
+        ? `<strong>The classic rules all score about the same.</strong> ${escapeHtml(bestCategory.label)} moves average ${formatPct(bestCategory.avgScore)}% and ${escapeHtml(worstCategory.label.toLowerCase())} moves ${formatPct(worstCategory.avgScore)}%.`
+        : `<strong>${escapeHtml(bestCategory.label)} moves score best, at ${formatPct(bestCategory.avgScore)}%.</strong> ${escapeHtml(worstCategory.label)} moves come last at ${formatPct(worstCategory.avgScore)}%.`)
+      : 'Every coach says it: develop your pieces, fight for the center, get your king safe.'} We sorted the common replies to ${entries.length} openings at ${escapeHtml(entries[0] ? entries[0].model.defaultBand : '1600-1800')} by which piece of classic advice they follow, then looked at how they score.</p>
 
-    <h2>How this page defines each principle</h2>
-    <p>Every move below comes from real Lichess Opening Explorer data already fetched for this site&rsquo;s own opening pages. Nothing here is a hand-typed statistic or an engine judgment about any specific position. Classification is by notation pattern alone, disclosed in full:</p>
-    <ul>
-      ${CATEGORIES.map((c) => `<li><strong>${escapeHtml(c.label)}</strong>: ${escapeHtml(c.rule)}.</li>`).join('')}
-    </ul>
-    <p class="empty-note">What this doesn&rsquo;t classify: queen moves, rook moves, king moves other than castling, piece captures, and flank pawn moves (a-file, b-file, f-file, g-file, h-file) all fall outside these three patterns and are left unclassified rather than guessed at. That&rsquo;s a real limitation of a notation-only rule; it says nothing about whether those moves actually matter.</p>
-
-    <h2>How principle-matching moves actually score</h2>
-    <p>Across every classified reply move found in this build, aggregated by category (score is for the side making the move, weighted by games):</p>
+    <h2>How each kind of move scores</h2>
     ${categoryRows
       ? wrapTable(`<table><caption class="sr-only">Average score by opening-principle category</caption><thead><tr><th scope="col">Category</th><th scope="col">Moves matched</th><th scope="col">Games</th><th scope="col">Avg. score for the mover</th></tr></thead><tbody>${categoryRows}</tbody></table>`, 'Average score by opening-principle category')
       : '<p class="empty-note">No replies in this build matched any of the three patterns.</p>'}
 
-    <h2>The moves themselves, best-scoring first</h2>
+    <ul>
+      ${CATEGORIES.map((c) => `<li><strong>${escapeHtml(c.label)}</strong>: ${escapeHtml(c.rule)}.</li>`).join('')}
+    </ul>
+    <p>The score is for the player making the move. Queen and rook moves, captures and wing pawn moves are not counted. Openings also differ from each other, so treat a small gap as no gap.</p>
+
+    <h2>The best-scoring moves</h2>
     ${sampleRows
       ? wrapTable(`<table><caption class="sr-only">Individual classified moves, best-scoring first</caption><thead><tr><th scope="col">Opening</th><th scope="col">Move</th><th scope="col">Category</th><th scope="col">Played</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, 'Individual classified moves, best-scoring first')
       : '<p class="empty-note">No qualifying moves were found across the tracked openings in this build. This is the real, honest result for this build&rsquo;s own data.</p>'}
 
-    <h2>Does it show up across rating bands?</h2>
-    <p>The per-move classification above only has this level of detail at ${escapeHtml(entries[0] ? entries[0].model.defaultBand : '1600-1800')}. This build only fetches per-move reply data for that one band (the same limitation <a href="most-common-opening-mistakes-1600-1800.html">the common-mistakes page</a> discloses). As a proxy for whether that matters by rating, here&rsquo;s how much each opening&rsquo;s own score for the featured side moves between its lowest- and highest-scoring tracked band, next to how many principle-pattern replies were found against it:</p>
-    ${bandTableRows
-      ? wrapTable(`<table><caption class="sr-only">Score range across rating bands, with principle-pattern reply counts</caption><thead><tr><th scope="col">Opening</th><th scope="col">Principle-pattern replies found</th><th scope="col">Lowest band</th><th scope="col">Highest band</th><th scope="col">Range</th></tr></thead><tbody>${bandTableRows}</tbody></table>`, 'Score range across rating bands, with principle-pattern reply counts')
-      : '<p class="empty-note">Not enough band data was available in this build to compute a range.</p>'}
-${avgWith != null && avgWithout != null
-      ? `    <p>Among the ${withMatches.length} openings with at least one principle-pattern reply found, the average score range across rating bands is <strong>${avgWith} points</strong>; among the ${withoutMatches.length} with none found, it&rsquo;s <strong>${avgWithout} points</strong>. That&rsquo;s a real comparison from this build&rsquo;s own numbers. A sample this size (${bandRows.length} openings total) can show a pattern; it can&rsquo;t establish that principle adherence causes it.</p>`
-      : ''}
+    <h2>How to use this</h2>
+    <p>The advice is for when you do not know the position. If you are out of your preparation by move five, a developing move or a central pawn is rarely a disaster. When you do know the opening, play the move that scores, even if it breaks a rule.</p>
 
-    <h2>What this doesn&rsquo;t show</h2>
-    <p>This measures whether a move&rsquo;s notation shape correlates with its own score, and whether that shows up in how much an opening&rsquo;s overall score varies by rating. It doesn&rsquo;t measure whether a specific position is objectively sound, and it can&rsquo;t tell you what a strong player would actually recommend in any one of these lines. A move matching &ldquo;development&rdquo; here is only classified by shape - whether it&rsquo;s actually good in that specific position is a separate question this page doesn&rsquo;t evaluate.</p>
-
-    <h2>Go deeper</h2>
-    <p>See <a href="most-common-opening-mistakes-1600-1800.html">the most common opening mistakes across all tracked openings &rarr;</a>, or the <a href="openings.html">full openings comparison &rarr;</a> for every band at once.</p>
+    <h2>What to do next</h2>
+    <p>See the <a href="most-common-opening-mistakes-1600-1800.html">popular moves that score worst at 1600-1800 &rarr;</a> or <a href="drill.html">practice an opening from the board &rarr;</a></p>
   `;
 }
 

@@ -365,3 +365,23 @@ test('migrationSeedRequest: no legacy value, or malformed JSON, or a wrong shape
   assert.equal(drillDeck.migrationSeedRequest('not json'), null);
   assert.equal(drillDeck.migrationSeedRequest(JSON.stringify({ level: 'not-a-number' })), null);
 });
+
+test('seedFromOpeningDeck: cards are valid, and two openings asking different moves from one position both fit', () => {
+  const deckFor = (slug, uci, san) => ({ v: 1, slug, name: slug, side: 'white', eco: 'C50', bands: { '1600-1800': [{ kind: 'line', play: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], answerUci: uci, answerSan: san, moves: [] }] } });
+  const italian = drillDeck.seedFromOpeningDeck(deckFor('italian-game', 'f1c4', 'Bc4'), '1600-1800');
+  const ruy = drillDeck.seedFromOpeningDeck(deckFor('ruy-lopez', 'f1b5', 'Bb5'), '1600-1800');
+  let result = drillDeck.addCards(drillDeck.newDeck(), italian);
+  result = drillDeck.addCards(result.deck, ruy);
+  assert.equal(result.deck.cards.length, 2);
+  const reread = drillDeck.parseDeck(drillDeck.serializeDeck(result.deck));
+  assert.equal((reread.deck || reread).cards.length, 2, 'the cards survive a save and reload');
+  assert.deepEqual(drillDeck.seedFromOpeningDeck(null, '1600-1800'), []);
+  assert.deepEqual(drillDeck.seedFromOpeningDeck(deckFor('x', 'f1c4', 'Bc4'), '2000+'), []);
+});
+
+test('nextReviewAt: the soonest card not yet due, or null', () => {
+  const now = iso(0);
+  const at = (days, id) => freshCard({ id, sm2: { rep: 1, ef: 2.5, intervalDays: 1, dueAt: days == null ? null : iso(days).toISOString(), lapses: 0, stuck: false } });
+  assert.equal(drillDeck.nextReviewAt({ v: 2, cards: [at(null, 'a'), at(-1, 'b')] }, now), null);
+  assert.equal(drillDeck.nextReviewAt({ v: 2, cards: [at(6, 'a'), at(1, 'b'), at(-1, 'c')] }, now).toISOString(), iso(1).toISOString());
+});

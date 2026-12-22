@@ -5,7 +5,7 @@ const SLUG = 'sicilian-vs-french-vs-caro-kann';
 const meta = {
   slug: SLUG,
   title: 'Sicilian vs. French vs. Caro-Kann, Compared',
-  description: 'Head-to-head win rates for the Sicilian, French, and Caro-Kann against 1.e4, across all four rating bands this site tracks.',
+  description: 'Sicilian, French or Caro-Kann? How each one scores for Black at your rating, and which suits the way you like to play against 1.e4.',
   targetQuery: 'sicilian vs french vs caro-kann',
   related: ['sicilian-defense', 'french-defense', 'caro-kann-defense'],
 };
@@ -41,18 +41,24 @@ function render(ctx) {
     .sort((a, b) => b.score - a.score);
 
   return `
-    <p>1.e4 c5 (Sicilian), 1.e4 e6 (French), and 1.e4 c6 (Caro-Kann) are the three most-argued-about replies to 1.e4 for players who don&rsquo;t want to meet it symmetrically with 1...e5. Beginner forums debate which &ldquo;scores best&rdquo; constantly, usually without looking at any actual data. Here&rsquo;s what this site&rsquo;s own tracked games show.</p>
+    <p>${mainScores.length === 3
+    ? `<strong>By results, there is almost nothing between them.</strong> At ${escapeHtml(mainBand)} the best of the three scores ${formatPct(mainScores[0].score)}% for Black and the lowest ${formatPct(mainScores[2].score)}%. So choose by the kind of game you want.`
+    : 'All three are sound answers to 1.e4, so choose by the kind of game you want.'}</p>
+
+    <h2>Which one suits you?</h2>
+    <ul>
+      <li><strong><a href="sicilian-defense.html">Sicilian (1...c5)</a>:</strong> sharp and unbalanced, with real winning chances. It also has the most theory to learn.</li>
+      <li><strong><a href="french-defense.html">French (1...e6)</a>:</strong> solid, with a clear plan of attacking White&rsquo;s center. Your light-squared bishop can get stuck behind your pawns.</li>
+      <li><strong><a href="caro-kann-defense.html">Caro-Kann (1...c6)</a>:</strong> solid like the French, but the bishop gets out. It asks for the least memorizing of the three.</li>
+    </ul>
 
     <h2>Score for Black, by rating band</h2>
     ${wrapTable(`<table><caption class="sr-only">Sicilian vs French vs Caro-Kann score by rating band</caption><thead><tr><th scope="col">Rating band</th>${headerCells}</tr></thead><tbody>${rows}</tbody></table>`, 'Sicilian vs French vs Caro-Kann score by rating band')}
 
-    ${mainScores.length ? `<h2>At ${escapeHtml(mainBand)}</h2><p>${mainScores.map((s, i) => `${i === 0 ? '' : i === mainScores.length - 1 ? ' and ' : ', '}<strong>${displayName(s.name)}</strong> scores ${formatPct(s.score)}%`).join('')} for Black, from real games in this rating band. The gap between the highest and lowest here is ${formatPct(mainScores[0].score - mainScores[mainScores.length - 1].score)} percentage points - worth knowing, but small enough that it shouldn&rsquo;t be the only reason to pick one over another.</p>` : ''}
+    <p>The scores come from real games. The style notes are common chess knowledge, not something we measured.</p>
 
-    <h2>What the data can&rsquo;t tell you</h2>
-    <p>None of these numbers measure how much memorization each opening demands, or how sharp/quiet the resulting positions are - both of which are usually the real deciding factor for a human choosing between them, and neither is something a database can score. The Sicilian is generally considered the most theory-heavy of the three and the Caro-Kann the least; that&rsquo;s established opening-theory consensus, not something measured on this page.</p>
-
-    <h2>Go deeper</h2>
-    <p>Each opening has its own page with the full band breakdown, common White mistakes against it, and real recent club games: <a href="sicilian-defense.html">Sicilian Defense &rarr;</a>, <a href="french-defense.html">French Defense &rarr;</a>, <a href="caro-kann-defense.html">Caro-Kann Defense &rarr;</a>.</p>
+    <h2>What to do next</h2>
+    <p>Try one from the board for a few minutes and see which feels natural: <a href="drill.html#opening=sicilian-defense">Sicilian &rarr;</a> <a href="drill.html#opening=french-defense">French &rarr;</a> <a href="drill.html#opening=caro-kann-defense">Caro-Kann &rarr;</a></p>
   `;
 }
 

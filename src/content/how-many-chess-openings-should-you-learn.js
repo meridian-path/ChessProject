@@ -54,31 +54,31 @@ const SLUG = 'how-many-chess-openings-should-you-learn';
 const meta = {
   slug: SLUG,
   title: 'How Many Chess Openings Should You Learn?',
-  description: "More openings isn't a better repertoire. What breadth-vs-depth advice actually recommends, and why 2-4 openings is normal, not thin.",
+  description: "More openings won't make you better. Three or four openings is plenty. Here is which ones you need and when to add another.",
   targetQuery: 'how many chess openings should you learn',
   related: [],
 };
 
 function render(ctx) {
-  const { entries, escapeHtml } = ctx;
+  const { entries } = ctx;
 
   const whiteCount = entries.filter((e) => e.openingConfig.side === 'white').length;
   const blackCount = entries.filter((e) => e.openingConfig.side === 'black').length;
 
   return `
-    <p>A longer opening list can look like progress, but it usually isn&rsquo;t one. &ldquo;How many openings should I know?&rdquo; is a real, common question, and the standard answer across chess-education sources is consistently narrower than most players expect: one first move as White, one reply to 1.e4, one reply to 1.d4, and little else - a repertoire of roughly 2-4 openings total, not ten.</p>
+    <p><strong>Three or four is plenty:</strong> one opening as White, one answer to 1.e4, one answer to 1.d4, and maybe a second choice as White. Learn those well before you add another.</p>
 
-    <h2>Why narrower usually wins</h2>
-    <p>This is standard, widely-agreed chess advice, not a measurement this site makes itself. A player who has studied two openings to real depth - the typical middlegame plans, the ideas behind the first several moves, not just the moves themselves - tends to outperform a player who has sampled ten openings only a few moves deep into each. Every additional opening splits the same study time thinner, and the payoff from depth (recognizing a plan before your opponent finishes it) only shows up once you&rsquo;re actually past the point where most games at your level diverge from known theory. A repertoire that fits in your head well enough to play from memory under a clock is doing its job; one so wide you&rsquo;re still recognizing positions by feel rather than plan is working against you, no matter how many openings it covers.</p>
+    <h2>Why fewer works better</h2>
+    <p>Your study time is fixed, so every new opening makes you worse at the others. Two openings you understand, including the plans that follow them, will win you more games than ten you know for four moves. The test is simple: can you play the first six or seven moves with little time on the clock and still know what you are aiming for?</p>
 
-    <h2>What a narrow repertoire actually looks like</h2>
-    <p>This build tracks ${entries.length} openings total - ${whiteCount} for White, ${blackCount} for Black. You don&rsquo;t need all of them: picking one per color you actually enjoy playing, and going deep on those, is a complete repertoire by the standard above. See <a href="openings.html">the full comparison &rarr;</a> to browse what this site tracks, or a rating-banded ranking (<a href="best-white-openings-1600-1800.html">best White openings at 1600-1800 &rarr;</a>, <a href="best-black-openings-1600-1800.html">best Black openings at 1600-1800 &rarr;</a>, and the other bands linked from each) if you want a starting point narrowed by how it actually scores at your level.</p>
+    <h2>Which ones to pick</h2>
+    <p>This site follows ${entries.length} openings, ${whiteCount} for White and ${blackCount} for Black. Take one for each color that you enjoy playing. If you want help choosing, start with what scores well at your rating: <a href="best-white-openings-1600-1800.html">best White openings at 1600-1800 &rarr;</a> or <a href="best-black-openings-1600-1800.html">best Black openings at 1600-1800 &rarr;</a> Both pages link to the other ratings.</p>
 
-    <h2>When adding a second opening for the same color makes sense</h2>
-    <p>The one common, legitimate reason to carry two responses to the same first move is a specific opponent-dependent split - for example a sharper reply to 1.e4 and a more solid one to 1.d4, since those are different questions your opponent&rsquo;s own first move already answers for you, not two overlapping answers to the same question. Carrying two openings against the exact same first move &ldquo;for variety&rdquo; is the pattern most likely to leave both half-learned.</p>
+    <h2>When to add another</h2>
+    <p>Add one when your opponents make you. As Black you need separate answers to 1.e4 and 1.d4, because they lead to different games. Two answers to the same first move, just for variety, usually leaves you half-knowing both.</p>
 
-    <h2>Go deeper</h2>
-    <p>See <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a> for the fuller method once you&rsquo;ve picked your openings, or <a href="should-you-study-openings-under-1500.html">should you study openings under 1500? &rarr;</a> if the more basic question - whether opening study is worth the time at all - is the one you actually have.</p>
+    <h2>What to do next</h2>
+    <p><a href="drill.html">Practice your first opening from the board &rarr;</a> Still choosing? Here is <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a></p>
   `;
 }
 

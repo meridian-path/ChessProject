@@ -44,6 +44,7 @@ const {
 } = require('./renderContent');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
 const { BUILD_DATE } = require('./site');
+const { publishedDateFor } = require('./content/publishedDates');
 
 // Editorial guides (phase 2). Each module exports {meta, render(ctx)} -- see
 // any file under src/content/ for the shared contract. This is a FIXED list,
@@ -482,6 +483,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
 
   const written = [];
   const summaries = [];
+  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
+  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null;
   for (const guide of GUIDES) {
     const related = (guide.meta.related || [])
       .map((slug) => entries.find((e) => e.openingConfig.slug === slug))
@@ -498,8 +501,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
     // (the audit's own finding was scoped to just the 12 factory-generated
     // pages), so this is additive and changes nothing for them.
     const description = typeof guide.describeResult === 'function' ? guide.describeResult(ctx) : guide.meta.description;
-    const meta = { ...guide.meta, description, datePublished: BUILD_DATE };
-    const html = renderArticlePage({ meta, bodyHtml, nav, related, hasBoard: guide.meta.hasBoard === true });
+    const meta = { ...guide.meta, description, datePublished: publishedDateFor(guide.meta.slug) || BUILD_DATE };
+    const html = renderArticlePage({ meta, bodyHtml, nav, related, hasBoard: guide.meta.hasBoard === true, dataDate });
     const file = `${guide.meta.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: guide.meta.slug, title: extractTitle(html), description: extractDescription(html) });
@@ -534,59 +537,60 @@ function buildGuidesHubPage(summaries, { nav, outDir }) {
 function buildFaqEntries(entries, { manifest = null } = {}) {
   const rankedBeginnerBand = rankOpeningsByScore(entries, '1400-1600');
   const topBeginner = rankedBeginnerBand[0] || null;
+  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
 
   return [
     {
       question: 'What is a chess opening?',
-      answerHtml: `<p>An opening is the sequence of moves that starts a chess game, before the position becomes unique to that specific game. This site tracks <a href="openings.html">${entries.length} well-known openings &rarr;</a> and shows how they actually score in real games, by rating band.</p>`,
+      answerHtml: `<p>The first moves of a game, before the position becomes one nobody has seen. The common ones have names. This site follows <a href="openings.html">${entries.length} of the best known &rarr;</a> and shows how they score in real games at your rating.</p>`,
     },
     {
       question: 'Do I need to memorize openings to improve?',
-      answerHtml: `<p>No - standard improvement advice, especially below about 1500, prioritizes tactics and endgame technique over opening memorization. See <a href="should-you-study-openings-under-1500.html">Should you study openings under 1500? &rarr;</a> for what this site&rsquo;s own data shows about how much opening choice actually moves the needle by rating.</p>`,
+      answerHtml: `<p>No. Below about 1500, tactics and endgames will win you more games. Learn one opening for each color well enough to reach a normal middlegame. See <a href="should-you-study-openings-under-1500.html">should you study openings under 1500? &rarr;</a></p>`,
     },
     {
       question: 'What is the best first move for beginners?',
       answerHtml: topBeginner
-        ? `<p>There&rsquo;s no single objectively &ldquo;best&rdquo; first move, but among the openings this site tracks, <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> currently scores highest for its side at the 1400-1600 rating band. See the <a href="best-chess-openings-for-beginners.html">full ranking &rarr;</a> for all of them, and why &ldquo;highest score&rdquo; isn&rsquo;t the whole answer.</p>`
-        : `<p>There&rsquo;s no single objectively &ldquo;best&rdquo; first move. See the <a href="best-chess-openings-for-beginners.html">beginner openings ranked by score &rarr;</a> for how the openings this site tracks actually compare.</p>`,
+        ? `<p>1.e4 and 1.d4 are both excellent. By results, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> scores highest for its side at 1400-1600. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`
+        : `<p>1.e4 and 1.d4 are both excellent. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`,
     },
     {
       question: 'What does ECO mean?',
-      answerHtml: `<p>ECO stands for &ldquo;Encyclopaedia of Chess Openings&rdquo; - a standard code (like C50 or B20) chess databases use to classify openings. Every opening page on this site shows its ECO code, sourced directly from the Lichess Opening Explorer API.</p>`,
+      answerHtml: `<p>It stands for Encyclopaedia of Chess Openings. Every opening has a short code, like C50 or B20, so players and databases can name it exactly. You can <a href="eco-openings.html">look up any code here &rarr;</a></p>`,
     },
     {
       question: 'Which openings score best at my rating?',
-      answerHtml: `<p>It depends on your rating band and which side you&rsquo;re playing. See the <a href="openings.html">openings comparison table &rarr;</a>, which breaks every tracked opening down by rating band (1400-1600 through 2000+).</p>`,
+      answerHtml: `<p>Pick your rating and color in the <a href="openings.html">openings comparison &rarr;</a> It covers 1400-1600 up to 2000+.</p>`,
     },
     {
       question: 'Why do win rates differ by rating band?',
-      answerHtml: `<p>Different rating bands make different mistakes at different rates in the same position - see <a href="most-common-opening-mistakes-1600-1800.html">the most common opening mistakes at 1600-1800 &rarr;</a> for concrete examples pulled from this site&rsquo;s own data.</p>`,
+      answerHtml: `<p>Because players at each rating choose different replies and make different mistakes. See the <a href="most-common-opening-mistakes-1600-1800.html">popular moves that score worst at 1600-1800 &rarr;</a></p>`,
     },
     {
       question: 'What is a "system" opening, like the London System?',
-      answerHtml: `<p>A &ldquo;system&rdquo; opening is one where a side plays roughly the same setup regardless of what the opponent does, trading some flexibility for lower theory requirements. See the <a href="london-system.html">London System page &rarr;</a> and the <a href="how-to-beat-the-london-system.html">how to beat it guide &rarr;</a> for what the actual data shows.</p>`,
+      answerHtml: `<p>One where you play roughly the same setup whatever your opponent does. There is less to learn, but you give up some chances for an advantage. See the <a href="london-system.html">London System &rarr;</a> or <a href="how-to-beat-the-london-system.html">how to beat it &rarr;</a></p>`,
     },
     {
       question: 'How many openings should I learn?',
-      answerHtml: `<p>Most improvement advice suggests one solid response to 1.e4, one to 1.d4, and a small number of systems as White - not a large repertoire. This site deliberately tracks a curated set of ${entries.length} openings rather than trying to cover everything, for the same reason. See <a href="how-many-chess-openings-should-you-learn.html">how many chess openings should you learn? &rarr;</a> for the fuller case.</p>`,
+      answerHtml: `<p>Three or four. One or two as White, one answer to 1.e4 and one answer to 1.d4. See <a href="how-many-chess-openings-should-you-learn.html">how many chess openings should you learn? &rarr;</a></p>`,
     },
     {
       question: "What's the difference between the Lichess database and the masters database?",
-      answerHtml: `<p>The Lichess database aggregates real games played by everyone on Lichess, filterable by rating band - that&rsquo;s what powers the &ldquo;how it scores at your rating&rdquo; section on every opening page. The masters database is a separate, much smaller set of real games played by titled/master-level players, used for the &ldquo;model games&rdquo; section. This site shows both side by side deliberately, so you can see how masters play a line versus how it actually goes at club level.</p>`,
+      answerHtml: `<p>The Lichess database is games by everyone on Lichess, so we can show what happens at your rating. The masters database is a much smaller set of games by titled players. We use it for the model games on opening pages, so you can see how the line is meant to be played.</p>`,
     },
     {
       question: 'Are these stats from blitz or classical games?',
       answerHtml: manifest
-        ? `<p>Blitz games from the Lichess database - the one pool every rating-band number on this site is computed from. Bullet, rapid and classical games are not included: keeping to a single pool is what makes the percentages comparable from one opening page to the next. See the <a href="methodology.html">methodology page &rarr;</a> for how that pool is built.</p>`
-        : `<p>Blitz and rapid games from the Lichess database (the two fastest time controls with enough volume to give reliable numbers at every rating band this site tracks). Classical and bullet games are not included - there generally isn&rsquo;t enough volume at most rating bands to compute a trustworthy percentage from them.</p>`,
+        ? `<p>Blitz games from the Lichess database. Bullet, rapid and classical games are not included, so every page can be compared fairly with every other. See <a href="methodology.html">how we count &rarr;</a></p>`
+        : `<p>Blitz and rapid games from the Lichess database. Classical and bullet games are not included, because most ratings have too few of them to give a reliable percentage.</p>`,
     },
     {
       question: 'How often is the data updated?',
-      answerHtml: `<p>Whenever this site is rebuilt from live Lichess data - there is no live/real-time updating between rebuilds. This build&rsquo;s data was retrieved ${escapeHtml(BUILD_DATE)}.</p>`,
+      answerHtml: `<p>Every few months, when we count a new month of Lichess games. The current numbers are from ${escapeHtml(dataDate)}.</p>`,
     },
     {
       question: 'How is this site funded?',
-      answerHtml: `<p>Currently through a voluntary support link (Ko-fi) shown in the footer of every page - no advertising currently runs on this site. See the <a href="about.html">About page &rarr;</a> and <a href="privacy.html">Privacy policy &rarr;</a> for the full, current answer.</p>`,
+      answerHtml: `<p>By ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and a voluntary support link in the footer. All the tools are free and need no account. See the <a href="privacy.html">privacy policy &rarr;</a> for how ads work here.</p>`,
     },
   ];
 }
