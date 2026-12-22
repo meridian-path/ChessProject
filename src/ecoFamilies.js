@@ -183,7 +183,27 @@ function familyHubFilename(slug) {
   return `${slug}${T1_FILENAME_SUFFIX}.html`;
 }
 
+/**
+ * The variation pages that belong to one opening, matched by family name.
+ * Normally that is the family with exactly the opening's own name. The
+ * dataset files the Queen's Gambit under "Accepted" and "Declined" instead
+ * (the bare name has a single line, so no page), so when the exact family has
+ * no page this falls back to families that extend the name by a word.
+ * Families too small for a page are never returned.
+ *
+ * @param {string} openingName e.g. "Caro-Kann Defense"
+ * @param {Array} familyIndex buildFamilyIndex() output
+ * @returns {Array<{family:string, href:string, lineCount:number, ecoCodes:string[]}>}
+ */
+function variationPagesForOpening(openingName, familyIndex) {
+  const withPage = familyIndex.filter((f) => f.lineCount >= MIN_T1_LINES);
+  const exact = withPage.filter((f) => f.family === openingName);
+  const matches = exact.length > 0 ? exact : withPage.filter((f) => f.family.startsWith(`${openingName} `));
+  return matches.map((f) => ({ family: f.family, href: familyHubFilename(f.slug), lineCount: f.lineCount, ecoCodes: f.ecoCodes }));
+}
+
 module.exports = {
+  variationPagesForOpening,
   MIN_T1_LINES,
   T1_FILENAME_SUFFIX,
   slugifyFamilyName,

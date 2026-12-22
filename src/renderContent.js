@@ -512,8 +512,11 @@ function renderGamesTable(games, caption, { asMaster = false } = {}) {
  *   use -- see the "blitz & rapid" label bug this param exists to fix
  *   (site-wide false claim on every opening page when aggregates data.json
  *   is present, since the deployed build always is).
+ * @param {Array<{family:string, href:string, lineCount:number, ecoCodes:string[]}>} [opts.variationPages]
+ *   ecoFamilies.variationPagesForOpening() output. Empty for an opening whose
+ *   family has no page of its own, which renders no section at all.
  */
-function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, manifest = null }) {
+function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, manifest = null, variationPages = [] }) {
   const line = openingConfig.line;
   const board = applyUciMoves(START_BOARD, line.map((p) => p.uci));
   const flip = openingConfig.side === 'black';
@@ -532,16 +535,20 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
     ? `data from ${mainBand.games.toLocaleString()} ${poolLabel} at ${escapeHtml(model.defaultBand)}`
     : `data from ${poolLabel}`;
 
-  const title = pageTitle(`${model.name} (${model.eco}): Win Rates by Rating`);
-  let description = mainBand && mainBand.scoreForSide != null
-    ? `${model.name} (${sanLine}) scores ${formatPct(mainBand.scoreForSide)}% for ${model.side} across ${formatGamesAbbrev(mainBand.games)} Lichess games. Win rates, replies, and master games by rating.`
+  // Worded the way people search ("caro kann win rate"). The description
+  // quotes the plain win percentage, not the score (win + half the draws),
+  // because "win rate" is what it calls the number.
+  const title = pageTitle(`${model.name} Win Rate by Rating`);
+  const sideWinPct = mainBand ? (model.side === 'white' ? mainBand.whitePct : mainBand.blackPct) : null;
+  let description = sideWinPct != null
+    ? `${model.name} win rate for ${model.side} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare 1400 to 2000+, with replies and common mistakes.`
     : `${model.name} (${model.eco}): win rates, replies, and master games by rating band, from real Lichess data.`;
   // Meta descriptions must stay <=160 chars (spec 2.2) -- fall back to a
   // shorter form rather than truncate mid-sentence for the handful of
   // longer opening names/lines (e.g. "King's Indian Defense").
   if (description.length > 160) {
-    description = mainBand && mainBand.scoreForSide != null
-      ? `${model.name} scores ${formatPct(mainBand.scoreForSide)}% for ${model.side} across ${formatGamesAbbrev(mainBand.games)} Lichess games. Win rates, replies, and master games by rating.`
+    description = sideWinPct != null
+      ? `${model.name} win rate for ${model.side} at ${mainBand.band}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every band from 1400 to 2000+.`
       : `${model.name} (${model.eco}): win rates and master games by rating band, from real Lichess data.`;
   }
   const canonical = absoluteUrl(`${openingConfig.slug}.html`);
@@ -595,6 +602,17 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
     ${renderGamesTable(model.recentGames, 'Recent games in this line')}`
     : '';
 
+  // Precomputed with its own leading newline, same whitespace-only-line
+  // reasoning as relatedHtml above.
+  const variationsHtml = variationPages.length > 0
+    ? `\n\n    <h2>Every named variation</h2>
+    ${variationPages.map((v) => {
+      const codes = v.ecoCodes.length > 1 ? `${v.ecoCodes[0]} to ${v.ecoCodes[v.ecoCodes.length - 1]}` : v.ecoCodes[0];
+      return `<p>The ${displayName(v.family)} has ${v.lineCount} named lines, ECO ${escapeHtml(codes)}.
+      <a href="${escapeHtml(v.href)}">All ${displayName(v.family)} variations, with moves &rarr;</a></p>`;
+    }).join('\n    ')}`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd: breadcrumbJsonLd(breadcrumbItems) })}
@@ -604,7 +622,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
   <main id="main-content">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: `${displayName(model.name)} (${escapeHtml(model.eco)}): win rates at club level`,
+      title: `${displayName(model.name)} (${escapeHtml(model.eco)}): win rate by rating`,
       subtitle: `${escapeHtml(sanLine)}, playing as ${escapeHtml(model.side)}. ${totalGamesNote[0].toUpperCase()}${totalGamesNote.slice(1)}.`,
     })}
 
@@ -625,7 +643,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
 
     <h2>What ${escapeHtml(model.opponentColor)} actually plays next</h2>
     <p>Top replies at ${escapeHtml(model.defaultBand)}:</p>
-    ${renderTopRepliesTable(model)}
+    ${renderTopRepliesTable(model)}${variationsHtml}
 
     <h2>Common mistakes at ${escapeHtml(model.defaultBand)}</h2>
     ${renderMistakesSection(model)}

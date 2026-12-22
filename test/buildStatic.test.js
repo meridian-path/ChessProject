@@ -652,7 +652,7 @@ test('indexPage falls back to its earlier single-column header with no hero demo
   assert.doesNotMatch(html, /src="home-demo\.js"/);
   assert.doesNotMatch(html, /Board pieces: the Cburnett chess set/);
   // The plain earlier header is still there, unwrapped.
-  assert.match(html, /<h1 class="page-title">The chess opening meta, by rating band<\/h1>/);
+  assert.match(html, /<h1 class="page-title">Chess repertoire builder for your rating<\/h1>/);
 });
 
 test('bundleBrowserEntry strips SITE_CSS comment leaks that would otherwise ride along with any bundle requiring src/render.js', () => {
@@ -710,10 +710,11 @@ test('indexPage links to opening-report.html and the collapsed repertoire.html (
   assert.doesNotMatch(html, /href="\/repertoire"/);
 });
 
-test('indexPage carries the meta-framing repositioning: new h1/description/canonical and one pill per band+color combo, all pointing at repertoire.html', () => {
+test('indexPage leads with "chess repertoire builder": h1/description/canonical and one pill per band+color combo, all pointing at repertoire.html', () => {
   const html = indexPage([]);
-  assert.match(html, /<h1 class="page-title">The chess opening meta, by rating band<\/h1>/);
-  assert.match(html, /<title>The Chess Opening Meta by Rating Band \| Repertoire Builder<\/title>/);
+  assert.match(html, /<h1 class="page-title">Chess repertoire builder for your rating<\/h1>/);
+  assert.match(html, /<title>Chess Repertoire Builder: Openings by Rating and Win Rate<\/title>/);
+  assert.match(html, /<p class="subtitle">[^\n]*<a href="repertoire-builder\.html">build your own repertoire<\/a>/, 'the heading promises a builder, so the intro must link to it');
   assert.match(html, /<meta name="description" content="[^"]{1,160}">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/">/);
   // G1: one role=group pill picker, one pill per band+color combo (4 bands x 2 colors).
@@ -898,8 +899,8 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // privacy/about/contact/methodology + 404 +
     // drill.html (the WS-1 hub, drillFile) + repertoire.html = 13 fixed
     // entries + 8 redirect stubs + one page per configured opening + hub + all guides + hub + FAQ
-    // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 2 T2
-    // browse-index pages + (Phase 7e) 1 ECO explorer page + (M2) 3
+    // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 1 T2
+    // browse-index page + (Phase 7e) 1 ECO explorer page + (M2) 3
     // Repertoire Pack pages + (site-audit item 11) 1 Compare Openings page.
     // pageFilenames includes 404.html, the 8 repertoire redirect stubs,
     // player.html/italian-game-drill.html (also now redirect stubs), and
@@ -912,7 +913,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // see the separate assertion below, and src/sitemap.js's
     // buildSitemapEntries/REDIRECT_STUBS plus src/buildStatic.js's own
     // noindexPackFiles/noindexPlaceholderFiles filters.
-    const expectedPageCount = 13 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + packWritten.length;
+    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + packWritten.length;
     assert.equal(pageFilenames.length, expectedPageCount);
     assert.ok(pageFilenames.includes('404.html'));
     assert.ok(pageFilenames.includes('eco-explorer.html'));
@@ -923,14 +924,14 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     assert.match(sitemapXml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
     const locMatches = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     // Excluded from the sitemap: 404.html (1), the 8 repertoire redirect
-    // stubs, and player.html + italian-game-drill.html (2, now redirect
-    // stubs). All four WS-1 pages (repertoire-builder.html [W1a],
+    // stubs, and player.html + italian-game-drill.html + eco-openings-2.html
+    // (3, now redirect stubs). All four WS-1 pages (repertoire-builder.html [W1a],
     // opening-report.html [W2], drill.html and drill-reference.html [Drill
     // Engine v2]) have shipped for real and are no longer excluded, so
     // there are zero remaining WS-1 placeholder pages to subtract. The pack
     // pages are NOT excluded either -- STORE (src/render.js) now carries
     // real, non-placeholder Gumroad urls, so they're indexable.
-    const excludedCount = 1 + repertoireStubs.length + 2;
+    const excludedCount = 1 + repertoireStubs.length + 3;
     assert.equal(locMatches.length, expectedPageCount - excludedCount, '404.html and the redirect stubs must be excluded from the sitemap; the now-indexable pack pages and shipped WS-1 pages must be included');
     assert.ok(locMatches.some((loc) => loc.includes('repertoire-packs')), 'the now-indexable pack pages should appear in the sitemap');
     assert.ok(locMatches.includes('https://repertoire-builder.com/'), 'home should canonicalize to the directory form');
@@ -950,7 +951,18 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     assert.ok(locMatches.includes('https://repertoire-builder.com/drill-reference.html'), 'the WS-1 drill reference is real now and must be indexed');
     assert.ok(locMatches.includes('https://repertoire-builder.com/repertoire-builder.html'), 'the WS-1 repertoire builder shipped for real (WS-1 W1a) and must be indexed');
     assert.ok(locMatches.includes('https://repertoire-builder.com/opening-report.html'), 'the WS-1 opening report shipped for real (WS-1 W2) and must be indexed');
-    assert.equal(ecoWritten.length, 64 + 5 + 2, 'Phase 7d: 64 T1 hubs + 5 T2 volume pages + 2 T2 browse-index pages');
+    assert.equal(ecoWritten.length, 64 + 5 + 1, 'Phase 7d: 64 T1 hubs + 5 T2 volume pages + 1 T2 browse-index page');
+    // Crawl path to the variation pages: an opening page links to its own, and
+    // the one browse-index page links to all of them.
+    const caroKann = fs.readFileSync(path.join(outDir, 'caro-kann-defense.html'), 'utf8');
+    assert.match(caroKann, /href="caro-kann-defense-variations\.html"/, 'an opening page must link to its own variations page');
+    const familyIndexHtml = fs.readFileSync(path.join(outDir, 'eco-openings.html'), 'utf8');
+    for (const { file } of ecoWritten.filter((e) => e.file.endsWith('-variations.html'))) {
+      assert.ok(familyIndexHtml.includes(`href="${file}"`), `${file} must be linked from eco-openings.html`);
+    }
+    const oldPage2 = fs.readFileSync(path.join(outDir, 'eco-openings-2.html'), 'utf8');
+    assert.match(oldPage2, /http-equiv="refresh" content="0; url=\/eco-openings\.html"/, 'the old second index page must redirect, not 404');
+    assert.ok(!locMatches.includes('https://repertoire-builder.com/eco-openings-2.html'), 'a redirect source must never appear in the sitemap');
     assert.ok(locMatches.includes('https://repertoire-builder.com/sicilian-defense-variations.html'));
     assert.ok(locMatches.includes('https://repertoire-builder.com/eco-volume-b.html'));
     assert.ok(locMatches.includes('https://repertoire-builder.com/eco-openings.html'));

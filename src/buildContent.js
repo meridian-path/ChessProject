@@ -21,7 +21,7 @@ const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
 const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
-const { slugifyFamilyName } = require('./ecoFamilies');
+const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
 const {
   buildOpeningModel,
   findCommonMistakes,
@@ -348,6 +348,8 @@ function assertPageMetadata(written) {
  *   Phase 7d: threaded straight through to renderOpeningsHub's own param of
  *   the same name (see that function's doc) -- optional, defaults to
  *   nothing so a caller that predates Phase 7d is unaffected.
+ * @param {Array} [opts.familyIndex] ecoFamilies.buildFamilyIndex() output. When
+ *   given, each opening page links to its own "all variations" page(s).
  * @param {string} [opts.aggregatesDir] see src/explorerSource.js's `dir` param.
  * @returns {Promise<{written: Array<{file, html, slug, title, description}>}>}
  */
@@ -357,6 +359,7 @@ async function buildContentPages({
   nav = { home: '/', repertoire: 'repertoire.html', openings: 'openings.html', guides: 'guides.html', faq: 'chess-opening-faq.html', player: 'player.html' },
   drillPages = {},
   ecoIndexLink = null,
+  familyIndex = [],
   aggregatesDir = AGGREGATES_DIR,
 } = {}) {
   assertOpeningsWellFormed();
@@ -394,7 +397,8 @@ async function buildContentPages({
       href: `${r.openingConfig.slug}.html`,
     }));
     const drillFile = drillPages[entry.openingConfig.slug] || null;
-    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, manifest });
+    const variationPages = variationPagesForOpening(entry.openingConfig.name, familyIndex);
+    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, manifest, variationPages });
     const file = `${entry.openingConfig.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: entry.openingConfig.slug, title: extractTitle(html), description: extractDescription(html) });

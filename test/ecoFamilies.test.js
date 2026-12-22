@@ -202,3 +202,21 @@ test('buildVariationTree: against the real Sicilian Defense data, produces a tre
   }
   assert.equal(countLines(tree), 391);
 });
+
+// ---------------------------------------------------------------------------
+// variationPagesForOpening
+// ---------------------------------------------------------------------------
+
+test('variationPagesForOpening: exact family first, "Accepted"/"Declined" as the fallback, never a family too small for a page', () => {
+  const { variationPagesForOpening } = require('../src/ecoFamilies');
+  const index = [
+    { family: 'Caro-Kann Defense', slug: 'caro-kann-defense', lineCount: 110, ecoCodes: ['B10', 'B19'] },
+    { family: 'London System', slug: 'london-system', lineCount: 4, ecoCodes: ['A48', 'D02'] },
+    { family: "Queen's Gambit", slug: 'queens-gambit', lineCount: 1, ecoCodes: ['D06'] },
+    { family: "Queen's Gambit Accepted", slug: 'queens-gambit-accepted', lineCount: 58, ecoCodes: ['D20', 'D29'] },
+    { family: "Queen's Gambit Declined", slug: 'queens-gambit-declined', lineCount: 198, ecoCodes: ['D02', 'D69'] },
+  ];
+  assert.deepEqual(variationPagesForOpening('Caro-Kann Defense', index).map((v) => v.href), ['caro-kann-defense-variations.html']);
+  assert.deepEqual(variationPagesForOpening("Queen's Gambit", index).map((v) => v.href), ['queens-gambit-accepted-variations.html', 'queens-gambit-declined-variations.html']);
+  assert.deepEqual(variationPagesForOpening('London System', index), []);
+});

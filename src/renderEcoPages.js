@@ -419,8 +419,11 @@ function renderEcoIndexPage({ pageFamilies, pageNum, totalPages, stats, nav }) {
     })
     .join('');
 
+  // Carries its own leading newline + indent, same reasoning as introSection
+  // below: with a single page this is '', and an indented template line of its
+  // own would be left holding nothing but whitespace.
   const pagination = totalPages > 1
-    ? `<nav class="pagination" aria-label="Chess Opening Encyclopedia pages">
+    ? `\n    <nav class="pagination" aria-label="Chess Opening Encyclopedia pages">
       ${pageNum > 1 ? `<a href="${escapeHtml(ecoIndexPageFilename(pageNum - 1))}" rel="prev">&larr; Previous page</a>` : '<span></span>'}
       <span class="pagination-status">Page ${pageNum} of ${totalPages}</span>
       ${pageNum < totalPages ? `<a href="${escapeHtml(ecoIndexPageFilename(pageNum + 1))}" rel="next">Next page &rarr;</a>` : '<span></span>'}
@@ -459,8 +462,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
         <caption class="sr-only">Chess opening families, page ${pageNum}</caption>
         <thead><tr><th scope="col">Family</th><th scope="col">ECO codes</th><th scope="col" class="num">Lines</th></tr></thead>
         <tbody>${rows}</tbody>
-      </table>`, `Chess opening families, page ${pageNum}`)}
-    ${pagination}
+      </table>`, `Chess opening families, page ${pageNum}`)}${pagination}
   </main>
   ${renderFooter(`ECO classification data from the CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.`, ECO_LEGAL_LINKS)}
 </div>

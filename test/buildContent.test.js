@@ -888,3 +888,31 @@ test('best-chess-openings-for-beginners: an opening excluded from `ranked` for i
   const trCount = (html.match(/<tr>/g) || []).length;
   assert.equal(trCount, 3, 'header row + 2 data rows -- both entries present exactly once');
 });
+
+test('renderOpeningPage: title and description use "win rate" with the plain win percentage, and the variations section appears only when there is a page to link', () => {
+  const openingConfig = OPENINGS.find((o) => o.slug === 'italian-game');
+  const model = buildOpeningModel({
+    openingConfig,
+    bandResponses: { '1600-1800': italianFixture },
+    mastersResponse: mastersItalianFixture,
+    defaultBand: '1600-1800',
+    minGamesForPct: 1000,
+  });
+  const baseOpts = { model, openingConfig, nav: { repertoire: 'index.html', openings: 'openings.html', player: 'player.html' } };
+  const band = model.bands.find((b) => b.band === '1600-1800');
+  assert.notEqual(band.whitePct, band.scoreForSide, 'fixture must tell win percentage and score apart');
+
+  const without = renderOpeningPage(baseOpts);
+  assert.match(without, /<title>Italian Game Win Rate by Rating \| Repertoire Builder<\/title>/);
+  const description = without.match(/<meta name="description" content="([^"]+)">/)[1];
+  assert.ok(description.includes(`Italian Game win rate for white at 1600-1800: ${band.whitePct.toFixed(1)}%`), description);
+  assert.ok(description.length <= 160);
+  assert.doesNotMatch(without, /Every named variation/);
+
+  const withLink = renderOpeningPage({
+    ...baseOpts,
+    variationPages: [{ family: 'Italian Game', href: 'italian-game-variations.html', lineCount: 187, ecoCodes: ['C50', 'C59'] }],
+  });
+  assert.match(withLink, /<h2>Every named variation<\/h2>\s*<p>The Italian Game has 187 named lines, ECO C50 to C59\./);
+  assert.match(withLink, /<a href="italian-game-variations\.html">All Italian Game variations, with moves &rarr;<\/a>/);
+});

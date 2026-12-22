@@ -51,6 +51,8 @@ const REDIRECT_STUBS = new Set([
   // band x color product like the repertoire stubs).
   'player.html',
   'italian-game-drill.html',
+  // Page 2 of the opening family index, folded into eco-openings.html.
+  'eco-openings-2.html',
 ]);
 
 /**

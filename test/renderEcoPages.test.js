@@ -276,6 +276,7 @@ test('renderEcoIndexPage: pagination links appear only when totalPages > 1, and 
   const pageFamilies = [{ family: 'A Family', slug: 'a-family', lineCount: 10, ecoCodes: ['A10'] }];
   const single = renderEcoIndexPage({ pageFamilies, pageNum: 1, totalPages: 1, stats: { totalFamilies: 1, t1Count: 1, totalLines: 10 }, nav: NAV });
   assert.ok(!single.includes('class="pagination"'));
+  assert.doesNotMatch(single, /^[ \t]+$/m, 'no whitespace-only line where the pagination would have been');
 
   const page1 = renderEcoIndexPage({ pageFamilies, pageNum: 1, totalPages: 2, stats: { totalFamilies: 1, t1Count: 1, totalLines: 10 }, nav: NAV });
   assert.match(page1, /href="eco-openings-2\.html" rel="next"/);

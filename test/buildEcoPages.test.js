@@ -36,7 +36,7 @@ function withTempDist(fn) {
 // is guaranteed false below.
 const EMPTY_AGGREGATES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'buildEcoPages-empty-aggregates-'));
 
-test('buildEcoPages: writes exactly 64 T1 hub pages, 5 T2 volume pages, and 2 paginated browse-index pages, all with a unique title/description and one H1', () =>
+test('buildEcoPages: writes exactly 64 T1 hub pages, 5 T2 volume pages, and 1 browse-index page, all with a unique title/description and one H1', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl } = makeSmartExplorerFetch();
     const { written, t1, familyIndex, stats } = await buildEcoPages({ fetchImpl, outDir, nav: NAV });
@@ -44,7 +44,7 @@ test('buildEcoPages: writes exactly 64 T1 hub pages, 5 T2 volume pages, and 2 pa
     assert.equal(t1.length, 64);
     assert.equal(familyIndex.length, 149);
     assert.equal(stats.t1Count, 64);
-    assert.equal(written.length, 64 + 5 + 2);
+    assert.equal(written.length, 64 + 5 + 1);
 
     const titles = new Set();
     const descriptions = new Set();

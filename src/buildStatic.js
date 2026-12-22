@@ -167,6 +167,9 @@ const DRILL_HUB_FILE = 'drill.html';
 const DRILL_REFERENCE_FILE = 'drill-reference.html';
 const PLAYER_STUB_FILE = 'player.html';
 const DRILL_PILOT_STUB_FILE = 'italian-game-drill.html';
+// The family index used to run to a second page; it is one page now, and this
+// URL is already known to search engines, so it redirects instead of 404ing.
+const ECO_INDEX_PAGE_2_STUB_FILE = 'eco-openings-2.html';
 
 const STATIC_NAV = { home: '/', builder: BUILDER_FILE, player: OPENING_REPORT_FILE, repertoire: 'repertoire.html', packs: packsIndexFilename(), openings: 'openings.html', eco: ECO_INDEX_FILE, drill: DRILL_HUB_FILE, guides: 'guides.html', faq: 'chess-opening-faq.html' };
 
@@ -850,12 +853,12 @@ function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroD
     </div>`
     : '';
 
-  const homeDescription = 'Which chess openings players at your rating actually play, and which of those picks actually win. Real win rates from millions of Lichess games.';
+  const homeDescription = 'Build a chess opening repertoire from what players at your rating actually play. Real win rates from Lichess games, 1400 to 2000+. Free, no signup.';
   const homeJsonLdBlock = homeJsonLd({ url: absoluteUrl(''), description: homeDescription });
 
   const pageHeadHtml = renderPageHead({
-    title: 'The chess opening meta, by rating band',
-    subtitle: 'Which openings players at your rating actually play, and how often those picks win. Every number on this site comes straight from real Lichess games.',
+    title: 'Chess repertoire builder for your rating',
+    subtitle: `See which openings players at your rating actually play and how often those picks win, then <a href="${BUILDER_FILE}">build your own repertoire</a>. Every number on this site comes straight from real Lichess games.`,
   });
   // Board Visibility spec section 2.3's placement: directly under the h1/
   // subtitle, above "Start with your rating band" -- text in the left
@@ -894,7 +897,9 @@ function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroD
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
-    title: `The Chess Opening Meta by Rating Band | ${SITE_NAME}`,
+    // Leads with the words visitors search for ("chess repertoire builder").
+    // No " | Repertoire Builder" suffix here: the name is already in it.
+    title: 'Chess Repertoire Builder: Openings by Rating and Win Rate',
     description: homeDescription,
     canonical: absoluteUrl(''),
     jsonLd: homeJsonLdBlock,
@@ -1259,6 +1264,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     nav: STATIC_NAV,
     drillPages: DRILL_PAGES,
     ecoIndexLink,
+    familyIndex: ecoFamilyIndexForLink,
   });
 
   // Site-audit item 11 -- Compare Openings. Written here, right after
@@ -1309,6 +1315,11 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(
     path.join(OUT_DIR, DRILL_PILOT_STUB_FILE),
     renderGenericRedirectStub({ linkText: 'Continue to the opening drill', targetPath: `/${DRILL_HUB_FILE}`, canonicalUrl: absoluteUrl(DRILL_HUB_FILE) }),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, ECO_INDEX_PAGE_2_STUB_FILE),
+    renderGenericRedirectStub({ linkText: 'Continue to all chess opening families', targetPath: `/${ECO_INDEX_FILE}`, canonicalUrl: absoluteUrl(ECO_INDEX_FILE) }),
     'utf8'
   );
   const drillFile = DRILL_HUB_FILE;
@@ -1500,6 +1511,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     'index.html',
     PLAYER_STUB_FILE,
     DRILL_PILOT_STUB_FILE,
+    ECO_INDEX_PAGE_2_STUB_FILE,
     BUILDER_FILE,
     OPENING_REPORT_FILE,
     DRILL_REFERENCE_FILE,
