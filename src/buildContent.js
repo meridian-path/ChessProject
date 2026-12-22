@@ -601,7 +601,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     },
     {
       question: 'How is this site funded?',
-      answerHtml: `<p>By ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and a voluntary support link in the footer. All the tools are free and need no account. See the <a href="privacy.html">privacy policy &rarr;</a> for how ads work here.</p>`,
+      answerHtml: `<p>By ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and donations, through the links in the footer. All the tools are free and need no account. See the <a href="privacy.html">privacy policy &rarr;</a> for how ads work here.</p>`,
     },
   ];
 }

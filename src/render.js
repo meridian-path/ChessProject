@@ -2503,10 +2503,13 @@ function renderHeader(nav, active = null, { sheet = null } = {}) {
 // The site used to also link a Buy Me a Coffee account under a different
 // handle ("dylanger254") than Ko-fi's ("flavaa") -- two donation
 // identities under two different names reads as a trust seam (which one is
-// the "real" one?), so Ko-fi is now the only linked donation platform.
-// The Buy Me a Coffee account itself stays open and untouched -- this is a
-// content-only change, the site simply stops linking it.
+// the "real" one?), so the site stopped linking it. PayPal was added next to
+// Ko-fi on 2026-12-22 at the owner's request.
 const KOFI_URL = 'https://ko-fi.com/flavaa';
+const PAYPAL_URL = 'https://www.paypal.com/donate/?business=BFB6PNMNNCWZ6&no_recurring=0&currency_code=USD';
+// Where a visitor reaches the owner: the contact page and the footer.
+const CONTACT_EMAIL = 'kilnend2@gmail.com';
+const X_HANDLE = 'AnnealKiln';
 
 // Repertoire Pack store links (monetization-layer spec 1.4). Swapping
 // merchants is a one-line edit here -- everything downstream (the pack
@@ -2536,25 +2539,17 @@ function isPlaceholderStoreUrl(url) {
   return typeof url !== 'string' || url.includes('PLACEHOLDER');
 }
 
-/**
- * Shared social-link mark (a ring, a jagged upward line, a dot at the tip)
- * recreated as inline SVG from the operator's own profile picture. Colors
- * are the artist's fixed brand colors, not derived from this site's own
- * token ramp, so the mark stays recognizable and identical across every
- * property and the social profile itself -- same self-contained-asset
- * exemption from the tokens-only rule /favicon.svg's own colors carry,
- * hardcoded for the same reason (a favicon/shared mark is its own
- * standalone resource, not themed per-site).
- */
-const SOCIAL_ICON_SVG = '<svg width="18" height="18" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><circle cx="50" cy="50" r="47" fill="#0f2233"/><circle cx="50" cy="50" r="35" fill="none" stroke="#6f95a1" stroke-width="3"/><path d="M16 74 L38 58 L50 66 L83 27" fill="none" stroke="#c99a44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="83" cy="27" r="9" fill="#f2e0a8"/></svg>';
+/** The X logo, in the text's own color so it works on any sheet. */
+const X_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
 
 /**
- * Portfolio-wide footer credit line -- identical wording/type role on all
- * three properties, naming the operator and linking to the other two. See
+ * Portfolio-wide footer credit line -- same wording on all three properties,
+ * naming the operator and linking to the other two. The X link is this
+ * site's own: the other two still carry the older account. See
  * docs/DESIGN_PLAYBOOK.md's "What stays shared across the portfolio".
  */
 function renderFooterCredit() {
-  return `<p class="footer-credit">Built by Dylan, who also makes <a href="https://usefiletools.com" rel="noopener noreferrer">filetools</a> and <a href="https://lol-practice-system.com" rel="noopener noreferrer">Solo Queue Practice</a>. <a class="footer-social" href="https://x.com/builtittheycome" rel="noopener noreferrer">${SOCIAL_ICON_SVG}Follow @builtittheycome</a></p>`;
+  return `<p class="footer-credit">Built by Dylan, who also makes <a href="https://usefiletools.com" rel="noopener noreferrer">filetools</a> and <a href="https://lol-practice-system.com" rel="noopener noreferrer">Solo Queue Practice</a>. <a class="footer-social" href="https://x.com/${X_HANDLE}" rel="noopener noreferrer">${X_ICON_SVG}Follow @${X_HANDLE}</a></p>`;
 }
 
 // Newsletter signup: wired to the project's Substack publication
@@ -2612,12 +2607,12 @@ function renderNewsletterSignup() {
  * snippet/component, reusable on any future page that carries affiliate or
  * support links even outside the shared footer (e.g. a future dedicated
  * review/comparison page). renderFooter() also calls this unconditionally
- * (see below) because every page's footer already renders the Ko-fi
- * support link (KOFI_URL above) -- the disclosure that covers it has to
- * appear everywhere it does.
+ * (see below) because every page's footer already renders the support
+ * links (PAYPAL_URL and KOFI_URL above) -- the disclosure that covers them
+ * has to appear everywhere they do.
  */
 function renderDisclosure() {
-  return `<p class="disclosure-note">Disclosure: this site includes a voluntary support link (Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes directly from Lichess&rsquo;s public API and Opening Explorer, unaffected by any link on this page.</p>`;
+  return `<p class="disclosure-note">Disclosure: this site includes voluntary support links (PayPal and Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes directly from Lichess&rsquo;s public API and Opening Explorer, unaffected by any link on this page.</p>`;
 }
 
 /**
@@ -2707,7 +2702,7 @@ function renderFooter(innerHtml, legalLinks) {
   <div class="footer-small">
     <p>${innerHtml}</p>
     ${renderFooterCredit()}
-    <p class="support-links"><a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Support the site on Ko-fi</a></p>
+    <p class="support-links">Support the site: <a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">donate with PayPal</a> or <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a></p>
     ${renderDisclosure()}
   </div></footer>
   ${THEME_TOGGLE_SCRIPT}`;
@@ -3125,6 +3120,10 @@ module.exports = {
   renderFooter,
   siteRelativeHref,
   renderDisclosure,
+  KOFI_URL,
+  PAYPAL_URL,
+  CONTACT_EMAIL,
+  X_HANDLE,
   renderNewsletterSignup,
   renderPageHead,
   renderSheetHead,

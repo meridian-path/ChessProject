@@ -182,12 +182,15 @@ test('renderNewsletterSignup: the client-side swap assigns the iframe only the b
 
 // Donation identity consolidation: the footer used to link two donation
 // platforms under two different handles (Ko-fi "flavaa", Buy Me a Coffee
-// "dylanger254") -- a trust seam. Ko-fi is now the only linked donation
-// platform on the live site.
+// "dylanger254") -- a trust seam. Buy Me a Coffee stays unlinked. PayPal
+// joined Ko-fi on 2026-12-22 at the owner's request.
 
-test('renderFooter links only Ko-fi in the support-links block, never Buy Me a Coffee', () => {
+test('renderFooter links PayPal and Ko-fi in the support-links block, never Buy Me a Coffee', () => {
   const html = renderFooter('footer copy');
-  assert.match(html, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>Support the site on Ko-fi<\/a>/);
+  const [, support] = html.match(/<p class="support-links">([^]*?)<\/p>/);
+  // The & must be escaped: "&curren" is an old HTML entity, and the raw link carries "&currency_code".
+  assert.ok(support.includes('href="https://www.paypal.com/donate/?business=BFB6PNMNNCWZ6&amp;no_recurring=0&amp;currency_code=USD"'));
+  assert.match(support, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>Ko-fi<\/a>/);
   assert.doesNotMatch(html, /buymeacoffee\.com/);
   assert.doesNotMatch(html, /Buy Me a Coffee/);
 });
