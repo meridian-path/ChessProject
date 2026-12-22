@@ -16,7 +16,7 @@ const MAX_CACHED = 300000;
 /** @returns {(sanMoves: string[]) => string[]} [startKey, key1, uci1, key2, uci2, ...] */
 function createWalker({ maxPlies = 16 } = {}) {
   const start = new Chess().fen();
-  const root = { key: posKeyFromEpd(fenToEpd(start)), uci: null, fen: start, next: new Map() };
+  const root = { key: posKeyFromEpd(fenToEpd(start)), uci: null, fen: start, next: null };
   const chess = new Chess();
   let cached = 0;
 
@@ -46,7 +46,8 @@ function createWalker({ maxPlies = 16 } = {}) {
       const key = posKeyFromEpd(fenToEpd(fen));
       out.push(key, move.lan);
       if (node && i < CACHED_PLIES && cached < MAX_CACHED) {
-        const child = { key, uci: move.lan, fen, next: new Map() };
+        const child = { key, uci: move.lan, fen, next: null };
+        if (!node.next) node.next = new Map();
         node.next.set(sanMoves[i], child);
         node = child;
         cached += 1;
