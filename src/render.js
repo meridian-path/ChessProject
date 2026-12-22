@@ -414,7 +414,7 @@ const THEME_ROLES = {
     '--color-due-bg': 'var(--color-focus-0)',
     // The carbon copies. Canary is the side with the white pieces, pink the
     // side with the black ones, everywhere on the site.
-    '--sheet-canary': '#FFE04D',
+    '--sheet-canary': '#FFEAB0',
     '--on-canary': 'var(--color-ink-9)',
     '--sheet-pink': '#FFB6C4',
     '--on-pink': 'var(--color-ink-9)',
@@ -426,8 +426,8 @@ const THEME_ROLES = {
     '--diagram-ink': 'var(--color-ink-9)',
     '--hatch': "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2L2-2M0 8L8 0M6 10L10 6' stroke='%23141310' stroke-width='1.5'/%3E%3C/svg%3E\")",
     '--color-row-tint': 'transparent',
-    '--color-hover': 'color-mix(in oklch, var(--sheet-canary) 38%, transparent)',
-    '--color-selected-bg': 'color-mix(in oklch, var(--sheet-canary) 72%, transparent)',
+    '--color-hover': 'color-mix(in oklch, var(--sheet-canary) 60%, transparent)',
+    '--color-selected-bg': 'var(--sheet-canary)',
     '--shadow-sm': 'none',
     '--shadow-md': '0 10px 30px rgba(20, 19, 16, 0.14)',
   },
@@ -456,8 +456,8 @@ const THEME_ROLES = {
     '--color-due': 'var(--color-focus-3)',
     '--color-due-text': 'var(--color-focus-1)',
     '--color-due-bg': 'var(--color-focus-8)',
-    '--sheet-canary': '#3B340F',
-    '--on-canary': '#FFE98F',
+    '--sheet-canary': '#36301F',
+    '--on-canary': '#FFEAB0',
     '--sheet-pink': '#45212C',
     '--on-pink': '#FFCBD5',
     '--mark-core': 'var(--color-ink-9)',
@@ -2119,7 +2119,7 @@ const OG_DEFAULT_IMAGE = 'https://repertoire-builder.com/og-default.png';
 // (ink-0 / ink-9) -- a <meta name="theme-color"> can't reference a CSS
 // custom property, same reasoning /favicon.svg's own colors below are
 // hardcoded rather than themed.
-const THEME_COLOR_LIGHT = '#FFE04D';
+const THEME_COLOR_LIGHT = '#FFEAB0';
 const THEME_COLOR_DARK = '#141310';
 
 // Pre-paint script: applies a stored theme choice, and marks the document
