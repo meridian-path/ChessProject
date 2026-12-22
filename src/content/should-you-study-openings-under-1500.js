@@ -4,7 +4,7 @@ const SLUG = 'should-you-study-openings-under-1500';
 
 const meta = {
   slug: SLUG,
-  title: 'Should You Study Openings Under 1500?',
+  title: 'Should you study openings under 1500?',
   description: 'A little, yes: one opening for each color, then tactics. See how much the same opening changes in score between 1400 and 2000+ on Lichess.',
   targetQuery: 'should you study openings under 1500',
   related: [],

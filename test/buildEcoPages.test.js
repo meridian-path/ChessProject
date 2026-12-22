@@ -107,7 +107,7 @@ test('buildEcoPages: with healthy Explorer game counts, no T1 hub is noindexed',
     assert.equal(t1Hubs.length, 64);
     for (const hub of t1Hubs) {
       assert.equal(hub.noindex, false, `${hub.file} should not be noindexed`);
-      assert.doesNotMatch(hub.html, /name="robots"/);
+      assert.doesNotMatch(hub.html, /content="noindex/);
     }
   })
 );
@@ -129,7 +129,7 @@ test('buildEcoPages: a T1 family whose main line has too few games at every rati
     const volumePages = written.filter((w) => w.slug.startsWith('eco-volume-'));
     assert.equal(volumePages.length, 5);
     for (const page of volumePages) {
-      assert.doesNotMatch(page.html, /name="robots"/);
+      assert.doesNotMatch(page.html, /content="noindex/);
     }
   })
 );

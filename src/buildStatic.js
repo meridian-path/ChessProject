@@ -52,14 +52,14 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { buildRepertoireTree } = require('./buildRepertoire');
 const { RATING_BANDS } = require('./processRepertoire');
-const { renderRedirectStubPage, renderGenericRedirectStub, escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead, HEADER_BAND_OPTIONS, HEADER_BAND_DEFAULT, stripCssComments, SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('./render');
+const { renderRedirectStubPage, renderGenericRedirectStub, escapeHtml, renderDocumentHead, renderHeader, renderFooter, stripCssComments, SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('./render');
+const { renderHomePage } = require('./renderHome');
+const { TIER_LIST_FILE } = require('./renderTierList');
+const { DAILY_FILE } = require('./renderDaily');
+const { SOCIAL_IMAGE_SLUGS, socialImageFile } = require('./socialImages');
+const { llmsTxtContent } = require('./llmsTxt');
 const { renderRepertoireExplorerPage } = require('./renderRepertoireExplorer');
-const { renderOpeningStatCard, renderMethodologyPage } = require('./renderContent');
-// Board-visibility work (homepage hero demo) -- see
-// src/renderRepertoireExplorer.js's header comment for why a page-assembly
-// module (this file, for indexPage()) may require() boardSvg.js directly
-// (Node `fs` read, sprite embed) while render.js itself never may.
-const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
+const { renderMethodologyPage } = require('./renderContent');
 const { MISTAKE_THRESHOLDS } = require('./processOpenings');
 const { loadAggregates } = require('./aggregateSource');
 const { OPENINGS } = require('./openings');
@@ -68,18 +68,17 @@ const { getApiToken } = require('./fetchOpeningExplorer');
 const { buildContentPages } = require('./buildContent');
 const { buildEcoPages } = require('./buildEcoPages');
 const { buildPackPages } = require('./buildPackPages');
-const { packsIndexFilename, packOgImageFilename, PRICE_USD } = require('./renderPackPages');
+const { packsIndexFilename, packOgImageFilename } = require('./renderPackPages');
 const { buildEcoDataset } = require('./ecoData');
-const { buildFamilyIndex, t1Families } = require('./ecoFamilies');
+const { buildFamilyIndex } = require('./ecoFamilies');
 const { ECO_INDEX_FILE } = require('./renderEcoPages');
-const { buildEcoExplorerPage, ECO_EXPLORER_FILE, REVERSE_LOOKUP_FILE, LINE_INDEX_FILE } = require('./buildEcoExplorer');
+const { buildEcoExplorerPage, REVERSE_LOOKUP_FILE, LINE_INDEX_FILE } = require('./buildEcoExplorer');
 const { withExplorerCache } = require('./explorerCache');
 const { renderPrivacyPage, renderAboutPage, renderContactPage, render404Page, adsTxtContent, cloudflareHeadersContent } = require('./renderCompliance');
 const { renderSitemapXml, robotsTxtContent } = require('./sitemap');
 const { indexNowKeyFileName, indexNowKeyFileContent } = require('./indexNow');
 const { renderRssXml } = require('./rss');
-const { homeJsonLd } = require('./structuredData');
-const { SITE_NAME, SITE_TAGLINE, absoluteUrl, pageTitle } = require('./site');
+const { absoluteUrl, pageTitle } = require('./site');
 const { aggregatesAvailable, AGGREGATES_DIR } = require('./explorerSource');
 // WS-1 placeholder-page renderers + IS_PLACEHOLDER flags (WS-1 spec section 6.2's binding shared-file mitigation --
 // see each renderer's own header comment). buildDrillData/renderDrillPage
@@ -128,13 +127,6 @@ const COLORS = ['white', 'black'];
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
 const IDENTITY_ASSET_FILES = ['og-default.png', 'apple-touch-icon.png', 'favicon.svg'];
 
-// Self-hosted heading webfont. assets/fonts/fraunces-variable.woff2 was extracted once from the
-// @fontsource-variable/fraunces devDependency (an OFL-licensed npm package
-// that bundles the actual Google Fonts binary, so the build never fetches
-// anything from Google at runtime or build time); copied verbatim into
-// dist/fonts/ here, same pattern as IDENTITY_ASSET_FILES above. render.js's
-// @font-face/preload reference this exact dist/-relative path.
-const FONT_ASSET_FILES = ['fraunces-variable.woff2'];
 
 // Nav link targets for the static build -- flat filenames, no server routes.
 // 'guides'/'faq' added once guides.html/chess-opening-faq.html actually
@@ -173,7 +165,7 @@ const DRILL_PILOT_STUB_FILE = 'italian-game-drill.html';
 // URL is already known to search engines, so it redirects instead of 404ing.
 const ECO_INDEX_PAGE_2_STUB_FILE = 'eco-openings-2.html';
 
-const STATIC_NAV = { home: '/', builder: BUILDER_FILE, player: OPENING_REPORT_FILE, repertoire: 'repertoire.html', packs: packsIndexFilename(), openings: 'openings.html', eco: ECO_INDEX_FILE, drill: DRILL_HUB_FILE, guides: 'guides.html', faq: 'chess-opening-faq.html' };
+const STATIC_NAV = { home: '/', builder: BUILDER_FILE, player: OPENING_REPORT_FILE, repertoire: 'repertoire.html', packs: packsIndexFilename(), openings: 'openings.html', tiers: TIER_LIST_FILE, daily: DAILY_FILE, eco: ECO_INDEX_FILE, drill: DRILL_HUB_FILE, guides: 'guides.html', faq: 'chess-opening-faq.html' };
 
 // The one opening the OLD single-opening drill pilot covered, and the
 // rating band its server-rendered starting position and candidate table
@@ -218,9 +210,6 @@ const BAND_HEADER_CONTROL_ENTRY = path.join(__dirname, 'browser', 'bandHeaderCon
 // Site-audit item 11 (2026-08-25) -- the Compare Openings tool. See
 // src/browser/compareOpenings.client.js's own header comment.
 const COMPARE_OPENINGS_ENTRY = path.join(__dirname, 'browser', 'compareOpenings.client.js');
-// Board-visibility work -- the homepage hero live demo. See
-// src/browser/homeDemo.client.js's own header comment.
-const HOME_DEMO_ENTRY = path.join(__dirname, 'browser', 'homeDemo.client.js');
 
 // The 8 old repertoire-<band>-<color>.html filenames (RATING_BANDS x
 // white/black) -- now redirect stubs (spec WS-3.2 section 2.2), never
@@ -470,105 +459,22 @@ function buildCompareOpeningsBundle() {
   return bundleBrowserEntry(COMPARE_OPENINGS_ENTRY, header);
 }
 
-/**
- * Board-visibility work -- the homepage hero demo's bundle.
- * Entry point src/browser/homeDemo.client.js, which require()s only
- * src/boardWidget.js (createBoard/COLOR/FEN, cm-chessboard core + the
- * Accessibility extension) -- NOT src/boardWidgetFree.js/chess.js. Spec
- * section 2.3's hard budget is <=120KB uncompressed; measured directly
- * (esbuild, this project's own bundling settings) before writing this
- * file's logic: src/boardWidgetFree.js (createBoard + chess.js together)
- * alone already bundles to ~120.7KB, over budget before a single byte of
- * this page's own glue code. Per spec section 2.3's own named fallback --
- * "If it does not fit, restrict input to the three pre-authored replies via
- * a UCI allowlist and drop chess.js entirely" -- this bundle takes that
- * path: src/browser/homeDemo.client.js implements its own small
- * allowlist-only move-input handler (see that file's own comment) instead
- * of reusing mountFreeBoard. Real measured result: ~65KB uncompressed,
- * comfortably under budget.
- */
-function buildHomeDemoBundle() {
-  const header = [
-    '/* Auto-generated by src/buildStatic.js (esbuild) from',
-    ' * src/browser/homeDemo.client.js and its module dependencies',
-    ' * (src/boardWidget.js, cm-chessboard). Do not edit this file directly',
-    ' * -- edit the source files above and re-run `node src/buildStatic.js`.',
-    ' *',
-    ' * This makes no network requests -- the three pre-authored reply',
-    ' * captions and their percentages come from the #home-demo-data JSON',
-    ' * block already on the page, baked in at build time. No chess.js: move',
-    ' * input is restricted to the three UCI moves in that same data block',
-    ' * (the documented fallback for this bundle\'s size budget), not',
-    ' * general chess legality. */',
-  ].join('\n');
-  return bundleBrowserEntry(HOME_DEMO_ENTRY, header);
-}
+// The newer pages' scripts: output name -> entry in src/browser/. None of
+// them calls Lichess; each redraws numbers the build already put in the page
+// (daily.js reads the one same-origin file it needs).
+const PAGE_SCRIPTS = {
+  'home.js': 'home.client.js',
+  'openings.js': 'openings.client.js',
+  'tiers.js': 'tiers.client.js',
+  'daily.js': 'daily.client.js',
+  'play.js': 'play.client.js',
+};
 
-// The homepage's one clear "what do I click first" step (growth-audit
-// finding: 4 body sections -- rating-band picker, packs, drill, opening
-// report -- all read as equal-weight competing CTAs, with nothing telling
-// a first-time visitor which to try). This site's own real per-visitor
-// tool (opening-report.html, a live Lichess-username lookup already built)
-// is the natural single answer, same direction the audit itself suggested.
-// Becomes the page's one accent-filled action (design-standards.md's
-// per-page hierarchy rule) via .start-here-cta below -- same visual recipe
-// as .pack-cta/.lookup-form button, copied rather than shared across pages
-// per this file's own established convention (see .pack-cta's comment).
-// That means the rating-band picker right after this section can no
-// longer ALSO be accent-filled without giving the page two competing
-// primary actions again -- see the scoped .home-band-picker override in
-// SITE_CSS, which demotes ONLY the homepage's own instance of the shared
-// .band-pill class (repertoire.html's own use of the same pills is
-// untouched). Packs/drill stay as they already were (outline cards, never
-// accent-filled to begin with -- see packsCtaSection()'s own comment).
-//
-// Site-audit item 2 (2026-08-25): promoted from a plain "go look up your
-// username on a different page" link to a REAL, functional lookup form
-// rendered directly in the hero -- a visitor can now type their username
-// and submit without a page visit just to find the input box. This is a
-// plain HTML GET form (action=opening-report.html, no new client-side JS
-// bundle on the homepage at all): opening-report.html's own
-// openingReport.client.js already reads a `?username=` query param and
-// auto-runs the report on load (its own prefill handling, unchanged here),
-// so a native form submission is both the simplest and the most robust
-// implementation -- it degrades to exactly today's "click through, then
-// type" flow with JavaScript disabled, never a dead button. `pattern` and
-// `maxlength` mirror src/leakAnalysis.js's own USERNAME_RE (`/^[\w-]{2,30}$/`)
-// exactly, for the same native-browser-validation nicety
-// renderOpeningReport.js's own form already gives visitors, not a new rule.
-//
-// Reuses .lookup-form/.lookup-row wholesale (renderOpeningReport.js's own
-// form markup, verbatim structure) rather than the old .start-here-cta --
-// zero new CSS needed, and it's a proven, already-shipped visual pattern
-// (same accent-filled button treatment .start-here-cta used to provide by
-// its own header comment: "same visual recipe as .pack-cta/.lookup-form
-// button").
-function startHereSection() {
-  return `<h2 class="section-lead sr-only">Start here</h2>
-    <form class="lookup-form" action="${OPENING_REPORT_FILE}" method="get">
-      <label for="home-username">Lichess username</label>
-      <div class="lookup-row">
-        <input type="text" id="home-username" name="username" placeholder="e.g. DrNykterstein" autocomplete="off" maxlength="30" pattern="[\\w-]{2,30}" required>
-        <button type="submit">Get my report &rarr;</button>
-      </div>
-    </form>
-    <p class="start-here-alt">Finds the opening moves that cost you the most points in your own games. Free, no signup. Not on Lichess? <a href="#rating-band">Browse by rating &darr;</a></p>`;
-}
-
-// The homepage's three ways in, side by side. They used to be separate
-// one-card sections, which put a screen and a half of near-empty page
-// between the hero and the openings. The builder card is also the only
-// link to repertoire-builder.html outside the hero (it is not in the nav).
-function toolsSection(drillFile) {
-  const drillCard = drillFile
-    ? `<div class="card card--outline card--nav"><h3><a href="${escapeHtml(drillFile)}">Practice an opening</a></h3><p>Play it from the board, one position at a time. The ones you miss come back for review.</p></div>
-      `
-    : '';
-  return `<h2>Three ways to start</h2>
-    <div class="card-grid">
-      ${drillCard}<div class="card card--outline card--nav"><h3><a href="${escapeHtml(BUILDER_FILE)}">Build a repertoire</a></h3><p>Choose your moves and see how each one scores at your rating. Save it here or export it as a PGN.</p></div>
-      <div class="card card--outline card--nav"><h3><a href="openings.html">Compare openings</a></h3><p>See which openings win most at your rating, and what your opponents will play against them.</p></div>
-    </div>`;
+function buildPageScript(entry) {
+  return bundleBrowserEntry(
+    path.join(__dirname, 'browser', entry),
+    `/* Built by src/buildStatic.js from src/browser/${entry}. Edit that file and rebuild. */`
+  );
 }
 
 // Greets a returning visitor with the reviews waiting in their own browser
@@ -578,27 +484,6 @@ function returnPromptHtml(drillFile) {
   return `
         <p class="home-return" id="home-return" hidden></p>
         <script>(function(){try{var deck=JSON.parse(localStorage.getItem('rb.drill.v2'));var now=Date.now();var n=deck.cards.filter(function(c){return c.sm2.dueAt&&new Date(c.sm2.dueAt).getTime()<=now;}).length;if(!n)return;var el=document.getElementById('home-return');el.innerHTML='Welcome back. <a href="${escapeHtml(drillFile)}">'+n+(n===1?' position is':' positions are')+' ready to review &rarr;</a>';el.hidden=false;}catch(e){}})();</script>`;
-}
-
-// Repertoire pack CTA card for the home page (2026-08-19 revenue-path fix:
-// the site-wide top nav already carries a "Repertoire packs" link
-// (render.js's NAV_ORDER), but that is one plain text link among nine,
-// indistinguishable from "ECO index" or "Guides" -- nothing in the
-// homepage's own body content told a visitor a $9 finished pack exists at
-// all. Reuses the exact card--outline/card--nav treatment drillCtaSection
-// above already established (own outline card, own hairline border, no
-// fill), so this stays demoted below the band picker's single
-// accent-filled action rather than competing with it -- see
-// design-standards.md's "one accent-filled action per view" and this
-// file's own comment above bandPickerHtml() naming the picker as that one
-// action. Placed directly after the band picker (indexPage()) since a
-// finished pack is the natural next step once a visitor has seen their
-// band's own repertoire.
-function packsCtaSection() {
-  return `<h2>Want it finished and printable?</h2>
-    <div class="card-grid card-grid--single">
-      <div class="card card--outline card--nav"><h3><a href="${escapeHtml(packsIndexFilename())}">Repertoire packs, $${PRICE_USD} each</a></h3><p>A finished repertoire for your rating: a full PGN, a practice file and a printable study guide. Every move is picked by one published rule. Everything else on this site stays free.</p></div>
-    </div>`;
 }
 
 // The four rating-band pickers as one role=group control with 44px pill
@@ -627,313 +512,22 @@ function bandPickerHtml() {
     </div>`;
 }
 
-// Above-the-fold data strip: for each rating band, the single top-scoring
-// tracked opening at that band, its score, and a fixed-domain micro-bar
-// (45-57%, the observed cross-opening spread -- render.js's
-// --chart-domain-lo/--chart-domain-hi). Full-bleed (render.js's
-// .zone-full-bleed) so it's the first element on the site that reaches the
-// viewport edge, and it puts a real number above the fold on both the
-// 1440x900 and 360x800 viewports design-standards.md requires -- the
-// homepage previously showed no data until the second screenful. Built
-// entirely from contentEntries the caller already has (no extra fetch).
-function dataStripHtml(contentEntries) {
-  if (contentEntries.length === 0) return '';
-  const domainLo = 45;
-  const domainHi = 57;
-  const cols = Object.keys(RATING_BANDS).map((bandName) => {
-    let best = null;
-    for (const entry of contentEntries) {
-      const b = (entry.model.bands || []).find((x) => x.band === bandName);
-      if (b && b.enoughData && b.scoreForSide != null && (!best || b.scoreForSide > best.score)) {
-        best = { slug: entry.openingConfig.slug, name: entry.model.name, score: b.scoreForSide, side: entry.model.side, games: b.games };
-      }
-    }
-    if (!best) {
-      return `<div class="data-strip-col">
-        <span class="data-strip-band">${escapeHtml(bandName)}</span>
-        <span class="data-strip-empty">Not enough data yet</span>
-      </div>`;
-    }
-    const fillPct = Math.max(0, Math.min(100, ((best.score - domainLo) / (domainHi - domainLo)) * 100));
-    return `<div class="data-strip-col">
-      <span class="data-strip-band">${escapeHtml(bandName)}</span>
-      <span class="data-strip-opening"><a href="${escapeHtml(best.slug)}.html">${displayName(best.name)}</a></span>
-      <span class="data-strip-score">${formatPct(best.score)}%<span class="data-strip-meta"> for ${sideName(best.side)}, ${best.games.toLocaleString()} games</span></span>
-      <svg class="data-strip-bar" viewBox="0 0 100 12" preserveAspectRatio="none" role="img" aria-hidden="true"><title>${escapeHtml(best.name)} scores ${formatPct(best.score)}% at ${escapeHtml(bandName)}</title><rect class="data-strip-bar-track" x="0" y="0" width="100" height="12"></rect><rect class="data-strip-bar-fill" x="0" y="0" width="${fillPct}" height="12"></rect></svg>
-    </div>`;
-  }).join('');
-  return `<div class="zone-full-bleed data-strip">
-    <div class="data-strip-inner"><h2 class="data-strip-heading">Top-scoring opening at each rating</h2>${cols}</div>
-  </div>`;
-}
-
-// Board-visibility work -- the homepage hero demo's rating band
-// and color. Matches REPERTOIRE_DEFAULT_BAND/'black' -- the hero shows the
-// same real 1600-1800 data this build's own repertoire.html would show for
-// that band, playing Black (the side actually making the demo's move).
-const HOME_DEMO_BAND = '1600-1800';
-const HOME_DEMO_COLOR = 'black';
-
-/**
- * Extracts the homepage hero demo's build-time data from the SAME
- * repertoireCombos buildRepertoireTree() output writeRepertoirePage() and
- * repertoire.client.js's own baked payload already use (spec section 2.3:
- * "build-time constants ... through the same aggregate path buildStatic.js's
- * indexPage() already uses" -- no new fetch, no bandData.client.js runtime
- * lookup, no chess.js on the build side).
- *
- * Deliberately data-driven rather than hardcoding "e5/c5/e6" as the three
- * pre-authored replies: buildRepertoireTree's color:'black' tree already
- * follows White's single most-played move (root, mover:'white') into the
- * top `breadth` (3) most-played Black replies (root.children) -- exactly
- * "the three pre-authored replies" the spec names (verified against a real
- * build: e5/c5/e6 at 62.5%/42.1%/19.5%/10.3%), without this function needing
- * to hardcode their SAN. If a future rebuild's data shifts (a different
- * White move overtakes 1. e4 at this band), this returns null rather than
- * shipping a hero whose caption no longer matches its hardcoded board
- * position -- see src/browser/homeDemo.client.js's own comment for why the
- * board's start FEN is a literal constant, not derived from this data.
- *
- * @param {Object<string, {tree: Array}>} combos buildRepertoireCombos() output
- * @param {string} [band] Craft-audit item 2: parameterized so this function
- *   can extract the same shape for any of HEADER_BAND_OPTIONS, not only the
- *   original hardcoded 1600-1800 -- see buildHomeDemoDataAllBands() below.
- *   Defaults to HOME_DEMO_BAND, preserving this function's original
- *   single-band call shape for every existing caller/test.
- * @returns {{band: string, openingSan: string, openingPlayedPct: number,
- *   replies: Object<string, {san: string, playedPct: number, score: number}>}|null}
- *   `replies` is keyed by UCI (e.g. "e7e5"), not SAN -- see
- *   src/browser/homeDemo.client.js's own comment for why (no chess.js
- *   client-side, so no SAN generation from a played move either; the board
- *   input handler matches on from/to squares).
- */
-function buildHomeDemoData(combos, band = HOME_DEMO_BAND) {
-  const combo = combos && combos[`${band}|${HOME_DEMO_COLOR}`];
-  const root = combo && Array.isArray(combo.tree) ? combo.tree[0] : null;
-  if (!root || root.uci !== 'e2e4' || !Array.isArray(root.children) || root.children.length === 0) {
-    return null;
-  }
-  const replies = {};
-  for (const child of root.children) {
-    if (child.uci == null || child.san == null || child.playedPct == null || child.winPct == null || child.drawPct == null) continue;
-    // Keyed by UCI, not SAN: src/browser/homeDemo.client.js's board input
-    // handling matches on from/to squares (cm-chessboard's own input event
-    // shape), not on algebraic notation -- see that file's header comment
-    // for why (measured bundle-budget fallback, spec section 2.3: no
-    // chess.js, so no SAN generation client-side either).
-    replies[child.uci] = {
-      san: child.san,
-      playedPct: child.playedPct,
-      // Standard chess-scoring convention (win=1, draw=0.5) -- the same
-      // definition src/processOpenings.js's scoreFor() uses site-wide,
-      // computed here from the already-fetched per-move winPct/drawPct
-      // (this ply-1 candidate breakdown has no separate totals struct of
-      // its own to run scoreFor() against directly).
-      score: Number((child.winPct + child.drawPct / 2).toFixed(1)),
-    };
-  }
-  if (Object.keys(replies).length === 0) return null;
-  return {
-    band,
-    openingSan: root.san,
-    openingPlayedPct: root.playedPct,
-    replies,
-  };
-}
-
-/**
- * Craft-audit item 2: the homepage hero demo used to be permanently locked
- * to 1600-1800 data regardless of the site-wide band control's own state --
- * this computes the SAME extraction as buildHomeDemoData() above for every
- * band the site offers, from the SAME already-fetched `combos` (no new
- * fetch -- every band+color combo buildRepertoireCombos() produces is
- * already present in `combos`, the same object bandPickerHtml()/
- * dataStripHtml() already iterate over the full band set of). A band whose
- * White top move at this band isn't 1. e4 is simply absent from the
- * returned map's own non-null entries (buildHomeDemoData's own data-drift
- * guard, unchanged) -- src/browser/homeDemo.client.js falls back to the
- * default band's data rather than switching to a band with no valid entry.
- *
- * @param {Object<string, {tree: Array}>} combos
- * @returns {Object<string, ReturnType<typeof buildHomeDemoData>>} keyed by
- *   band name; a band with no qualifying 1. e4 line maps to null.
- */
-function buildHomeDemoDataAllBands(combos) {
-  const byBand = {};
-  for (const band of HEADER_BAND_OPTIONS) {
-    byBand[band] = buildHomeDemoData(combos, band);
-  }
-  return byBand;
-}
-
-/**
- * Renders the hero demo's <aside> plus its baked JSON data block and script
- * tag (spec section 2.3). Both are '' when heroDemo is null -- either this
- * particular indexPage() call didn't pass one (most existing tests, and any
- * build where buildHomeDemoData() above declined for the reasons in its own
- * comment), in which case indexPage() falls back to its earlier single-column
- * header with no board, no bundle, and no piece attribution added to the
- * footer.
- *
- * @param {ReturnType<typeof buildHomeDemoData>} heroDemo the DEFAULT band's
- *   data (HOME_DEMO_BAND) -- what the server-rendered markup below shows
- *   before any client JS runs, same progressive-enhancement shape as every
- *   other control on this site.
- * @param {Object<string, ReturnType<typeof buildHomeDemoData>>} [heroDemoAllBands]
- *   Craft-audit item 2: every band's own data (buildHomeDemoDataAllBands()),
- *   baked into the page's JSON payload so src/browser/homeDemo.client.js can
- *   switch the caption/replies/link to whichever band the visitor actually
- *   has persisted, instead of this demo staying locked to `heroDemo.band`
- *   regardless of the site-wide band control. Optional and defaults to just
- *   `heroDemo` itself under its own band key -- every existing caller that
- *   omits this argument keeps rendering a single-band demo exactly as
- *   before, just now also reachable (inertly) if a visitor's persisted band
- *   happens to already match `heroDemo.band`.
- * @returns {{asideHtml: string, dataScriptHtml: string}}
- */
-function homeDemoMarkup(heroDemo, heroDemoAllBands = null) {
-  if (!heroDemo) return { asideHtml: '', dataScriptHtml: '' };
-  const introCaption = `${escapeHtml(heroDemo.band)} plays 1. ${escapeHtml(heroDemo.openingSan)} ${formatPct(heroDemo.openingPlayedPct)}% of the time. Your move.`;
-  const repertoireHref = repertoireFragmentUrl(heroDemo.band, 'black');
-  // sr-only h2 (accessibility pass): this aside was the page's
-  // only section between <h1> and the first visible <h2> ("Start with your
-  // rating band"), and cm-chessboard's Accessibility extension
-  // (node_modules/cm-chessboard/src/extensions/accessibility/Accessibility.js,
-  // hardcoded, not configurable) injects its own <h3 id="hl_form_...">Move
-  // piece</h3> client-side inside #home-demo-board once the widget mounts --
-  // with no h2 ancestor yet, that made Lighthouse's heading-order audit fail
-  // (h1 -> h3, skipping a level) on every page carrying this hero demo.
-  // Reusing the aside's own aria-label text as a visually-hidden real
-  // heading fixes the sequence for real (h1 -> h2 -> h3) without changing
-  // anything visible -- the aria-label itself is left in place too, since
-  // removing it would drop the landmark's accessible name for AT that
-  // doesn't expose heading-derived names for <aside> the same way. The
-  // aria-label/h2 text never needs to change on a band switch: every
-  // non-null byBand entry is, by buildHomeDemoData's own data-drift guard,
-  // ALWAYS a 1. e4 line (a band whose top move isn't e4 is simply absent).
-  const asideHtml = `<aside class="home-demo" aria-label="Try a real reply to 1. ${escapeHtml(heroDemo.openingSan)}">
-        ${spriteDefsHtml()}
-        <h2 class="sr-only">Try a real reply to 1. ${escapeHtml(heroDemo.openingSan)}</h2>
-        <p id="home-demo-caption" class="home-demo-caption" role="status" aria-live="polite">${introCaption}</p>
-        <div id="home-demo-board" class="home-demo-board-mount"></div>
-        <p class="home-demo-actions">
-          <a href="${escapeHtml(repertoireHref)}" id="home-demo-repertoire-link">See the full ${escapeHtml(heroDemo.band)} repertoire &rarr;</a>
-          <button type="button" id="home-demo-reset" class="home-demo-reset">Reset</button>
-        </p>
-      </aside>`;
-  const byBand = heroDemoAllBands || { [heroDemo.band]: { openingSan: heroDemo.openingSan, openingPlayedPct: heroDemo.openingPlayedPct, replies: heroDemo.replies } };
-  const dataScriptHtml = `<script type="application/json" id="home-demo-data">${JSON.stringify({
-    replies: heroDemo.replies, band: heroDemo.band, openingSan: heroDemo.openingSan, openingPlayedPct: heroDemo.openingPlayedPct, byBand,
-  })}</script>
-  <script src="home-demo.js" defer></script>`;
-  return { asideHtml, dataScriptHtml };
-}
-
-// Product decision: the rating-band picker below is the homepage's single
-// primary action -- repertoire lookup is the site's core value prop and
-// existing traffic driver (now a single role=group pill control, not four
-// accent-filled cards competing with
-// unrelated nav cards on the same page -- see bandPickerHtml above). The
-// drill card and openings cards (below) stay demoted to outline cards
-// (card--outline) -- same link targets, lower visual weight; see
-// design-standards.md 4.5's "one primary action per view". Openings cards
-// additionally carry inline WDL data via renderOpeningStatCard. The hero
-// demo's own single action (spec section 2.3's "one-accent-filled-action
-// rule") is a plain text link, never a second filled button -- the band
-// picker above stays the page's only accent-filled control.
-function indexPage(contentEntries = [], drillFile = null, heroDemo = null, heroDemoAllBands = null) {
-  const openingsSection = contentEntries.length > 0
-    ? `<h2 class="section-lead">Openings by real win rate</h2>
-    <p class="repertoire-intro">Scores at the rating picked at the top of the page. A win counts as 1 and a draw as half. <a href="openings.html">See all ${contentEntries.length} openings &rarr;</a></p>
-    <div class="card-grid">
-      ${contentEntries
-        .slice(0, 6)
-        .map((e) => renderOpeningStatCard(e.openingConfig, e.model, 'card--outline', { bandAware: true }))
-        .join('\n      ')}
-    </div>`
-    : '';
-
-  const homeDescription = 'Build a chess opening repertoire from what players at your rating actually play. Real win rates from Lichess games, 1400 to 2000+. Free, no signup.';
-  const homeJsonLdBlock = homeJsonLd({ url: absoluteUrl(''), description: homeDescription });
-
-  const pageHeadHtml = renderPageHead({
-    title: 'Chess repertoire builder for your rating',
-    subtitle: `See what players at your rating actually play and how often it wins, then <a href="${BUILDER_FILE}">build your own repertoire</a>. Every number comes from real Lichess games.`,
+function indexPage(contentEntries = [], drillFile = null) {
+  return renderHomePage({
+    entries: contentEntries,
+    drillFile,
+    returnPrompt: returnPromptHtml(drillFile),
+    nav: STATIC_NAV,
+    legalLinks: LEGAL_LINKS,
+    reportFile: OPENING_REPORT_FILE,
+    builderFile: BUILDER_FILE,
+    repertoireHref: repertoireFragmentUrl,
   });
-  // Board Visibility spec section 2.3's placement: directly under the h1/
-  // subtitle, above "Start with your rating band" -- text in the left
-  // column, board in the right column at >=1024px (see SITE_CSS's
-  // .home-hero-layout), stacked below that. Falls back to the plain
-  // earlier plain header (no grid wrapper) when heroDemo is null.
-  //
-  // Site-audit item 2: startHereSection() (the real username-lookup form)
-  // now renders HERE, inside home-hero-text right after the h1/subtitle --
-  // the literal top of the page, ahead of the demo board in both the
-  // 2-column desktop layout and the stacked mobile one -- rather than its
-  // old position several sections further down. dataStripHtml/the
-  // rating-band picker (both rendered later in this function, unchanged)
-  // are now genuinely secondary content a visitor scrolls past the primary
-  // CTA to reach, not before it.
-  const { asideHtml: homeDemoAsideHtml, dataScriptHtml: homeDemoDataScriptHtml } = homeDemoMarkup(heroDemo, heroDemoAllBands);
-  const heroHtml = homeDemoAsideHtml
-    ? `<div class="home-hero-layout">
-      <div class="home-hero-text">
-        ${pageHeadHtml}${returnPromptHtml(drillFile)}
-        ${startHereSection()}
-      </div>
-      ${homeDemoAsideHtml}
-    </div>`
-    : `${pageHeadHtml}
-    ${startHereSection()}`;
-
-  // Piece attribution (boardSvg.js's Cburnett SVG set, CC BY-SA 3.0) is
-  // required only when the hero demo actually rendered a board -- same
-  // convention every other board-bearing page on this site already
-  // follows (see e.g. src/renderRepertoireExplorer.js's own footer line).
-  const footerCredit = homeDemoAsideHtml
-    ? `Data source: <a href="https://lichess.org/api" rel="noopener noreferrer">lichess.org/api</a>. ${pieceAttributionHtml()}`
-    : 'Data source: <a href="https://lichess.org/api" rel="noopener noreferrer">lichess.org/api</a>.';
-
-  return `<!DOCTYPE html>
-<html lang="en">
-${renderDocumentHead({
-    // Leads with the words visitors search for ("chess repertoire builder").
-    // No " | Repertoire Builder" suffix here: the name is already in it.
-    title: 'Chess Repertoire Builder: Openings by Rating and Win Rate',
-    description: homeDescription,
-    canonical: absoluteUrl(''),
-    jsonLd: homeJsonLdBlock,
-    feedUrl: absoluteUrl('feed.xml'),
-  })}
-<body>
-<div class="page">
-  ${renderHeader(STATIC_NAV, 'home')}
-  <main id="main-content">
-    ${heroHtml}
-
-    ${dataStripHtml(contentEntries)}
-
-    ${toolsSection(drillFile)}
-
-    <h2 id="rating-band">Browse by rating</h2>
-    <p class="repertoire-intro">Pick your rating and color to see what players like you play, move by move.</p>
-    <div class="home-band-picker">${bandPickerHtml()}</div>
-
-    ${openingsSection}
-
-    ${packsCtaSection()}
-  </main>
-  ${renderFooter(footerCredit, LEGAL_LINKS)}
-  ${homeDemoDataScriptHtml}
-</div>
-</body>
-</html>
-`;
 }
 
 function playerLookupPage() {
   const title = pageTitle('Player lookup');
-  const description = 'Look up any Lichess username to see rating history and recent games, fetched live and rendered directly in your browser - no account or token needed.';
+  const description = 'Look up any Lichess username to see rating history and recent games, fetched live and rendered directly in your browser. No account or token needed.';
   const canonical = absoluteUrl('player.html');
   return `<!DOCTYPE html>
 <html lang="en">
@@ -944,7 +538,7 @@ ${renderDocumentHead({ title, description, canonical })}
   <main id="main-content">
     <h1 class="page-title">Player lookup</h1>
     <p class="subtitle">Enter a Lichess username to view rating history and recent games. This runs
-       entirely in your browser, calling Lichess&rsquo;s public API directly - no token
+       entirely in your browser, calling Lichess&rsquo;s public API directly, with no token
        needed and none is used.</p>
     <form id="lookup-form" class="lookup-form">
       <input type="text" id="username" name="username" placeholder="e.g. DrNykterstein" required>
@@ -1278,20 +872,41 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     ? Object.fromEntries(drillDecks.map((d) => [d.slug, `${DRILL_HUB_FILE}#opening=${d.slug}`]))
     : DRILL_PAGES;
 
-  const { written: contentWritten, entries: contentEntries } = await buildContentPages({
+  // T1 family hub pages + T2 ECO volume/browse index pages (Phase 7d):
+  // same rate-limited, cached Explorer endpoint, one request at a time,
+  // ~256 requests total (see src/buildEcoPages.js's own header comment for
+  // the exact budget). Runs before the content pages because the ranking
+  // there covers these families too. Reads openings.js only to find a T0
+  // cross-link by name, never their files. drillPages is
+  // the same DRILL_PAGES map buildContentPages above already uses (site-
+  // audit item 5, 2026-08-26): lets a T1 family hub cross-link its matching
+  // drill, when one exists, by the same exact-name match as its T0 link.
+  const { written: ecoWritten, familyStats } = await buildEcoPages({
+    fetchImpl: cachedFetchImpl,
+    outDir: OUT_DIR,
+    nav: STATIC_NAV,
+    drillPages: DRILL_PAGES,
+  });
+
+  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles } = await buildContentPages({
     fetchImpl: cachedFetchImpl,
     outDir: OUT_DIR,
     nav: STATIC_NAV,
     drillPages: openingDrillPages,
     ecoIndexLink,
     familyIndex: ecoFamilyIndexForLink,
+    familyStats,
+    // Every game at each rating, from the tree above: its root position.
+    bandTotals: Object.fromEntries(Object.keys(RATING_BANDS).map((band) => [band, repertoireCombos[`${band}|white`].totals])),
   });
+  for (const [file, entry] of Object.entries(PAGE_SCRIPTS)) {
+    fs.writeFileSync(path.join(OUT_DIR, file), buildPageScript(entry), 'utf8');
+  }
 
   // Site-audit item 11 -- Compare Openings. Written here, right after
   // contentEntries is available, same "needs the already-fetched opening
   // data" reasoning as ecoIndexLink above. Own bundle (compare-openings.js),
   // not part of buildContentPages()'s own guide/hub bundling.
-  fs.writeFileSync(path.join(OUT_DIR, 'compare-openings.html'), renderCompareOpeningsPage(contentEntries, { nav: STATIC_NAV }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'compare-openings.js'), buildCompareOpeningsBundle(), 'utf8');
 
   // WS-1 (the WS-1 spec section 6.2's binding
@@ -1344,21 +959,6 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   );
   const drillFile = DRILL_HUB_FILE;
 
-  // T1 family hub pages + T2 ECO volume/browse index pages (Phase 7d):
-  // same rate-limited, cached Explorer endpoint, one request at a time,
-  // ~256 requests total (see src/buildEcoPages.js's own header comment for
-  // the exact budget). No dependency on contentWritten -- reads openings.js
-  // only to find a T0 cross-link by name, never their files. drillPages is
-  // the same DRILL_PAGES map buildContentPages above already uses (site-
-  // audit item 5, 2026-08-26): lets a T1 family hub cross-link its matching
-  // drill, when one exists, by the same exact-name match as its T0 link.
-  const { written: ecoWritten } = await buildEcoPages({
-    fetchImpl: cachedFetchImpl,
-    outDir: OUT_DIR,
-    nav: STATIC_NAV,
-    drillPages: DRILL_PAGES,
-  });
-
   // T3: the interactive ECO explorer (Phase 7e) -- zero Explorer API
   // requests (see src/buildEcoExplorer.js's own header comment), reuses the
   // dataset/family index already parsed above for the openings-hub link.
@@ -1401,18 +1001,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     fs.copyFileSync(src, path.join(OUT_DIR, assetFile));
   }
 
-  // Board-visibility work -- reuses the SAME repertoireCombos
-  // this build already fetched for repertoire.html (buildRepertoireCombos()
-  // above), never a second fetch. buildHomeDemoData() returns null if the
-  // data doesn't match the hero's hardcoded board position (its own doc
-  // comment), in which case indexPage() below falls back to its earlier
-  // header with no board/bundle at all.
-  const homeDemoData = buildHomeDemoData(repertoireCombos);
-  const homeDemoDataAllBands = buildHomeDemoDataAllBands(repertoireCombos);
-  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile, homeDemoData, homeDemoDataAllBands), 'utf8');
-  if (homeDemoData) {
-    fs.writeFileSync(path.join(OUT_DIR, 'home-demo.js'), buildHomeDemoBundle(), 'utf8');
-  }
+  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile), 'utf8');
   // player.html itself is now the redirect stub written earlier in this
   // function (spec 3.2) -- playerLookupPage()/buildPlayerLookupBundle()
   // stay exported (test/buildStatic.test.js exercises them directly) but
@@ -1440,6 +1029,8 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   // description rather than describing a dump pipeline this build never ran
   // (see that function's own doc comment).
   const methodologyManifest = aggregatesAvailable(AGGREGATES_DIR) ? loadAggregates({ dir: AGGREGATES_DIR }).manifest : null;
+  const dataDate = methodologyManifest && methodologyManifest.retrievedAt ? methodologyManifest.retrievedAt.slice(0, 10) : null;
+  fs.writeFileSync(path.join(OUT_DIR, 'compare-openings.html'), renderCompareOpeningsPage(contentEntries, { nav: STATIC_NAV, dataDate }), 'utf8');
   fs.writeFileSync(
     path.join(OUT_DIR, 'methodology.html'),
     renderMethodologyPage({ nav: STATIC_NAV, manifest: methodologyManifest, thresholds: MISTAKE_THRESHOLDS, balancedEloWindow: BALANCED_ELO_WINDOW }),
@@ -1477,17 +1068,12 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     fs.copyFileSync(src, path.join(OUT_DIR, assetFile));
   }
 
-  // Self-hosted heading webfont (see FONT_ASSET_FILES above) -- copied into
-  // dist/fonts/ verbatim, matching the /fonts/fraunces-variable.woff2 path
-  // render.js's @font-face and preload <link> both reference.
-  const FONT_OUT_DIR = path.join(OUT_DIR, 'fonts');
-  fs.mkdirSync(FONT_OUT_DIR, { recursive: true });
-  for (const fontFile of FONT_ASSET_FILES) {
-    const src = path.join(ASSETS_DIR, 'fonts', fontFile);
-    if (!fs.existsSync(src)) {
-      throw new Error(`Missing font asset ${src} -- see assets/fonts/ and src/render.js's --font-serif comment.`);
-    }
-    fs.copyFileSync(src, path.join(FONT_OUT_DIR, fontFile));
+  // Share pictures for the pages that have their own (src/socialImages.js).
+  fs.mkdirSync(path.join(OUT_DIR, 'social'), { recursive: true });
+  for (const slug of SOCIAL_IMAGE_SLUGS) {
+    const src = path.join(ASSETS_DIR, socialImageFile(slug));
+    if (!fs.existsSync(src)) throw new Error(`Missing share picture ${src} -- run "node scripts/build-og-image.js".`);
+    fs.copyFileSync(src, path.join(OUT_DIR, socialImageFile(slug)));
   }
   // Custom domain for GitHub Pages. dist/ is gitignored and
   // regenerated fresh on every `npm run build:static` run, and its contents
@@ -1567,6 +1153,10 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     'repertoire.js',
     'eco-explorer.js',
     'compare-openings.js',
+    ...Object.keys(PAGE_SCRIPTS),
+    ...contentFiles,
+    ...SOCIAL_IMAGE_SLUGS.map(socialImageFile),
+    'llms.txt',
     REVERSE_LOOKUP_FILE,
     LINE_INDEX_FILE,
     'CNAME',
@@ -1617,8 +1207,9 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   // on disk -- written last, after the uniqueness/token checks, so a
   // failed build never leaves a stale sitemap pointing at pages that
   // didn't actually get (re)written this run.
-  fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), renderSitemapXml(sitemapFilenames), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, 'sitemap.xml'), renderSitemapXml(sitemapFilenames, dataDate), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'robots.txt'), robotsTxtContent(), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, 'llms.txt'), llmsTxtContent(contentWritten), 'utf8');
 
   // feed.xml: RSS for the content pages that actually get added/updated
   // over time (opening guides +
@@ -1701,9 +1292,8 @@ module.exports = {
   buildDrillHubBundle,
   buildBandHeaderControlBundle,
   buildCompareOpeningsBundle,
-  buildHomeDemoBundle,
-  buildHomeDemoData,
-  buildHomeDemoDataAllBands,
+  buildPageScript,
+  PAGE_SCRIPTS,
   bundleBrowserEntry,
   indexPage,
   playerLookupPage,

@@ -14,19 +14,17 @@
  * design-standards.md's "conform at the interaction layer" rule.
  */
 
-const { escapeHtml, displayName, renderDocumentHead, renderHeader, renderFooter, renderPageHead, wrapTable } = require('./render');
-const { START_BOARD, applyUciMoves } = require('./chessPosition');
-const { SITE_NAME, BUILD_DATE, absoluteUrl, pageTitle } = require('./site');
+const { escapeHtml, displayName, sideName, renderDocumentHead, renderHeader, renderFooter, wrapTable } = require('./render');
+const { SITE_NAME, absoluteUrl, dataSourceHtml, pageTitle } = require('./site');
 const { breadcrumbJsonLd, itemListJsonLd, definedTermSetJsonLd } = require('./structuredData');
-const { pieceAttributionHtml } = require('./boardSvg');
+const { pieceAttributionHtml, spriteDefsHtml } = require('./boardSvg');
+const { OPENING_HERO_CSS, renderOpeningHero } = require('./renderOpeningHero');
 const {
-  renderBoard,
   renderBreadcrumb,
   renderRelated,
   renderBandsTable,
   formatSanLine,
   lichessAnalysisUrl,
-  lichessOpeningUrl,
 } = require('./renderContent');
 const { buildVariationTree, familyHubFilename } = require('./ecoFamilies');
 
@@ -169,12 +167,10 @@ function renderVariationTree(familyEntry) {
  *   family's main line has too few games at every rating band -- see that
  *   call site's own comment for why.
  */
-function renderFamilyHubPage({ familyEntry, bandStats, nav, t0CrossLink = null, drillCrossLink = null, relatedFamilies = [], mainLineSide = familyEntry.mainLineSide, noindex = false, strategy = '' }) {
+function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0CrossLink = null, drillCrossLink = null, relatedFamilies = [], mainLineSide = familyEntry.mainLineSide, noindex = false, strategy = '' }) {
   const { family, mainLine, ecoCodes, lineCount, volumes } = familyEntry;
   const filename = familyHubFilename(familyEntry.slug);
   const primaryVolume = mainLine.eco[0];
-  const board = applyUciMoves(START_BOARD, mainLine.plies.map((p) => p.uci));
-  const flip = mainLineSide === 'black';
   const sanLine = formatSanLine(mainLine.plies);
 
   // Three-tier fallback, same reasoning as src/renderContent.js's
@@ -191,7 +187,7 @@ function renderFamilyHubPage({ familyEntry, bandStats, nav, t0CrossLink = null, 
   // html-validate's 70-char long-title budget even though the DECODED
   // text (what assertPageMetadata below actually checks, and what a
   // browser/search result actually shows) was comfortably under it.
-  let title = pageTitle(`${family} - All Variations and ECO Codes`);
+  let title = pageTitle(`${family}: All Variations and ECO Codes`);
   if (title.length > 70) title = pageTitle(`${family} Variations and ECO Codes`);
   if (title.length > 70) title = pageTitle(family);
 
@@ -235,40 +231,33 @@ function renderFamilyHubPage({ familyEntry, bandStats, nav, t0CrossLink = null, 
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex })}
+${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex, extraCss: OPENING_HERO_CSS })}
 <body>
 <div class="page">
-  ${renderHeader(nav, 'eco')}
+  ${renderHeader(nav, 'eco', { sheet: mainLineSide === 'white' ? 'canary' : 'pink' })}
   <main id="main-content">
-    ${renderPageHead({
+    ${renderOpeningHero({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: `${displayName(family)}: all variations and ECO codes`,
-      subtitle: `${lineCount} named lines across ${ecoCodes.length} ECO code${ecoCodes.length === 1 ? '' : 's'}
-        (${escapeHtml(ecoRangeLabel(ecoCodes))})${volumes.length > 1 ? `, spanning ECO volumes ${volumes.join(', ')}` : ''}.
-        Source: the CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.`,
+      titleHtml: displayName(family),
+      titleNote: 'all variations and ECO codes',
+      plainName: family,
+      line: mainLine.plies,
+      side: mainLineSide,
+      bands: noindex ? [] : bandStats.bands,
+      introHtml: `<p>${lineCount} named lines, ECO ${escapeHtml(ecoRangeLabel(ecoCodes))}.${noindex ? '' : ' The scores are for the main line shown here.'}</p>`,
+      actionsHtml: t0CrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(t0CrossLink.href)}">Its replies and common mistakes</a>` : '',
+      captionHtml: `<a href="${lichessAnalysisUrl(mainLine.plies)}" rel="noopener noreferrer">Open on Lichess</a>`,
     })}
 
     <h2>The idea</h2>
     <p>${displayName(strategy)}</p>
 
-    <h2>The main line</h2>
-    <figure class="board-figure">
-      ${renderBoard(board, { flip, label: `Position after ${sanLine}` })}
-      <figcaption>Position after ${escapeHtml(sanLine)} (${escapeHtml(mainLine.eco)}).
-        <a href="${lichessAnalysisUrl(mainLine.plies)}" rel="noopener noreferrer">Open this line on Lichess &rarr;</a> &middot;
-        <a href="${lichessOpeningUrl(mainLine.name)}" rel="noopener noreferrer">${displayName(mainLine.name)} on Lichess</a>
-      </figcaption>
-    </figure>
-
     <h2>How the main line scores at your rating</h2>
-    <p>Real Lichess win rates for ${escapeHtml(sanLine)}, playing as ${escapeHtml(mainLineSide)}: the family&rsquo;s
-       ${ecoCodes.length > 1 || lineCount > 1 ? 'other variations are not separately tracked for win rate yet, ' : ''}main line only.</p>
+    <p>Results after ${escapeHtml(sanLine)}, for ${sideName(mainLineSide)}. The other variations are listed below with their moves, but we don&rsquo;t track their results.</p>
     ${renderBandsTable({ side: mainLineSide, bands: bandStats.bands })}
 
     <h2>All ${lineCount} named variations</h2>
-    <p class="repertoire-intro">Every named line in the ${displayName(family)} family, from the CC0-licensed ECO
-       classification: not separately tracked for win rate, but every ECO code and move sequence is real,
-       sourced data.</p>
+    <p class="repertoire-intro">Names and codes from the free <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.</p>
     ${renderVariationTree(familyEntry)}
 
     <h2>Browse more</h2>
@@ -276,7 +265,9 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd,
        <a href="${ECO_INDEX_FILE}">All ECO families &rarr;</a> &middot;
        <a href="${ECO_EXPLORER_FILE}">Search and play every line in the interactive explorer &rarr;</a></p>${relatedHtml}
   </main>
-  ${renderFooter(`Aggregate data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a> (main line only, retrieved ${BUILD_DATE}) and the CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a> (all variations). ${pieceAttributionHtml()}`, ECO_LEGAL_LINKS)}
+  ${renderFooter(`${dataSourceHtml(dataDate)} Names and codes from the CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">Lichess opening names</a>. ${pieceAttributionHtml()}`, ECO_LEGAL_LINKS)}
+  ${spriteDefsHtml()}
+  <script src="play.js" defer></script>
 </div>
 </body>
 </html>
@@ -386,7 +377,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
 function renderEcoIndexPage({ pageFamilies, pageNum, totalPages, stats, nav }) {
   const filename = ecoIndexPageFilename(pageNum);
   const title = pageNum === 1
-    ? pageTitle('Chess Opening Explorer - All 500 ECO Codes')
+    ? pageTitle('Chess Opening Explorer: All 500 ECO Codes')
     : pageTitle(`Chess Opening Families, Page ${pageNum} of ${totalPages}`);
   const description = pageNum === 1
     ? `Browse all ${stats.totalFamilies} named chess opening families across all 500 ECO codes, from the standard Encyclopaedia of Chess Openings classification.`

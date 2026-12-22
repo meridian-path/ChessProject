@@ -59,7 +59,7 @@ const {
   renderPackDetailPage,
 } = require('./renderPackPages');
 const { SITE_NAME, SITE_ORIGIN } = require('./site');
-const { AGGREGATES_DIR, actualPoolSpeeds } = require('./explorerSource');
+const { AGGREGATES_DIR, actualPoolSpeeds, countedOn } = require('./explorerSource');
 const { assertPageMetadata, extractTitle, extractDescription } = require('./buildContent');
 
 const OUT_DIR = path.join(__dirname, '..', 'dist');
@@ -188,7 +188,7 @@ async function buildPackPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, legalL
   const packsOutDir = path.join(outDir, 'repertoire-packs');
   fs.mkdirSync(packsOutDir, { recursive: true });
 
-  const retrieved = new Date().toISOString().slice(0, 10);
+  const retrieved = countedOn(aggregatesDir) || new Date().toISOString().slice(0, 10);
   const packs = [];
   for (const def of PACK_CATALOGUE) {
     // eslint-disable-next-line no-await-in-loop -- serial by design, same as every other Explorer-backed builder in this codebase (see src/buildEcoPages.js's header comment)

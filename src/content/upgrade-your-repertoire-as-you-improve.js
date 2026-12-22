@@ -21,7 +21,7 @@ const SLUG = 'upgrade-your-repertoire-as-you-improve';
 
 const meta = {
   slug: SLUG,
-  title: 'How to Upgrade Your Repertoire as You Improve',
+  title: 'How to upgrade your repertoire as you improve',
   description: 'Should you change openings as your rating climbs? Usually not. See what scores best from 1400 to 2000+, and what to add at each step instead.',
   targetQuery: 'should I change my opening repertoire as I improve',
   related: [],

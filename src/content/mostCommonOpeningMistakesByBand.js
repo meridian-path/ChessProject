@@ -59,7 +59,7 @@ function createPage(band) {
 
   const meta = {
     slug,
-    title: `The Most Common Opening Mistakes at ${band}`,
+    title: `The most common opening mistakes at ${band}`,
     description: `The popular opening moves that score worst at ${band}, from real Lichess games in 12 openings.`,
     targetQuery: `most common opening mistakes at ${band}`,
     related: [],

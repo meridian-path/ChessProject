@@ -34,7 +34,8 @@
 
 const { escapeHtml, displayName, renderDocumentHead, renderHeader, renderFooter } = require('./render');
 const { renderBreadcrumb } = require('./renderContent');
-const { SITE_NAME, BUILD_DATE, absoluteUrl } = require('./site');
+const { SITE_NAME, absoluteUrl, dataSourceHtml } = require('./site');
+const { MATCHUPS, matchupFile } = require('./matchups');
 const { breadcrumbJsonLd } = require('./structuredData');
 const { renderComparisonTable } = require('./compareOpeningsShared');
 
@@ -48,7 +49,7 @@ const DEFAULT_BAND = '1600-1800';
  * @param {object} opts
  * @param {object} opts.nav
  */
-function renderCompareOpeningsPage(entries, { nav }) {
+function renderCompareOpeningsPage(entries, { nav, dataDate = null }) {
   const title = `Compare Openings, Side by Side | ${SITE_NAME}`;
   const description = 'Pick any two tracked openings and a rating band to compare real win rate, sample size, and confidence interval side by side.';
   const canonical = absoluteUrl('compare-openings.html');
@@ -87,11 +88,12 @@ function renderCompareOpeningsPage(entries, { nav }) {
 ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(breadcrumbItems) })}
 <body>
 <div class="page">
-  ${renderHeader(nav, 'compare')}
+  ${renderHeader(nav, 'compare', { sheet: 'canary' })}
   <main id="main-content">
+    <section class="sheet sheet--canary">
     ${renderBreadcrumb(breadcrumbItems)}
     <h1 class="page-title">Compare two openings</h1>
-    <p class="subtitle">Pick any two openings this site tracks to see their real games, score, and confidence interval side by side at your rating band. Change the rating band from the picker in the header above.</p>
+    <p class="subtitle">Pick two and see which one scores better at your rating. Change the rating at the top of the page.</p>
 
     <div class="compare-picker" data-compare-app>
       <label class="compare-picker-field">
@@ -103,16 +105,19 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
         <select id="compare-opening-b" data-compare-select-b>${optionsHtml(defaultB.slug)}</select>
       </label>
     </div>
+    </section>
 
-    <div id="compare-results" data-compare-results>${resultsHtml}</div>
+    <div id="compare-results" class="compare-fits" data-compare-results>${resultsHtml}</div>
 
     <h2>How to read this</h2>
-    <p>&ldquo;Score for its own side&rdquo; uses standard chess scoring (a win counts 1, a draw counts 0.5) as a percentage, computed from real Lichess games at the selected rating band. The &plusmn; figure is a 95% confidence interval - a wide one next to a small games count means treat the number cautiously, not as a precise measurement. &ldquo;Balanced&rdquo; (shown when available) restricts to games between similarly-rated opponents (rating gap &le;50), removing the biggest confound in a raw comparison like this: players who choose one opening are not the same players who choose another.</p>
+    <p>Score is wins plus half the draws, for the side that plays the opening. The &plusmn; figure is the margin of error: if two scores are closer than that, treat them as level. &ldquo;Balanced&rdquo; counts only games between players within 50 points of each other.</p>
+    <p>People who choose one opening are not the same players who choose another, so a small gap says little about which is better for you.</p>
 
-    <h2>Go deeper</h2>
-    <p>See any opening&rsquo;s own page for its full band-by-band breakdown and recent games, or the <a href="openings.html">full openings comparison &rarr;</a> to see every tracked opening ranked at once.</p>
+    <h2>Comparisons with the reasons spelled out</h2>
+    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}</ul>
+    <p class="footnote"><a href="openings.html">All openings ranked by win rate</a></p>
   </main>
-  ${renderFooter(`Aggregate data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>, retrieved ${BUILD_DATE}.`, CONTENT_LEGAL_LINKS)}
+  ${renderFooter(`${dataSourceHtml(dataDate)}`, CONTENT_LEGAL_LINKS)}
 </div>
 ${dataScriptHtml}
 </body>

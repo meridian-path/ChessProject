@@ -53,7 +53,7 @@ const SLUG = 'how-many-chess-openings-should-you-learn';
 
 const meta = {
   slug: SLUG,
-  title: 'How Many Chess Openings Should You Learn?',
+  title: 'How many chess openings should you learn?',
   description: "More openings won't make you better. Three or four openings is plenty. Here is which ones you need and when to add another.",
   targetQuery: 'how many chess openings should you learn',
   related: [],

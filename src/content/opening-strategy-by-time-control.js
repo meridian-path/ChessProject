@@ -21,7 +21,7 @@ const SLUG = 'opening-strategy-by-time-control';
 
 const meta = {
   slug: SLUG,
-  title: 'Blitz vs. Classical Opening Strategy',
+  title: 'Blitz vs. classical opening strategy',
   description: 'Should you play different openings in blitz and classical? Mostly no. What changes is how you prepare. Here is what to do for each time control.',
   targetQuery: 'blitz chess openings vs classical strategy',
   related: ['london-system', 'scandinavian-defense', 'caro-kann-defense'],

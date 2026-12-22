@@ -18,7 +18,7 @@ const SLUG = 'opening-principles-by-win-rate';
 
 const meta = {
   slug: SLUG,
-  title: 'Opening Principles, by Win Rate',
+  title: 'Opening principles, by win rate',
   description: 'Develop, fight for the center, castle early. Do moves that follow the classic opening advice really score better? We checked it in real Lichess games.',
   targetQuery: 'opening principles win rate',
   related: [],

@@ -69,6 +69,11 @@ function readSpriteInner() {
   return cachedSpriteInner;
 }
 
+// Dark squares are ruled with diagonal lines, the way printed chess books
+// have always set them. Lives beside the piece sprite because every page
+// that shows a board already carries that block once.
+const HATCH_PATTERN = '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="diagram-paper" d="M0 0h6v6H0z"/><path class="hatch-line" d="M0 0v6"/></pattern></defs>';
+
 /**
  * Returns the hidden, page-level sprite-definitions block. A caller
  * includes this HTML fragment exactly ONCE per page (anywhere inside
@@ -84,7 +89,7 @@ function spriteDefsHtml() {
   // position:absolute;width:0;height:0;overflow:hidden rule this used to
   // set inline -- moved to a class so no page ships a style="..." attribute
   // (html-validate's no-inline-style rule), with byte-identical CSS applied.
-  return `<div id="${SPRITE_WRAPPER_ID}" class="sprite-defs-hidden" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg">${readSpriteInner()}</svg></div>`;
+  return `<div id="${SPRITE_WRAPPER_ID}" class="sprite-defs-hidden" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg">${readSpriteInner()}${HATCH_PATTERN}</svg></div>`;
 }
 
 function escapeAttr(str) {

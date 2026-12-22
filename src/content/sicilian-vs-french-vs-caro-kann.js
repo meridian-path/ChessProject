@@ -4,7 +4,7 @@ const SLUG = 'sicilian-vs-french-vs-caro-kann';
 
 const meta = {
   slug: SLUG,
-  title: 'Sicilian vs. French vs. Caro-Kann, Compared',
+  title: 'Sicilian vs. French vs. Caro-Kann, compared',
   description: 'Sicilian, French or Caro-Kann? How each one scores for Black at your rating, and which suits the way you like to play against 1.e4.',
   targetQuery: 'sicilian vs french vs caro-kann',
   related: ['sicilian-defense', 'french-defense', 'caro-kann-defense'],
@@ -59,6 +59,7 @@ function render(ctx) {
 
     <h2>What to do next</h2>
     <p>Try one from the board for a few minutes and see which feels natural: <a href="drill.html#opening=sicilian-defense">Sicilian &rarr;</a> <a href="drill.html#opening=french-defense">French &rarr;</a> <a href="drill.html#opening=caro-kann-defense">Caro-Kann &rarr;</a></p>
+    <p>Down to two? Compare them one against the other: <a href="caro-kann-vs-french-defense.html">Caro-Kann or French</a>, <a href="caro-kann-vs-sicilian-defense.html">Caro-Kann or Sicilian</a>, <a href="french-defense-vs-sicilian-defense.html">French or Sicilian</a>.</p>
   `;
 }
 

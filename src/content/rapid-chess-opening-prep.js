@@ -32,7 +32,7 @@ const SLUG = 'rapid-chess-opening-prep';
 
 const meta = {
   slug: SLUG,
-  title: 'Rapid Chess Opening Prep',
+  title: 'Rapid chess opening prep',
   description: 'How much opening prep do you need for rapid chess? The first 5 to 8 moves and one plan. Here is a simple routine and good openings to use it on.',
   targetQuery: 'opening preparation for rapid chess',
   related: ['london-system', 'italian-game', 'caro-kann-defense'],

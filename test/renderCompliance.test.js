@@ -62,7 +62,7 @@ test('render404Page uses the shared header/nav/footer shell, is marked noindex, 
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /<title>Page not found \| Repertoire Builder<\/title>/);
   assert.match(html, /<meta name="robots" content="noindex">/);
-  assert.match(html, /class="site-header"/);
+  assert.match(html, /class="site-header /);
   assert.match(html, /class="site-footer"/);
   assert.match(html, /href="\/">Home<\/a>/);
   assert.match(html, /href="openings\.html">Openings index<\/a>/);

@@ -86,14 +86,16 @@ function renderDrillHubPage({ nav, legalLinks, deckSlugs = [] }) {
 ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: DRILL_CSS })}
 <body>
 <div class="page page--wide">
-  ${renderHeader(nav, 'drill')}
+  ${renderHeader(nav, 'drill', { sheet: 'canary' })}
   ${spriteDefsHtml()}
   <main id="main-content">
+    <section class="sheet sheet--canary">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Practice an opening',
       subtitle: 'Pick an opening and play it from the board. You get the opening&rsquo;s own moves first, then the replies you will actually face at your rating. Positions you miss come back sooner.',
     })}
+    </section>
 
     <noscript>
       <p class="empty-note">This drill needs JavaScript: your deck is saved only in your own browser, so there is nothing to fetch or personalize without it. Every opening&rsquo;s full lines are still readable, no script required, at <a href="drill-reference.html">the drill reference page</a>.</p>
@@ -216,7 +218,7 @@ function renderReferenceBandSection(bandEntry) {
  */
 function renderDrillReferencePage({ nav, legalLinks }) {
   const title = pageTitle('Drill reference');
-  const description = 'Full opening lines by rating band, with real Lichess win rates on every move - the answers for the opening drill, listed here so a drill attempt is never spoiled.';
+  const description = 'Full opening lines by rating band, with real Lichess win rates on every move. These are the answers for the opening drill, listed here so a drill attempt is never spoiled.';
   const canonical = absoluteUrl('drill-reference.html');
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
@@ -252,7 +254,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd 
       <p><a href="drill.html">Back to the opening drill &rarr;</a></p>
     </section>
   </main>
-  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage) - see the privacy policy.', legalLinks)}
+  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage). See the privacy policy.', legalLinks)}
 </div>
 </body>
 </html>

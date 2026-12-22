@@ -18,7 +18,7 @@ const SLUG = 'how-to-build-your-opening-repertoire';
 
 const meta = {
   slug: SLUG,
-  title: 'How to Build Your Opening Repertoire',
+  title: 'How to build your opening repertoire',
   description: 'Build a chess opening repertoire in five steps: pick four openings, check they win at your rating, practice them, and fix what goes wrong.',
   targetQuery: 'how to build an opening repertoire',
   related: ['italian-game', 'caro-kann-defense'],

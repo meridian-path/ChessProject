@@ -196,7 +196,7 @@ function pdfStylesheet(fontDataUri) {
       background: var(--color-bg);
       margin: 0;
     }
-    h1, h2, h3 { font-family: var(--font-serif); color: var(--color-accent-dark); margin: 0 0 8px; }
+    h1, h2, h3 { font-family: 'Fraunces Variable', Georgia, serif; color: var(--color-accent-dark); margin: 0 0 8px; }
     .page { page-break-after: always; padding: 32px 40px; min-height: 90vh; }
     .page:last-child { page-break-after: auto; }
     .cover h1 { font-size: 32px; }
@@ -210,7 +210,7 @@ function pdfStylesheet(fontDataUri) {
     .board-sq--light { background: var(--color-board-light); }
     .board-sq--dark { background: var(--color-board-dark); }
     .board-piece { width: 36px; height: 36px; }
-    .branch-move { font-family: var(--font-serif); font-size: 20px; margin: 16px 0 6px; }
+    .branch-move { font-family: 'Fraunces Variable', Georgia, serif; font-size: 20px; margin: 16px 0 6px; }
     .wdl-bar { width: 300px; height: 14px; display: block; margin: 6px 0; }
     .justification { font-size: 13px; max-width: 60ch; }
     table.appendix { border-collapse: collapse; font-size: 11px; width: 100%; }

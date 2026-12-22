@@ -13,7 +13,7 @@ const SLUG = 'how-to-beat-the-london-system';
 
 const meta = {
   slug: SLUG,
-  title: 'How to Beat the London System',
+  title: 'How to beat the London System',
   description: "How to beat the London System as Black: the replies to 1.d4 d5 2.Bf4 that score best in real club games, with the position to aim for.",
   targetQuery: 'how to beat the london system',
   related: ['london-system', 'queens-gambit'],

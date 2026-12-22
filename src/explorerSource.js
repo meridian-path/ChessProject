@@ -69,6 +69,13 @@ function aggregatesAvailable(dir = AGGREGATES_DIR) {
   return fs.existsSync(path.join(dir, 'manifest.json')) && fs.existsSync(path.join(dir, 'root.json'));
 }
 
+/** ISO day the counted games in `dir` were counted, or null when there are none. */
+function countedOn(dir = AGGREGATES_DIR) {
+  if (!aggregatesAvailable(dir)) return null;
+  const { retrievedAt } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  return retrievedAt ? retrievedAt.slice(0, 10) : null;
+}
+
 /**
  * loadAggregates() is a real fs read + JSON.parse of (potentially) several
  * files -- cached per directory so a build that calls fetchMoves() dozens
@@ -200,6 +207,7 @@ function poolDisclosure(speeds) {
 module.exports = {
   fetchMoves,
   aggregatesAvailable,
+  countedOn,
   actualPoolSpeeds,
   poolDisclosure,
   AGGREGATES_DIR,

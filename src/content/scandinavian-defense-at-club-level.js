@@ -4,7 +4,7 @@ const SLUG = 'scandinavian-defense-at-club-level';
 
 const meta = {
   slug: SLUG,
-  title: 'The Scandinavian Defense at Club Level',
+  title: 'The Scandinavian Defense at club level',
   description: 'Is the Scandinavian Defense any good at club level? See how 1...d5 really scores for Black from 1400 to 2000+, and what White plays against it.',
   targetQuery: 'scandinavian defense at club level',
   related: ['scandinavian-defense', 'caro-kann-defense', 'french-defense'],

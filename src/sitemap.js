@@ -8,7 +8,7 @@
  * strings to disk.
  */
 
-const { absoluteUrl, BUILD_DATE } = require('./site');
+const { absoluteUrl, lastChanged } = require('./site');
 const { escapeHtml } = require('./render');
 const { RATING_BANDS } = require('./processRepertoire');
 
@@ -66,12 +66,12 @@ const REDIRECT_STUBS = new Set([
  * @returns {Array<{file:string, loc:string, lastmod:string}>} sorted by
  *   filename, for deterministic output.
  */
-function buildSitemapEntries(files) {
+function buildSitemapEntries(files, dataDate = null) {
   return files
     .filter((f) => f.endsWith('.html') && f !== '404.html' && !REDIRECT_STUBS.has(f))
     .slice()
     .sort()
-    .map((f) => ({ file: f, loc: sitemapUrlFor(f), lastmod: BUILD_DATE }));
+    .map((f) => ({ file: f, loc: sitemapUrlFor(f), lastmod: lastChanged(dataDate) }));
 }
 
 /**
@@ -80,8 +80,8 @@ function buildSitemapEntries(files) {
  *   schema). No priority/changefreq -- Google ignores both, so omitting
  *   them avoids shipping meaningless noise.
  */
-function renderSitemapXml(files) {
-  const entries = buildSitemapEntries(files);
+function renderSitemapXml(files, dataDate = null) {
+  const entries = buildSitemapEntries(files, dataDate);
   const urls = entries
     .map((e) => `  <url>\n    <loc>${escapeHtml(e.loc)}</loc>\n    <lastmod>${e.lastmod}</lastmod>\n  </url>`)
     .join('\n');

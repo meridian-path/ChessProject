@@ -19,7 +19,7 @@ const SLUG = 'aggressive-vs-positional-openings';
 
 const meta = {
   slug: SLUG,
-  title: 'Aggressive vs. Positional Openings',
+  title: 'Aggressive vs. positional openings',
   description: 'Do you like attacking or building slowly? See which chess openings suit each style, and how often each one really ends in a draw.',
   targetQuery: 'aggressive chess openings by rating',
   related: ['sicilian-defense', 'caro-kann-defense', 'kings-indian-defense'],
@@ -60,7 +60,7 @@ function render(ctx) {
       // Never silently drop a tracked opening for insufficient band data --
       // same "still show a row, honest n/a" convention as
       // bestOpeningsByRatingBand.js's `unranked` handling and
-      // renderOpeningsHub's own excluded-row test.
+      // the ranking page's own list of unranked openings.
       const enoughData = Boolean(b && b.enoughData);
       return {
         slug: openingConfig.slug,

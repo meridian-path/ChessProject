@@ -181,14 +181,8 @@ const OPENING_REPORT_CSS = `
   }
   .watch-list li:last-child { border-bottom: none; }
 
-  .data-handling {
-    background: var(--color-surface-alt);
-    border-radius: var(--radius-md);
-    padding: var(--space-4) var(--space-5);
-    margin: var(--space-6) 0;
-    font: var(--type-compact);
-    letter-spacing: var(--type-compact-tracking);
-  }
+  .data-handling { border-top: 2px solid var(--color-text); padding-top: var(--space-4); margin: var(--space-8) 0 0; }
+  .data-handling h2 { margin-top: 0; }
 
   @media (max-width: 767px) {
     .leak-row { grid-template-columns: auto 1fr; }
@@ -229,7 +223,6 @@ const OPENING_REPORT_CSS = `
     flex-direction: column;
     gap: var(--space-1);
     font-size: var(--text-sm);
-    color: var(--color-muted);
     flex: 0 1 auto;
     width: 220px;
     max-width: 100%;
@@ -257,8 +250,9 @@ function renderOpeningReportPage({ nav, legalLinks = OPENING_REPORT_LEGAL_LINKS 
 ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_REPORT_CSS })}
 <body>
 <div class="page">
-  ${renderHeader(nav, 'player')}
-  <main class="prose" id="main-content">
+  ${renderHeader(nav, 'player', { sheet: 'canary' })}
+  <main id="main-content">
+    <section class="sheet sheet--canary">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Find your five biggest opening leaks',
@@ -279,6 +273,9 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
       </label>
       <button type="submit">Get my report</button>
     </form>
+    </section>
+
+    <div class="prose">
 
     <noscript>
       <p class="status-message status-message--error">This report needs JavaScript: it fetches your games directly from
@@ -293,25 +290,13 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
 
     <section class="data-handling">
       <h2>How this works</h2>
-      <p>Your games are fetched by your own browser, directly from Lichess&rsquo;s or Chess.com&rsquo;s public API (whichever
-        platform you pick above). Nothing is ever sent to ${escapeHtml(SITE_NAME)}&rsquo;s servers, because this site has no
-        servers that could receive it. Your report is stored only in your browser&rsquo;s local storage, and only if you
-        choose to save it. A "leak" here means: at a position you&rsquo;ve reached at least three times, the move you
-        usually play scores measurably worse, across hundreds of thousands of games at your rating band, than the
-        move your band&rsquo;s own data recommends. Your own games only tell us how often you reach a position and which
-        move you pick. The band data, not your own small sample, tells us what that move actually scores. Example: a
-        player who reaches the position after 1.e4 e5 2.Nf3 Nc6 and answers 3.Bc4 twenty-five times might be shown
-        that 3.Bb5 scores several points per 100 games better among their rating band, worth roughly a full point of
-        rating over a season of play at that frequency.</p>
-      <p>We fetch up to 300 of your most recent rated blitz and rapid games and look only at the first 24 half-moves
-        of each, since we&rsquo;re identifying openings, not analysing whole games. On Lichess that&rsquo;s one streamed request
-        (about 15 seconds, per Lichess&rsquo;s own published rate limit for this endpoint); on Chess.com, which publishes
-        games in monthly archives rather than one combined feed, we walk backward from your most recent month, one
-        request per month, stopping once we reach 300 games or 12 months back, whichever comes first. Coverage is
-        bounded: our band dataset only reaches as deep as real games commonly go before branching out, so some of
-        your games will have no comparison available. That&rsquo;s shown honestly, not hidden.</p>
+      <p>Your browser fetches your games straight from Lichess or Chess.com and works out the report itself. We never see your games. The report is kept in your browser, and only if you save it.</p>
+      <p>A leak is a position you have reached at least three times where your usual move scores worse than the best move at your rating. The gap has to be larger than chance would explain. Your own games only tell us how often you get there and what you play. How well a move scores comes from hundreds of thousands of other games at your rating.</p>
+      <p>Say you have met 1.e4 e5 2.Nf3 Nc6 twenty-five times and always play 3.Bc4. If 3.Bb5 scores several points per 100 games better at your rating, the report shows you that gap and roughly what it costs you over a season.</p>
+      <p>We read up to 300 of your recent rated blitz and rapid games, and only the first 12 moves of each. Lichess takes about 15 seconds. Chess.com hands games out a month at a time, so we go back up to a year. Positions that few people reach have nothing to compare with, so some of your games won&rsquo;t count.</p>
       <p class="report-provenance">Rating history and recent games (below your report) are Lichess-only for now.</p>
     </section>
+    </div>
   </main>
   ${renderFooter(`Data source: <a href="https://lichess.org/api" rel="noopener noreferrer">lichess.org/api</a>, called directly from your browser. ${escapeHtml(SITE_NAME)} never sees your games. ${pieceAttributionHtml()}`, legalLinks)}
 </div>

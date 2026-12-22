@@ -25,7 +25,7 @@ const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamili
 const { FAMILY_STRATEGY, VOLUME_STRATEGY, assertFamilyStrategyComplete } = require('./ecoFamilyStrategy');
 const { buildFamilyBandStats } = require('./processEcoFamilies');
 const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
-const { fetchMoves, AGGREGATES_DIR } = require('./explorerSource');
+const { fetchMoves, AGGREGATES_DIR, countedOn } = require('./explorerSource');
 const { OPENINGS } = require('./openings');
 const {
   VOLUME_LABELS,
@@ -203,6 +203,8 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
   assertFamilyStrategyComplete(t1.map((f) => f.slug), Object.keys(VOLUME_LABELS));
 
   const written = [];
+  const familyStats = [];
+  const dataDate = countedOn(aggregatesDir);
 
   // --- T1: family hub pages ---------------------------------------------
   for (const familyEntry of t1) {
@@ -226,10 +228,11 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
     // which is the right call too: no data was even attempted.
     const noindex = bandStats.bands.every((b) => !b.enoughData);
     const strategy = FAMILY_STRATEGY[familyEntry.slug];
-    const html = renderFamilyHubPage({ familyEntry, bandStats, nav, t0CrossLink, drillCrossLink, relatedFamilies, mainLineSide, noindex, strategy });
+    const html = renderFamilyHubPage({ dataDate, familyEntry, bandStats, nav, t0CrossLink, drillCrossLink, relatedFamilies, mainLineSide, noindex, strategy });
     const file = familyHubFilename(familyEntry.slug);
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: familyEntry.slug, title: extractTitle(html), description: extractDescription(html), noindex });
+    familyStats.push({ slug: familyEntry.slug, family: familyEntry.family, side: mainLineSide, eco: familyEntry.mainLine.eco, line: familyEntry.mainLine.plies, bands: bandStats.bands, href: file });
   }
 
   // --- T2: ECO volume index pages (A-E) -----------------------------------
@@ -255,7 +258,7 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
 
   assertPageMetadata(written);
 
-  return { written, familyIndex, t1, stats };
+  return { written, familyIndex, t1, stats, familyStats };
 }
 
 module.exports = {

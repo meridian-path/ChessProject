@@ -6,7 +6,7 @@ const SLUG = 'best-chess-openings-for-beginners';
 
 const meta = {
   slug: SLUG,
-  title: 'Best Chess Openings for Beginners, by Win Rate',
+  title: 'Best chess openings for beginners, by win rate',
   description: 'Which chess openings win most for newer players? 12 openings ranked by real results at 1400-1600 on Lichess, for White and for Black.',
   targetQuery: 'best chess openings for beginners',
   related: [],
@@ -34,7 +34,7 @@ function render(ctx) {
   // from `ranked` alone used to silently drop an under-sampled opening from
   // this table while the heading kept claiming the true total -- the same
   // production bug (King's Indian Defense, real 1400-1600 games under the
-  // threshold) already fixed in renderOpeningsHub for openings.html. Fix:
+  // threshold) already fixed for openings.html. Fix:
   // every entry gets a row -- ranked entries first, in rank order, then any
   // entry rankOpeningsByScore left out, in declaration order -- with an
   // honestly empty rank cell and an 'n/a' score rather than disappearing.

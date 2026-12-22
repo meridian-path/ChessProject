@@ -46,7 +46,7 @@ function createPage(side, band) {
 
   const meta = {
     slug,
-    title: `Best ${label} Openings at ${band}, by Win Rate`,
+    title: `Best openings for ${label} at ${band}, by win rate`,
     description: `The ${side}-side openings this site tracks, ranked by measured score at ${band}, with the sample size for every number shown.`,
     targetQuery: `best openings for ${band} as ${side}`,
     related: [],

@@ -89,49 +89,19 @@ test('renderDocumentHead renders an intra-word apostrophe in <title> as the typo
   assert.doesNotMatch(html, /<title>[^<]*Queen's/);
 });
 
-// Regression coverage: the self-hosted Fraunces
-// heading webfont must stay scoped to headings only, self-hosted (never a
-// Google Fonts link), and preloaded -- these are all easy to silently
-// regress in a large inline-CSS template literal with no other test
-// touching it.
-
-test('--font-serif leads with the self-hosted Fraunces Variable face and still falls back to a real serif stack', () => {
-  const value = DESIGN_TOKENS['--font-serif'];
-  assert.ok(value.startsWith('"Fraunces Variable"'), 'Fraunces Variable must be the first choice in --font-serif');
-  assert.match(value, /serif"?,?\s*$|serif$/i, '--font-serif must still end in a generic serif fallback');
-  assert.doesNotMatch(value, /fonts\.googleapis\.com|fonts\.gstatic\.com/, '--font-serif must never reference Google Fonts directly');
-});
-
-test('SITE_CSS declares an @font-face for Fraunces Variable, self-hosted with font-display: swap', () => {
-  assert.match(SITE_CSS, /@font-face\s*\{[^}]*font-family:\s*'Fraunces Variable'/);
-  assert.match(SITE_CSS, /@font-face\s*\{[^}]*font-display:\s*swap/);
-  assert.match(SITE_CSS, /src:\s*url\('\/fonts\/fraunces-variable\.woff2'\)/, 'the font must be served from this site, not a third party');
-  assert.doesNotMatch(SITE_CSS, /fonts\.googleapis\.com|fonts\.gstatic\.com/, 'SITE_CSS must never link Google Fonts directly');
-});
-
-test('SITE_CSS keeps --font-serif on headings (h1/h2/h3) only, and off body/UI/data elements', () => {
-  assert.match(SITE_CSS, /h1,\s*h2,\s*h3\s*\{[^}]*font-family:\s*var\(--font-serif\)/, 'headings must use the display face');
-
-  // Non-heading elements that used to (or could accidentally) share
-  // --font-serif: chess move chips (UI), stat numerals (data), and prose
-  // blockquotes (body copy) must all stay on --font-sans so reading/data
-  // legibility can't regress when the display face is swapped in.
-  const moveChipRule = SITE_CSS.match(/\.move-chip\s*\{[^}]*\}/);
-  const statValueRule = SITE_CSS.match(/\.stat-value\s*\{[^}]*\}/);
-  const blockquoteRule = SITE_CSS.match(/\.prose blockquote\s*\{[^}]*\}/);
-  assert.ok(moveChipRule && statValueRule && blockquoteRule, 'expected all three rules to still exist in SITE_CSS');
-  assert.match(moveChipRule[0], /font-family:\s*var\(--font-sans\)/);
-  assert.match(statValueRule[0], /font-family:\s*var\(--font-sans\)/);
-  assert.match(blockquoteRule[0], /font-family:\s*var\(--font-sans\)/);
-});
-
-test('renderDocumentHead preloads the self-hosted woff2 with crossorigin, before the shared stylesheet link', () => {
-  const head = renderDocumentHead('Test Page');
-  const preloadMatch = head.match(/<link rel="preload" href="\/fonts\/fraunces-variable\.woff2" as="font" type="font\/woff2" crossorigin>/);
-  assert.ok(preloadMatch, 'expected a font preload link with as="font", type="font/woff2", and crossorigin');
-  const styleLinkIndex = head.indexOf(`<link rel="stylesheet" href="/${SITE_CSS_FILE}">`);
-  assert.ok(styleLinkIndex !== -1, 'expected a link to the shared stylesheet');
-  assert.ok(head.indexOf(preloadMatch[0]) < styleLinkIndex, 'the font preload should come before the stylesheet link so the browser discovers it as early as possible');
+// Headings are set in the condensed DIN every platform already ships, so there
+// is no font file to download and nothing is fetched from a third party.
+test('headings use the condensed display face, body text and data use the sans, and no web font is loaded', () => {
+  assert.match(DESIGN_TOKENS['--font-display'], /Bahnschrift/);
+  assert.match(DESIGN_TOKENS['--font-display'], /sans-serif$/);
+  assert.match(SITE_CSS, /h1,\s*h2,\s*h3\s*\{[^}]*var\(--font-display\)/);
+  for (const selector of ['\\.move-chip', '\\.stat-value', '\\.prose blockquote']) {
+    const rule = SITE_CSS.match(new RegExp(`${selector}\\s*\\{[^}]*\\}`));
+    assert.ok(rule, `expected a rule for ${selector}`);
+    assert.match(rule[0], /font-family:\s*var\(--font-sans\)/);
+  }
+  assert.doesNotMatch(SITE_CSS, /@font-face|fonts\.googleapis\.com|fonts\.gstatic\.com/);
+  assert.doesNotMatch(renderDocumentHead('Test Page'), /rel="preload"/);
 });
 
 // Security-standards.md "Headers" section: the CSP and referrer meta tags
@@ -217,7 +187,7 @@ test('renderNewsletterSignup: the client-side swap assigns the iframe only the b
 
 test('renderFooter links only Ko-fi in the support-links block, never Buy Me a Coffee', () => {
   const html = renderFooter('footer copy');
-  assert.match(html, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>&#9749; Support on Ko-fi<\/a>/);
+  assert.match(html, /href="https:\/\/ko-fi\.com\/flavaa"[^>]*>Support the site on Ko-fi<\/a>/);
   assert.doesNotMatch(html, /buymeacoffee\.com/);
   assert.doesNotMatch(html, /Buy Me a Coffee/);
 });
@@ -355,11 +325,11 @@ test('DESIGN_TOKENS: --board-sticky-max is the one new global token, a vh value'
   assert.equal(DESIGN_TOKENS['--board-sticky-max'], '38vh');
 });
 
-test('THEME_ROLES: --color-selected-bg is defined for both themes and distinct from --color-hover at the same accent percentage', () => {
-  assert.match(THEME_ROLES.light['--color-selected-bg'], /color-mix\(in oklch, var\(--color-accent\) 16%, transparent\)/);
-  assert.match(THEME_ROLES.dark['--color-selected-bg'], /color-mix\(in oklch, var\(--color-accent\) 24%, transparent\)/);
-  assert.notEqual(THEME_ROLES.light['--color-selected-bg'], THEME_ROLES.light['--color-hover']);
-  assert.notEqual(THEME_ROLES.dark['--color-selected-bg'], THEME_ROLES.dark['--color-hover']);
+test('THEME_ROLES: --color-selected-bg is the highlighter on both themes, and never the hover color', () => {
+  // The dark sheet is nearly black, so there the highlighter is the yellow ink.
+  assert.match(THEME_ROLES.light['--color-selected-bg'], /var\(--sheet-canary\)/);
+  assert.match(THEME_ROLES.dark['--color-selected-bg'], /var\(--on-canary\)/);
+  for (const theme of ['light', 'dark']) assert.notEqual(THEME_ROLES[theme]['--color-selected-bg'], THEME_ROLES[theme]['--color-hover']);
 });
 
 // -----------------------------------------------------------------------
@@ -416,8 +386,8 @@ test('renderHeader leaves an already-absolute nav object (server.js\'s SERVER_NA
   // nav.openings (render.js's own `nav.home || nav.openings || nav.repertoire
   // || '/'`), which is already absolute and must render unchanged.
   assert.match(html, /class="brand" href="\/repertoire"/);
-  assert.match(html, /href="\/repertoire">Explore/);
-  assert.match(html, /href="\/" aria-current="page">My report/);
+  assert.match(html, /href="\/repertoire">Openings/);
+  assert.match(html, /href="\/" aria-current="page">My games/);
   assert.doesNotMatch(html, /href="\/\//, 'must never double up a leading slash');
 });
 
@@ -427,4 +397,14 @@ test('renderFooter renders every legalLinks value as a root-relative absolute hr
   assert.match(html, /href="\/about\.html">About/);
   assert.match(html, /href="\/contact\.html">Contact/);
   assert.match(html, /href="\/methodology\.html">Methodology/);
+});
+
+test('renderHeader takes the color of the sheet under it, and only when the page asks for one', () => {
+  assert.match(renderHeader({ home: '/' }, null, { sheet: 'pink' }), /class="site-header site-header--pink"/);
+  assert.match(renderHeader({ home: '/' }, null), /class="site-header"/);
+});
+
+test('every opening with a page of its own is linked from the footer', () => {
+  const html = renderFooter('x', { privacy: 'privacy.html' });
+  for (const o of require('../src/openings').OPENINGS) assert.ok(html.includes(`href="/${o.slug}.html"`), `${o.slug} is missing from the footer`);
 });

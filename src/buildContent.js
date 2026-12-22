@@ -31,8 +31,8 @@ const {
   scoreRangeAcrossBands,
 } = require('./processOpenings');
 const {
+  CONTENT_LEGAL_LINKS,
   renderOpeningPage,
-  renderOpeningsHub,
   renderArticlePage,
   renderGuidesHub,
   renderFaqPage,
@@ -43,7 +43,8 @@ const {
   lichessOpeningUrl,
 } = require('./renderContent');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
-const { BUILD_DATE } = require('./site');
+const { buildRankedPages } = require('./rankedPages');
+const { BUILD_DATE, longDate } = require('./site');
 const { publishedDateFor } = require('./content/publishedDates');
 
 // Editorial guides (phase 2). Each module exports {meta, render(ctx)} -- see
@@ -346,13 +347,17 @@ function assertPageMetadata(written) {
  *   its drill page filename (single-opening drill pilot). An opening whose
  *   slug isn't a key here renders with no drill CTA -- unchanged output.
  * @param {{href:string, familyCount:number, lineCount:number}} [opts.ecoIndexLink]
- *   Phase 7d: threaded straight through to renderOpeningsHub's own param of
- *   the same name (see that function's doc) -- optional, defaults to
+ *   Phase 7d: passed on to the ranking page (src/renderOpenings.js) -- optional, defaults to
  *   nothing so a caller that predates Phase 7d is unaffected.
  * @param {Array} [opts.familyIndex] ecoFamilies.buildFamilyIndex() output. When
  *   given, each opening page links to its own "all variations" page(s).
+ * @param {Array} [opts.familyStats] buildEcoPages()'s per-family results, so
+ *   the ranking covers every opening with enough games, not only these 12.
+ * @param {Object<string,{white,draws,black}>} [opts.bandTotals] every game at
+ *   each rating: the average an opening is measured against, and the whole its
+ *   popularity is a share of.
  * @param {string} [opts.aggregatesDir] see src/explorerSource.js's `dir` param.
- * @returns {Promise<{written: Array<{file, html, slug, title, description}>}>}
+ * @returns {Promise<{written: Array<{file, html, slug, title, description}>, extraFiles: string[]}>}
  */
 async function buildContentPages({
   fetchImpl = fetch,
@@ -361,6 +366,8 @@ async function buildContentPages({
   drillPages = {},
   ecoIndexLink = null,
   familyIndex = [],
+  familyStats = [],
+  bandTotals = {},
   aggregatesDir = AGGREGATES_DIR,
 } = {}) {
   assertOpeningsWellFormed();
@@ -399,20 +406,24 @@ async function buildContentPages({
     }));
     const drillFile = drillPages[entry.openingConfig.slug] || null;
     const variationPages = variationPagesForOpening(entry.openingConfig.name, familyIndex);
-    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, manifest, variationPages });
+    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, manifest, variationPages, bandTotals });
     const file = `${entry.openingConfig.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: entry.openingConfig.slug, title: extractTitle(html), description: extractDescription(html) });
   }
 
-  // Selection-effect disclosure (spec WS-3.3 section 3.3): rank the compare
-  // table for real, on the balanced-subset score when available (falls back
-  // to all-games honestly, see rankOpeningsByScore's own doc), rather than
-  // just listing entries in declaration order with an unsorted score column.
-  const ranked = rankOpeningsByScore(entries, DEFAULT_BAND);
-  const hubHtml = renderOpeningsHub(entries, { nav, ecoIndexLink, ranked });
-  fs.writeFileSync(path.join(outDir, 'openings.html'), hubHtml, 'utf8');
-  written.push({ file: 'openings.html', html: hubHtml, slug: 'openings-hub', title: extractTitle(hubHtml), description: extractDescription(hubHtml) });
+  // The ranking, the tier list, the daily five and the head-to-heads, all
+  // from one table of results (src/rankedPages.js).
+  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
+  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate });
+  for (const { file, html, slug } of ranked.pages) {
+    fs.writeFileSync(path.join(outDir, file), html, 'utf8');
+    written.push({ file, html, slug, title: extractTitle(html), description: extractDescription(html) });
+  }
+  for (const { file, text } of ranked.files) {
+    fs.mkdirSync(path.dirname(path.join(outDir, file)), { recursive: true });
+    fs.writeFileSync(path.join(outDir, file), text, 'utf8');
+  }
 
   // Phase 2: guides (editorial articles) + guides hub + FAQ. Built from the
   // SAME `entries` this build already fetched for the opening pages -- no
@@ -422,7 +433,7 @@ async function buildContentPages({
   const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir });
   written.push(...guideWritten);
 
-  const guidesHubEntry = buildGuidesHubPage(guideSummaries, { nav, outDir });
+  const guidesHubEntry = buildGuidesHubPage(guideSummaries, { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   written.push(guidesHubEntry);
 
   const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest });
@@ -430,7 +441,7 @@ async function buildContentPages({
 
   assertPageMetadata(written);
 
-  return { written, entries };
+  return { written, entries, extraFiles: ranked.files.map((f) => f.file), winRates: ranked.winRates };
 }
 
 /**
@@ -511,8 +522,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
   return { written, summaries };
 }
 
-function buildGuidesHubPage(summaries, { nav, outDir }) {
-  const html = renderGuidesHub(summaries, { nav });
+function buildGuidesHubPage(summaries, { nav, outDir, dataDate = null }) {
+  const html = renderGuidesHub(summaries, { nav, dataDate });
   fs.writeFileSync(path.join(outDir, 'guides.html'), html, 'utf8');
   return { file: 'guides.html', html, slug: 'guides-hub', title: extractTitle(html), description: extractDescription(html) };
 }
@@ -586,7 +597,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     },
     {
       question: 'How often is the data updated?',
-      answerHtml: `<p>Every few months, when we count a new month of Lichess games. The current numbers are from ${escapeHtml(dataDate)}.</p>`,
+      answerHtml: `<p>Every few months, when we count a new month of Lichess games. The current numbers were counted on ${longDate(dataDate)}.</p>`,
     },
     {
       question: 'How is this site funded?',
@@ -597,7 +608,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
 
 function buildFaqPageFile(entries, { nav, outDir, manifest = null }) {
   const faqs = buildFaqEntries(entries, { manifest });
-  const html = renderFaqPage({ faqs, nav });
+  const html = renderFaqPage({ faqs, nav, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   fs.writeFileSync(path.join(outDir, 'chess-opening-faq.html'), html, 'utf8');
   return { file: 'chess-opening-faq.html', html, slug: 'faq', title: extractTitle(html), description: extractDescription(html) };
 }

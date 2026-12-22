@@ -16,7 +16,7 @@ const { mistakesPageSlug } = require('./mostCommonOpeningMistakesByBand');
 
 const meta = {
   slug: SLUG,
-  title: 'The Most Common Opening Mistakes at 1600-1800',
+  title: 'The most common opening mistakes at 1600-1800',
   description: "The popular opening moves that score worst at 1600-1800, from real Lichess games in 12 openings.",
   targetQuery: 'most common opening mistakes club level',
   related: [],
