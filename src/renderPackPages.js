@@ -540,7 +540,7 @@ function packCtaHtml(pack, compact = false) {
 function packFaqHtml(pack) {
   const faqs = [
     { q: 'What do I actually get?', a: `Four files: a full PGN with variations and per-move stats, the same data as a structured drill manifest (pack.json), a printable study guide (PDF), and a README. ${pack.lineCount.toLocaleString()} lines total, chosen by the rule printed below.` },
-    { q: 'What don&rsquo;t I get?', a: 'Nothing that used to be free. The builder, the practice board and the game report stay as they are.' },
+    { q: 'What don&rsquo;t I get?', a: 'Nothing that used to be free. The repertoire builder, the practice board and the game report stay as they are.' },
     { q: 'Does it work with Lichess Study or ChessBase?', a: 'Yes. repertoire.pgn is a standard PGN with ordinary variations. Import it into Lichess Study via Study &gt; Import PGN game, or open it directly in ChessBase or any standard PGN reader. It also loads directly into this site&rsquo;s own importer.' },
     { q: 'What happens when the underlying data changes?', a: 'This pack was generated from the site&rsquo;s cached Lichess Opening Explorer data as of the retrieval date on this page. The one-time purchase doesn&rsquo;t include an automatic-update subscription.' },
     { q: 'Refunds?', a: 'Handled by the store this pack sells through, whose refund policy is shown at checkout before you pay.' },
