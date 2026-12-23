@@ -112,6 +112,7 @@ ${renderDocumentHead({
       name: 'Chess opening win rates by rating',
       description: `Win, draw and loss rates for ${scored.length} chess openings at ${BANDS.length} rating levels, counted from Lichess blitz games.`,
       url: absoluteUrl(OPENINGS_FILE),
+      license: 'http://creativecommons.org/publicdomain/zero/1.0/',
       fileUrl: absoluteUrl('data/chess-opening-win-rates.csv'),
       dateModified: dataDate,
     })] : [])].join('\n  '),
