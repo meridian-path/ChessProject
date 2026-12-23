@@ -68,6 +68,7 @@ test('the ranking page leads with the answer, lists every ranked opening, and na
   assert.match(html, /Not ranked at 1600-1800 yet, with under 1,000 games: <a href="kings-indian-defense\.html">/);
   const dataset = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((b) => b['@type'] === 'Dataset');
   assert.equal(dataset.dateModified, '2026-08-18');
+  assert.equal(dataset.license, 'http://creativecommons.org/publicdomain/zero/1.0/');
   assert.equal(dataset.distribution[0].contentUrl, 'https://repertoire-builder.com/data/chess-opening-win-rates.csv');
 });
 
