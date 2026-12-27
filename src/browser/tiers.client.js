@@ -174,13 +174,19 @@ function start() {
   onBandStateChange((state) => { if (state.band !== band) layOut(state.band); });
 
   // A link can name a rating (#at-2000-plus) or an opening (#ruy-lopez).
-  const hash = decodeURIComponent(window.location.hash.slice(1));
-  const linked = data.bands.find((b) => hash === `at-${bandSlug(b.band)}`);
-  layOut(linked ? linked.band : (readBandState() || {}).band || data.start);
-  if (bySlug.has(hash)) {
-    showSide(bySlug.get(hash).side);
-    show(hash);
+  const linkedBand = () => data.bands.find((b) => window.location.hash === `#at-${bandSlug(b.band)}`);
+  function followLink() {
+    const opening = bySlug.get(window.location.hash.slice(1));
+    if (!opening) return;
+    showSide(opening.side);
+    show(opening.slug);
   }
+  layOut((linkedBand() || {}).band || (readBandState() || {}).band || data.start);
+  followLink();
+  window.addEventListener('hashchange', () => {
+    if (linkedBand()) layOut(linkedBand().band);
+    followLink();
+  });
 }
 
 start();

@@ -163,6 +163,9 @@ test('a link to an opening opens it, and a phone shows one color at a time', { t
   assert.equal(await page.locator('[data-slug="french-defense"]').isVisible(), true);
   await page.locator('.tl-controls [data-side="white"]').click();
   assert.equal(await page.locator('[data-slug="french-defense"]').isVisible(), false);
+  await page.evaluate(() => { window.location.hash = 'sicilian-defense'; });
+  await page.locator('#tl-dialog h2', { hasText: 'Sicilian Defense' }).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('[data-slug="sicilian-defense"]').isVisible(), true, 'a link followed on the open page works too');
   await done();
 });
 
