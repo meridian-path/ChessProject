@@ -204,7 +204,8 @@ test('a visitor can make a tier list, keep it, move openings around and start ov
 });
 
 test('openings can be dragged with a mouse, into a tier and out again', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/chess-opening-tier-list-maker.html', { viewport: { width: 1280, height: 1400 } });
+  // Tall enough that both ends of a drag stay in the window in any font.
+  const { page, done } = await open('/chess-opening-tier-list-maker.html', { viewport: { width: 1280, height: 2400 } });
   const drag = async (from, to) => {
     const [a, b] = [await from.boundingBox(), await to.boundingBox()];
     await page.mouse.move(a.x + a.width / 2, a.y + 20);
