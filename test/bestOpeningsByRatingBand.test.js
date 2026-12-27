@@ -35,7 +35,7 @@ test('bestOpeningsByRatingBand describeResult: names the real top-scoring openin
   const page = pages.find((p) => p.meta.slug === 'best-white-openings-1600-1800');
   const entries = [makeEntry('italian-game', 'Italian Game', 'white', 62.3), makeEntry('scotch-game', 'Scotch Game', 'white', 58.1), makeEntry('sicilian-defense', 'Sicilian Defense', 'black', 38.0)];
   const description = page.describeResult({ entries, rankOpeningsByScore: rankOpeningsByScoreStub, formatPct });
-  assert.equal(description, `Italian Game scores best for White at 1600-1800: ${formatPct(62.3)}%. See how every White opening we follow compares, and how many games are behind each number.`);
+  assert.equal(description, `The Italian Game scores best for White at 1600-1800: ${formatPct(62.3)}%. Scores for every main White opening at this rating, with the number of games behind each.`);
   assert.notEqual(description, page.meta.description);
 });
 

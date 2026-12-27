@@ -56,7 +56,7 @@ function renderRepertoireExplorerPage({ combos, defaultBand, defaultColor, bandP
   const totalGames = defaultCombo.totals ? defaultCombo.totals.white + defaultCombo.totals.draws + defaultCombo.totals.black : null;
   const openingNote = defaultCombo.opening ? ` - starting from ${displayName(defaultCombo.opening.name)} (${escapeHtml(defaultCombo.opening.eco)})` : '';
   const totalsNote = defaultCombo.totals
-    ? `<p id="repertoire-totals" class="summary-line">${totalGames.toLocaleString()} games played from the starting position in this rating band
+    ? `<p id="repertoire-totals" class="summary-line">${totalGames.toLocaleString()} games played from the starting position at this rating
         (${defaultCombo.totals.white.toLocaleString()}W / ${defaultCombo.totals.draws.toLocaleString()}D / ${defaultCombo.totals.black.toLocaleString()}L).</p>`
     : '<p id="repertoire-totals" class="summary-line" hidden></p>';
   const title = 'Opening repertoire explorer, by rating band | Repertoire Builder';
@@ -84,10 +84,9 @@ ${renderDocumentHead({ title, description, canonical })}
     ${bandPickerHtml}
     <div class="repertoire-explorer-layout">
       <div class="repertoire-board-col">
-        <p class="repertoire-intro">Most-played moves at each ply for players in this rating band, with win/draw/loss rates per move.
-           Your color&rsquo;s plies show the top choices actually played at this rating; the opponent&rsquo;s replies show
-           only their single most common response, to keep the tree readable. Pick a different rating band or
-           color above and the whole tree updates without leaving this page.</p>
+        <p class="repertoire-intro">These are the moves people play most at this rating, with wins, draws and losses for each. You see the
+           top few choices for your own color and only the most common reply for the opponent, because the full
+           tree would be unreadable. Change the rating or color above and it updates.</p>
         <!-- sr-only h2 (accessibility fix, same pattern src/buildStatic.js's
              homeDemoMarkup() already established for the homepage's own hero
              demo board): this aside was the page's only section between

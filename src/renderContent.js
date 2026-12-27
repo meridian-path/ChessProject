@@ -186,7 +186,7 @@ function bandVerdictHtml(model) {
   const side = model.side === 'white' ? 'White' : 'Black';
   const clear = best.scoreForSide - worst.scoreForSide > (best.scoreForSideCI || 0) + (worst.scoreForSideCI || 0);
   const text = clear
-    ? `${side} does best with it ${escapeHtml(atBand(best.band))}, scoring ${formatPct(best.scoreForSide)}%, and worst ${escapeHtml(atBand(worst.band))}, at ${formatPct(worst.scoreForSide)}%.`
+    ? `${side} does best with it ${escapeHtml(atBand(best.band))}, with ${formatPct(best.scoreForSide)}%, and worst ${escapeHtml(atBand(worst.band))}, with ${formatPct(worst.scoreForSide)}%.`
     : `${side} scores about the same with it at every rating, between ${formatPct(worst.scoreForSide)}% and ${formatPct(best.scoreForSide)}%.`;
   return `<p class="opening-verdict">${text}</p>
         `;
@@ -207,15 +207,15 @@ function popularityHtml(model, bandTotals) {
   if (shares.length < 2) return '';
   const [first, last] = [shares[0], shares[shares.length - 1]];
   const ratio = last.pct / first.pct;
-  const trend = ratio > 1.25 ? 'It gets more common as players improve.' : (ratio < 0.8 ? 'It gets rarer as players improve.' : 'It is about as common at every level.');
+  const trend = ratio > 1.25 ? 'so stronger players use it more.' : (ratio < 0.8 ? 'so people drop it as they improve.' : 'which is about the same.');
   const pct = (n) => (n >= 1 ? n.toFixed(1) : n.toFixed(2));
   // Too rare at some ratings to have been counted at all.
   const unseen = model.bands.filter((b) => !b.games).map((b) => atBand(b.band));
-  const reach = unseen.length > 0 ? `Almost nobody plays it ${escapeHtml(unseen.join(' or '))}.` : 'Players of every rating here use it.';
+  const reach = unseen.length > 0 ? ` Almost nobody plays it ${escapeHtml(unseen.join(' or '))}.` : '';
   return `
       <section>
-        <h2>What rating is it for?</h2>
-        <p>${reach} The ${displayName(model.name)} appears in ${pct(first.pct)}% of games ${escapeHtml(atBand(first.band))} and ${pct(last.pct)}% ${escapeHtml(atBand(last.band))}. ${trend}</p>
+        <h2>Who plays it?</h2>
+        <p>The ${displayName(model.name)} comes up in ${pct(first.pct)}% of games ${escapeHtml(atBand(first.band))} and ${pct(last.pct)}% ${escapeHtml(atBand(last.band))}, ${trend}${reach}</p>
       </section>`;
 }
 
@@ -318,12 +318,12 @@ function renderBandsTable(model) {
     .join('');
   return wrapTable(`
     <table>
-      <caption class="sr-only">Win/draw/loss rate by rating band</caption>
+      <caption class="sr-only">Win/draw/loss rate by rating</caption>
       <thead>
         <tr><th scope="col">Rating</th><th scope="col" class="num">Games</th><th scope="col">Won / drawn / lost</th><th scope="col" class="num">Score</th></tr>
       </thead>
       <tbody>${rows}</tbody>
-    </table>`, 'Win/draw/loss rate by rating band');
+    </table>`, 'Win/draw/loss rate by rating');
 }
 
 function renderTopRepliesTable(model) {
@@ -359,9 +359,9 @@ function renderMistakesSection(model) {
   if (model.mistakes.length === 0) {
     const weak = (model.weakestReplyByBand || {})[model.defaultBand];
     const weakest = weak
-      ? ` The lowest-scoring popular one is <strong>${escapeHtml(weak.san)}</strong>, at ${formatPct(weak.score)}% for ${sideName(model.opponentColor)} over ${weak.games.toLocaleString()} games.`
+      ? ` The one that does worst is <strong>${escapeHtml(weak.san)}</strong>, with ${formatPct(weak.score)}% over ${weak.games.toLocaleString()} games.`
       : '';
-    return `<p>None of ${sideName(model.opponentColor)}&rsquo;s common replies is a clear mistake here.${weakest}</p>`;
+    return `<p>${sideName(model.opponentColor)} has no common reply that&rsquo;s clearly bad here.${weakest}</p>`;
   }
   const items = model.mistakes
     .map((m) => {
@@ -371,7 +371,7 @@ function renderMistakesSection(model) {
         highPct: m.scoreCI != null ? Number((m.score + m.scoreCI).toFixed(1)) : null,
         sampleSize: m.balancedGames,
       });
-      const base = `<strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games here but scores only ${formatPct(m.score)}%${ci} for ${sideName(model.opponentColor)} among games between similarly-rated opponents (rating gap &le;50).`;
+      const base = `<strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games here but scores only ${formatPct(m.score)}%${ci} for ${sideName(model.opponentColor)} when the players are within 50 rating points.`;
       const follow = m.punishingReply
         ? ` After ${escapeHtml(m.san)}, <strong>${escapeHtml(m.punishingReply.san)}</strong> is the most common answer and scores ${m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'}% for ${sideName(model.side)}.`
         : '';
@@ -478,14 +478,14 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   const sideWinPct = mainBand ? (model.side === 'white' ? mainBand.whitePct : mainBand.blackPct) : null;
   let description = sideWinPct != null
     ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating, with replies and common mistakes.`
-    : `${model.name} (${model.eco}): win rates, replies, and master games by rating band, from real Lichess data.`;
+    : `${model.name} (${model.eco}): win rates by rating, common replies and master games, from Lichess data.`;
   // Meta descriptions must stay <=160 chars (spec 2.2) -- fall back to a
   // shorter form rather than truncate mid-sentence for the handful of
   // longer opening names/lines (e.g. "King's Indian Defense").
   if (description.length > 160) {
     description = sideWinPct != null
       ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating from under 1200 to 2000+.`
-      : `${model.name} (${model.eco}): win rates and master games by rating band, from real Lichess data.`;
+      : `${model.name} (${model.eco}): win rates by rating and master games, from Lichess data.`;
   }
   const canonical = absoluteUrl(`${openingConfig.slug}.html`);
   const openingFile = `${openingConfig.slug}.html`;
@@ -528,7 +528,7 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // no further code change needed here.
   const recentGamesHtml = model.recentGames.length > 0
     ? `\n\n    <h2>Recent club games in this line</h2>
-    <p>Recent rated games ${escapeHtml(atBand(model.defaultBand))}: not model games, just what actually happens at that rating.</p>
+    <p>Recent rated games ${escapeHtml(atBand(model.defaultBand))}: these are ordinary games by players at that rating.</p>
     ${renderGamesTable(model.recentGames, 'Recent games in this line')}`
     : '';
 
@@ -579,31 +579,31 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
       </section>${popularityHtml(model, bandTotals)}
     </div>
 
-    <h2>How it scores at your rating</h2>
+    <h2>Wins, draws and losses by rating</h2>
     <div class="table-fits">${renderBandsTable(model)}</div>
     <p class="footnote">${totalGamesNote[0].toUpperCase()}${totalGamesNote.slice(1)}. ECO code ${escapeHtml(model.eco)}.</p>
 
-    <h2>What ${sideName(model.opponentColor)} actually plays next</h2>
-    <p>The most common replies ${escapeHtml(atBand(model.defaultBand))}. Win, draw and loss are from ${sideName(model.opponentColor)}&rsquo;s side.</p>
+    <h2>What ${sideName(model.opponentColor)} plays next</h2>
+    <p>These are the most common replies ${escapeHtml(atBand(model.defaultBand))}, with ${sideName(model.opponentColor)}&rsquo;s wins listed first.</p>
     <div class="table-fits">${renderTopRepliesTable(model)}</div>${variationsHtml}
 
     <h2>Common mistakes ${escapeHtml(atBand(model.defaultBand))}</h2>
     ${renderMistakesSection(model)}
 
     <h2>Model games</h2>
-    <p>How strong players handle this position, from the Lichess masters database.</p>
+    <p>Games by strong players from this position, from the Lichess masters database.</p>
     ${renderGamesTable(model.masterGames, 'Master games in this line', { asMaster: true })}${recentGamesHtml}
 
     <div class="two-up">${matchupsHtml}
       <section>
-        <h2>Where to go next</h2>
-        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}">Everything ${sideName(openingConfig.side)} plays ${escapeHtml(atBand(model.defaultBand))}</a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html">Where it sits on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
+        <h2>More on this opening</h2>
+        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}">What else ${sideName(openingConfig.side)} plays ${escapeHtml(atBand(model.defaultBand))}</a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html">Its place on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
       </section>
     </div>${relatedHtml}
 
     <details class="embed">
       <summary>Put this chart on your own site</summary>
-      <p>Paste this where you want it. The numbers update when ours do.</p>
+      <p>Copy this into your page. The numbers stay up to date by themselves.</p>
       <label class="sr-only" for="embed-code">Code to paste</label>
       <textarea class="embed-code" id="embed-code" readonly>${escapeHtml(embedSnippet({ slug: openingConfig.slug, name: model.name, href: openingFile }))}</textarea>
       <button type="button" class="action-link" data-copy="embed-code" hidden>Copy the code</button>
@@ -716,7 +716,7 @@ function guidesByRatingHtml(slugs) {
  */
 function renderGuidesHub(articles, { nav, dataDate = null }) {
   const title = `Chess Opening Guides, Backed by Real Data | ${SITE_NAME}`;
-  const description = `${articles.length} data-grounded guides on opening choice, common mistakes, and rating-band trends, backed by real Lichess Opening Explorer numbers.`;
+  const description = `${articles.length} short guides to choosing and learning chess openings, with win rates from Lichess games at every rating.`;
   const canonical = absoluteUrl('guides.html');
   const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Guides', href: 'guides.html' }];
   const bySlug = new Map(articles.map((a) => [a.slug, a]));
@@ -728,7 +728,7 @@ function renderGuidesHub(articles, { nav, dataDate = null }) {
     choosing.length > 0 ? `<h2>Choosing an opening</h2>\n    ${list(choosing)}` : '',
     `<h2>Can&rsquo;t decide between two?</h2>
     <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}</ul>`,
-    learning.length > 0 ? `<h2>Learning it and getting better</h2>\n    ${list(learning)}` : '',
+    learning.length > 0 ? `<h2>Learning it</h2>\n    ${list(learning)}` : '',
   ].filter(Boolean).join('\n\n    ');
 
   return `<!DOCTYPE html>
@@ -741,7 +741,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
     <section class="sheet sheet--canary">
       ${renderBreadcrumb(breadcrumbItems)}
       <h1 class="page-title">Chess opening guides</h1>
-      <p class="subtitle">${articles.length} short guides to choosing and learning an opening, using real Lichess games at your rating.</p>${ratingHtml ? `\n      ${ratingHtml}` : ''}
+      <p class="subtitle">${articles.length} short guides to choosing an opening and learning it. The numbers in them are from Lichess games.</p>${ratingHtml ? `\n      ${ratingHtml}` : ''}
     </section>
 
     ${sections}
@@ -762,7 +762,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
  */
 function renderFaqPage({ faqs, nav, dataDate = null }) {
   const title = `Chess Opening FAQ: Data-Backed Answers | ${SITE_NAME}`;
-  const description = 'Plain-language answers about chess openings, ECO codes, and how to read Lichess Opening Explorer data, grounded in this site\'s own numbers where possible.';
+  const description = 'Answers to common questions about chess openings, ECO codes, how many to learn, and where the win rates on this site come from.';
   const canonical = absoluteUrl('chess-opening-faq.html');
   const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'FAQ', href: 'chess-opening-faq.html' }];
   // FAQPage JSON-LD lives ONLY on this page, never bolted onto any other --
@@ -782,7 +782,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
     ${renderSheetHead({
     breadcrumb: renderBreadcrumb(breadcrumbItems),
     title: 'Chess opening FAQ',
-    subtitle: 'Short answers, most of them from our own count of Lichess games.',
+    subtitle: 'Questions about openings, and about this site.',
   })}
     <div class="prose">${items}</div>
   </main>
@@ -861,42 +861,42 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
     ? ` They were all played on ${longDate(range[0])}.`
     : ` They were played between ${longDate(range[0])} and ${longDate(range[1])}.`;
   const sourceSection = manifest
-    ? `<p>Lichess publishes every rated game played on it at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>, free for anyone to use. We count the wins, draws and losses in those games ourselves.</p>
-      <p>This version uses games from ${escapeHtml(months || 'an unrecorded month')}. One month is tens of gigabytes, so we read it from the first day and stop once we have enough: ${(manifest.gamesScanned || 0).toLocaleString()} games, of which ${(manifest.gamesUsed || 0).toLocaleString()} passed the filters below.${played} Later days are not in the sample, so anything that changed during the month would not show up here.</p>
-      <p>We counted them on ${longDate(manifest.retrievedAt || BUILD_DATE)}.</p>`
+    ? `<p>Lichess publishes every rated game played on it at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>, free for anyone to use. I download them and count the wins, draws and losses.</p>
+      <p>This version uses games from ${escapeHtml(months || 'an unrecorded month')}. A month of Lichess is tens of gigabytes, so I start at the first day and stop when there&rsquo;s enough. That was ${(manifest.gamesScanned || 0).toLocaleString()} games this time, and ${(manifest.gamesUsed || 0).toLocaleString()} of them passed the filters below.${played} If something changed later in the month, it won&rsquo;t show up here.</p>
+      <p>The count was done on ${longDate(manifest.retrievedAt || BUILD_DATE)}.</p>`
     : `<p>This version asks the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a> for its numbers. It asked on ${longDate(BUILD_DATE)}. The games behind it are free for anyone to use, at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>.</p>`;
 
-  const bucketingSection = `<p>By <strong>rating</strong>, using the average of the two players at the time of the game. The Lichess Opening Explorer groups games the same way, so our numbers can be compared with it. Our groups run from under 1200 to 2000+.</p>
-    <p>By <strong>speed</strong>. You see blitz unless a page says otherwise. Correspondence games are left out: they last days and allow opening books, so they say little about what people play over the board.</p>
-    <p>We also keep a smaller group of <strong>balanced</strong> games, where the two ratings are within ${balancedEloWindow} points. When one player is much stronger, the result says more about the players than the opening. Rankings and mistakes use the balanced games wherever there are enough.</p>`;
+  const bucketingSection = `<p>By <strong>rating</strong>, using the average of the two players at the time of the game. The Lichess Opening Explorer does it the same way, so you can check my numbers against theirs. The groups go from under 1200 to 2000+.</p>
+    <p>By <strong>speed</strong>. Everything is blitz unless a page says otherwise. I leave out correspondence games, because people are allowed to look up the opening in those.</p>
+    <p>There&rsquo;s also a smaller set of <strong>balanced</strong> games, where the two ratings are within ${balancedEloWindow} points. If one player is a lot stronger, they&rsquo;ll win whatever the opening was. The rankings and the mistakes pages use balanced games when there are enough of them.</p>`;
 
-  const computationSection = `<p>Two kinds of number appear on this site:</p>
+  const computationSection = `<p>There are two kinds of number on the site.</p>
     <ul>
-      <li><strong>Win, draw and loss rates.</strong> The share of games that ended each way. Their margin of error is a <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval" rel="noopener noreferrer">Wilson score interval</a>, which holds up in small samples.</li>
-      <li><strong>Score.</strong> The average result, with a win as 1 and a draw as 0.5. It is an average of three possible values, not a share, so its margin of error comes from the spread of those results.</li>
+      <li><strong>Win, draw and loss rates.</strong> These are the share of games that ended each way. Their margin of error is a <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval" rel="noopener noreferrer">Wilson score interval</a>, which holds up in small samples.</li>
+      <li><strong>Score.</strong> This is the average result, with a win as 1 and a draw as 0.5. The margin of error is worked out from how spread out the results are, because a Wilson interval only works for a plain share.</li>
     </ul>
-    <p>The small &plusmn; next to a number is its 95% margin of error. When that margin is wide enough to change how you would read the number, we say so next to it.</p>
-    <p>With fewer than ${minGamesForPct.toLocaleString()} games at a rating, we show no percentage at that rating.</p>`;
+    <p>The small &plusmn; next to a number is its 95% margin of error. If it&rsquo;s wide enough to change how you&rsquo;d read the number, there&rsquo;s a note beside it.</p>
+    <p>If an opening has fewer than ${minGamesForPct.toLocaleString()} games at a rating, it gets no percentage there.</p>`;
 
   const uncontrolledSection = `<ul>
-      <li><strong>Who plays what.</strong> People who choose the London are not the same people who choose the Scotch. Part of any gap between two openings is the players. Comparing balanced games removes the biggest part of that, not all of it.</li>
-      <li><strong>Clock settings.</strong> Blitz covers several time controls, and we do not split them.</li>
-      <li><strong>The date.</strong> The sample covers the start of a month, as described above.</li>
+      <li><strong>Who plays what.</strong> The people who choose the London and the people who choose the Scotch aren&rsquo;t the same, and some of the difference between two openings is down to that. Balanced games fix the rating difference but not this.</li>
+      <li><strong>Clock settings.</strong> Blitz covers several time controls and they&rsquo;re all counted together.</li>
+      <li><strong>The date.</strong> The sample is only the first part of a month, as described above.</li>
       <li><strong>Rating is not everything.</strong> Two players with the same rating can understand very different things about a position.</li>
     </ul>`;
 
-  const mistakeSection = `<p>We call a move a common mistake only when all four of these are true:</p>
+  const mistakeSection = `<p>A move has to pass all four of these before I call it a common mistake.</p>
     <ol>
       <li><strong>People play it.</strong> It turns up in at least ${thresholds.minPlayedPct}% of games at that rating.</li>
       <li><strong>There are enough balanced games.</strong> At least ${thresholds.minBalancedN} between players within ${balancedEloWindow} points of each other.</li>
       <li><strong>The gap is bigger than chance.</strong> The move&rsquo;s whole margin of error sits below the position&rsquo;s.</li>
-      <li><strong>The position it reaches is bad too.</strong> We count that position by every move order that gets there, so a normal position reached in an odd order is not blamed on the move.</li>
+      <li><strong>The position it reaches is bad too.</strong> Positions are counted by every move order that gets there, so a move isn&rsquo;t blamed just for reaching a normal position in an odd way.</li>
     </ol>
-    <p>This finds fewer mistakes than a looser rule would. When an opening has none, the page says so.</p>`;
+    <p>That&rsquo;s a strict rule, so on a lot of opening pages you&rsquo;ll find that no move qualifies.</p>`;
 
-  const changeSection = `<p>New games. We count a new month every few months, and every page takes its numbers from the same count. The site refuses to publish once that count is more than 100 days old.</p>`;
+  const changeSection = `<p>Every few months I count a newer month, and every page switches to it at once. The date of the current count is at the top of this page.</p>`;
 
-  const correctionsSection = `<p>If a number looks wrong, <a href="contact.html">tell us</a>. We fix confirmed errors in the next version, and if a published number was badly wrong we say so instead of quietly changing it.</p>`;
+  const correctionsSection = `<p>If a number looks wrong, please <a href="contact.html">tell me</a>. Confirmed errors get fixed in the next version, and if something was badly wrong I&rsquo;ll say so on the page.</p>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -908,7 +908,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd 
     ${renderSheetHead({
     breadcrumb: renderBreadcrumb(breadcrumbItems),
     title: 'How the numbers are counted',
-    subtitle: 'Where the games come from, how we count them, and what the numbers can&rsquo;t tell you.',
+    subtitle: 'Where the games come from, how they&rsquo;re counted, and what the numbers can&rsquo;t tell you.',
   })}
     <article class="prose">
       <section>

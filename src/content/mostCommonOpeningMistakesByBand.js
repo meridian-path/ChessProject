@@ -61,7 +61,7 @@ function createPage(band) {
   const meta = {
     slug,
     title: `The most common opening mistakes ${atBand(band)}`,
-    description: `The popular opening moves that score worst ${atBand(band)}, from real Lichess games in 12 openings.`,
+    description: `The popular opening moves that score worst ${atBand(band)}, counted from Lichess games in 12 openings.`,
     targetQuery: `most common opening mistakes ${atBand(band)}`,
     related: [],
   };
@@ -87,7 +87,7 @@ function createPage(band) {
         const follow = m.punishingReply
           ? ` The most common answer, <strong>${escapeHtml(m.punishingReply.san)}</strong>, scores ${
               m.punishingReply.winPct != null ? formatPct(m.punishingReply.winPct + m.punishingReply.drawPct / 2) : '?'
-            }% for the side punishing it.`
+            }%.`
           : '';
         return `<li class="callout">In the <a href="${escapeHtml(m.slug)}.html">${displayName(m.name)}</a>, <strong>${escapeHtml(m.san)}</strong> is played in ${formatPct(m.playedPct)}% of games ${escapeHtml(atBand(m.band))} but scores only ${formatPct(m.score)}% for ${sideName(m.opponentColor)}.${follow}</li>`;
       })
@@ -95,18 +95,15 @@ function createPage(band) {
 
     return `
       <p>${all.length === 0
-        ? 'Some popular opening moves earn less than others. These come from real results ' + escapeHtml(atBand(band)) + ', not from an engine.'
-        : 'These are moves people play all the time ' + escapeHtml(atBand(band)) + ' that score badly for them. They come from real results, not an engine: a move is only here if players at this rating keep losing points with it.'}</p>
+        ? 'Some popular opening moves do worse than others ' + escapeHtml(atBand(band)) + '. The list is based on who won, so an engine might disagree with some of it.'
+        : 'A move is on this list if plenty of people play it ' + escapeHtml(atBand(band)) + ' and it scores clearly worse than the other moves. The list is based on who won, so an engine might disagree with some of it.'}</p>
 
       ${all.length === 0
         ? weakestRepliesHtml(ctx, band)
         : `<h2>Worst-scoring first</h2><ul class="callout-list">${items}</ul>`}
 
-      <h2>How to read the score</h2>
-      <p>A win counts as 1 and a draw as half, so 50% means breaking even. A move at 45% is not losing by force. It just earns less than its share at this rating.</p>
-
-      <h2>What to do next</h2>
-      <p>If one of these is your move, <a href="drill.html">practice the opening from the board &rarr;</a> Other ratings: ${bandNavLinks(band, escapeHtml)}.</p>
+      <p>A win counts as 1 and a draw as half. A move that scores 45% doesn&rsquo;t lose by force, so keep playing it if you know what you&rsquo;re doing. If you&rsquo;ve been playing one of these out of habit, you can <a href="drill.html">learn a better reply on the practice board</a>.</p>
+      <p>Other ratings: ${bandNavLinks(band, escapeHtml)}.</p>
     `;
   }
 

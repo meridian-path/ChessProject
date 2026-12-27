@@ -43,7 +43,7 @@ const IS_PLACEHOLDER = false;
  */
 function renderDrillHubPage({ nav, legalLinks, deckSlugs = [] }) {
   const title = pageTitle('Chess Opening Practice, by Rating');
-  const description = 'Practice a chess opening one position at a time. Play the move, see how it scores at your rating, and review the ones you miss. Free, no signup.';
+  const description = 'Practice a chess opening one position at a time. Play the move, see how it scores at your rating, and go over the ones you miss. Free, with no account.';
   const canonical = absoluteUrl('drill.html');
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
@@ -94,7 +94,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Practice an opening',
-      subtitle: 'Pick an opening and play it from the board. You get the opening&rsquo;s own moves first, then the replies you will actually face at your rating. Positions you miss come back sooner.',
+      subtitle: 'Pick an opening and play its moves on the board. After that you get the replies people use at your rating, and anything you miss comes back sooner.',
     })}
     </section>
 
@@ -127,7 +127,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
           </label>
           <button type="submit" class="drill-primary-action">Start practicing</button>
         </form>
-        <p class="drill-seed-note">Up to 8 short positions, set to the rating band at the top of the page. Your progress stays in this browser.</p>
+        <p class="drill-seed-note">Up to 8 short positions, at the rating set at the top of the page. Your progress is only saved in this browser.</p>
         <p class="drill-seed-note" id="drill-seed-status" role="status" aria-live="polite"></p>
       </div>
 
@@ -145,7 +145,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
 
       <div class="drill-seed-card" id="drill-seed-from-report">
         <h3>Practice your own weak spots</h3>
-        <p id="drill-seed-report-empty">Enter your Lichess name in the <a href="opening-report.html">opening report</a>. It finds the opening moves that cost you the most points, and you can practice them here.</p>
+        <p id="drill-seed-report-empty">Run the <a href="opening-report.html">opening report</a> on your Lichess games first. The moves it flags can then be added to your deck.</p>
       </div>
     </section>
 
@@ -176,8 +176,8 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
     </section>
 
     <section>
-      <h2>Keep exploring</h2>
-      <p><a href="drill-reference.html">Read the full opening lines for every rating &rarr;</a></p>
+      <h2>All the lines</h2>
+      <p>If you&rsquo;d rather read than play, <a href="drill-reference.html">every line in here is written out by rating</a>.</p>
     </section>
 
     <script src="drill-hub.js" defer></script>
@@ -219,7 +219,7 @@ function renderReferenceBandSection(bandEntry) {
  */
 function renderDrillReferencePage({ nav, legalLinks }) {
   const title = pageTitle('Drill reference');
-  const description = 'Full opening lines by rating band, with real Lichess win rates on every move. These are the answers for the opening drill, listed here so a drill attempt is never spoiled.';
+  const description = 'Full opening lines by rating, with Lichess win rates on every move. These are the answers to the opening practice, kept on their own page so they don’t spoil it.';
   const canonical = absoluteUrl('drill-reference.html');
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
@@ -232,7 +232,7 @@ function renderDrillReferencePage({ nav, legalLinks }) {
   const bandSections = referenceData.map(renderReferenceBandSection).filter(Boolean).join('');
   const manifest = readManifest();
   const provenance = manifest
-    ? `<p>Source: Lichess Opening Explorer, ${escapeHtml(manifest.pool)} games, retrieved ${escapeHtml(manifest.retrieved)}.</p>`
+    ? `<p>Source: Lichess ${escapeHtml(manifest.pool)} games, retrieved ${escapeHtml(manifest.retrieved)}.</p>`
     : '';
   const body = bandSections || '<p class="empty-note">No band data has been crawled yet for these openings. Check back soon.</p>';
 
@@ -246,13 +246,12 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd 
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Drill reference: full opening lines by rating band',
-      subtitle: 'Every line here is exactly what the opening drill grades you against, listed in full so you can look one up without spoiling a drill attempt in progress. Each move shows the score for the side to move and the sample size behind it.',
+      subtitle: 'These are the moves the practice board checks you against. Each one has the score for the side playing it and the number of games (n).',
     })}
     ${provenance}
     ${body}
     <section>
-      <h2>Keep exploring</h2>
-      <p><a href="drill.html">Back to the opening drill &rarr;</a></p>
+      <p><a href="drill.html">Back to the practice board</a></p>
     </section>
   </main>
   ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage). See the privacy policy.', legalLinks)}

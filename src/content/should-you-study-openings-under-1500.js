@@ -7,7 +7,7 @@ const SLUG = 'should-you-study-openings-under-1500';
 const meta = {
   slug: SLUG,
   title: 'Should you study openings under 1500?',
-  description: 'A little, yes: one opening for each color, then tactics. See how much the same opening changes in score from under 1200 to 2000+ on Lichess.',
+  description: 'A little, yes: three openings, then tactics. See how much the same opening changes in score from under 1200 to 2000+ on Lichess.',
   targetQuery: 'should you study openings under 1500',
   related: [],
 };
@@ -31,16 +31,14 @@ function render(ctx) {
     .join('');
 
   return `
-    <p><strong>A little, yes.</strong> Learn one opening for each color well enough to reach a normal middlegame, then spend the rest of your time on tactics and endgames, which decide most games below 1500.</p>
+    <p><strong>A little, yes.</strong> Learn one opening for White and an answer to 1.e4 and to 1.d4, enough to get your pieces out and your king safe. After that, tactics and endgames will do more for your rating, because below 1500 most games are decided by somebody hanging a piece.</p>
 
-    <h2>Does the opening matter less at lower ratings?</h2>
-    <p>${avgRange != null ? `Not by much. The same opening scores only <strong>${formatPct(avgRange)} points</strong> differently, on average, between its best and worst rating. An opening that works at 1500 will usually still work at 2000.` : 'The same opening tends to score about the same at every rating we follow.'} Here is each one:</p>
-    ${rows ? wrapTable(`<table><caption class="sr-only">Score range across rating bands, by opening</caption><thead><tr><th scope="col">Opening</th><th scope="col">Scores worst</th><th scope="col">Scores best</th><th scope="col">Range</th></tr></thead><tbody>${rows}</tbody></table>`, 'Score range across rating bands, by opening') : '<p class="empty-note">Not enough band data was available in this build to compute a range.</p>'}
+    <h2>Will you have to relearn it later?</h2>
+    <p>${avgRange != null ? `Probably not. On average an opening&rsquo;s best rating is only <strong>${formatPct(avgRange)} points</strong> better than its worst. If you learn one now, you won&rsquo;t have to replace it at 2000.` : 'The same opening tends to score about the same at every rating.'} The table has every opening with enough games to compare.</p>
+    ${rows ? wrapTable(`<table><caption class="sr-only">Score range across ratings, by opening</caption><thead><tr><th scope="col">Opening</th><th scope="col">Scores worst</th><th scope="col">Scores best</th><th scope="col">Range</th></tr></thead><tbody>${rows}</tbody></table>`, 'Score range across rating bands, by opening') : '<p class="empty-note">Not enough band data was available in this build to compute a range.</p>'}
 
-    <p>These numbers show how openings score, not how fast you improve by studying them.</p>
-
-    <h2>What to do next</h2>
-    <p>Choose from the <a href="best-chess-openings-for-beginners.html">best chess openings for beginners &rarr;</a> and <a href="drill.html">practice the first few moves from the board &rarr;</a> That is enough opening work until your tactics stop costing you games.</p>
+    <p>None of this tells you how fast you&rsquo;d improve by studying openings. I don&rsquo;t have data on that.</p>
+    <p>If you still need to choose, there&rsquo;s a ranking of the <a href="best-chess-openings-for-beginners.html">best openings for beginners</a>, and you can <a href="drill.html">go over the first few moves on the practice board</a> in about ten minutes.</p>
   `;
 }
 

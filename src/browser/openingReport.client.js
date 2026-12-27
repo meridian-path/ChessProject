@@ -218,10 +218,10 @@ function formatSanLineFromUci(play) {
         ${renderThumbBoard(leak.play, `Position after ${formatSanLineFromUci(leak.play)}, ${leak.color} to move`)}
         <div>
           <p class="leak-moves">In ${openingLink}, you played <strong>${escapeHtml(leak.yourMove.san)}</strong>
-            (${leak.yourMove.yourCount} times). Your rating band's best move here is
+            (${leak.yourMove.yourCount} times). The best-scoring move here at your rating is
             <strong>${escapeHtml(leak.bandMove.san)}</strong>.</p>
           <p class="leak-cost"><span class="leak-cost-label">Costs you about</span>${leak.costPer100.toFixed(1)} points per 100 games</p>
-          <button type="button" class="leak-toggle" aria-expanded="false" aria-controls="${detailId}" data-leak-toggle="${index}">Why this is the recommendation</button>
+          <button type="button" class="leak-toggle" aria-expanded="false" aria-controls="${detailId}" data-leak-toggle="${index}">See the numbers</button>
         </div>
         <div class="leak-actions">
           <a href="${escapeHtml(leak.links.drill)}">Drill this</a>
@@ -242,8 +242,8 @@ function formatSanLineFromUci(play) {
     const rows = watchList.map((w) => `<li>${escapeHtml(w.yourMove.san)}, played ${w.sampleSize} times, ${(w.winRate * 100).toFixed(0)}% score in your own games
       (this is your own small sample, not ranked against band data as a leak).</li>`).join('');
     return `<section>
-      <h2>Watch list, not verdicts</h2>
-      <p class="report-provenance">Openings where your own results have been poor, at a sample too small to rank as a leak.</p>
+      <h2>Worth watching</h2>
+      <p class="report-provenance">You&rsquo;ve done badly in these, but in too few games to call them leaks.</p>
       <ul class="watch-list">${rows}</ul>
     </section>`;
   }
@@ -428,14 +428,14 @@ function formatSanLineFromUci(play) {
     const top = report.leaks[0];
     const verdict = top
       ? `Your biggest opening leak is ${escapeHtml(top.yourMove.san)}${top.opening && top.opening.name ? ` in the ${displayName(top.opening.name)}` : ''}. It costs you about ${top.costPer100.toFixed(1)} points per 100 games.`
-      : 'No leak cleared our statistical floor. Your play is close to what your rating band recommends at the positions we could compare.';
+      : 'No leaks found. In the positions that could be compared, your moves score about as well as the best ones at your rating.';
     const platformLabel = platform === 'chesscom' ? ' (Chess.com)' : '';
     // Ordered to match the real pipeline (fetched -> usable for analysis ->
     // reached band-data coverage), so two close-but-different numbers (e.g.
     // 241 usable, 240 in coverage) read as "almost all, minus the odd one
     // out" instead of a contradiction (site-audit item: "caption math reads
     // contradictory").
-    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable for analysis, ${report.gamesInCoverage.toLocaleString()} of those reached data we have coverage for. ${escapeHtml(bandLabel(report.band))} band, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You cancelled the fetch early, so this is based on the games already retrieved.)' : ''}`;
+    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable, and ${report.gamesInCoverage.toLocaleString()} of those could be compared. ${escapeHtml(bandLabel(report.band))}, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You stopped it early, so this only uses the games that had loaded.)' : ''}`;
 
     const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i)).join('');
 
@@ -447,7 +447,7 @@ function formatSanLineFromUci(play) {
     // itself, since comparing against a different band on purpose is a
     // legitimate use (a 1200 player curious what 2000+ looks like).
     const bandWarningHtml = bandWarning
-      ? `<p class="report-band-warning" role="alert">Heads up: your real ${escapeHtml(bandWarning.pool.replace('_', '/'))} rating looks like <strong>${bandWarning.rating.toLocaleString()}</strong>, but this report compares you with players <strong>${escapeHtml(atBand(bandWarning.band))}</strong>. <a href="#" data-band-warning-fix>Compare with players ${escapeHtml(atBand(bandWarning.ownBand))}</a> for a report that matches your level.</p>`
+      ? `<p class="report-band-warning" role="alert">Your ${escapeHtml(bandWarning.pool.replace('_', '/'))} rating looks like <strong>${bandWarning.rating.toLocaleString()}</strong>, but this report compares you with players <strong>${escapeHtml(atBand(bandWarning.band))}</strong>. <a href="#" data-band-warning-fix>Compare with players ${escapeHtml(atBand(bandWarning.ownBand))}</a> instead.</p>`
       : '';
 
     // Rating history/recent games (renderPlayerHistorySection below) hits
@@ -488,12 +488,12 @@ function formatSanLineFromUci(play) {
     const usernameShape = platform === 'chesscom' ? '3-25 letters, digits, hyphens, or underscores' : '2-30 letters, digits, hyphens, or underscores';
     const messages = {
       'unknown-user': `No ${platformName} account found for "${escapeHtml(extra.username || '')}". Check the spelling and try again.`,
-      'no-games': `We couldn't find any rated blitz or rapid games for "${escapeHtml(extra.username || '')}" on ${platformName} to analyse.`,
-      'too-few-games': `"${escapeHtml(extra.username || '')}" has only ${extra.gamesUsable != null ? extra.gamesUsable : 'a few'} usable rated blitz/rapid games. We need at least 20 to say anything statistically honest. Play some more games and check back.`,
-      'no-coverage': `None of "${escapeHtml(extra.username || '')}"'s games reached a position our band data covers yet. Our coverage is still bounded. Try a more mainstream opening, or check back as coverage grows.`,
+      'no-games': `"${escapeHtml(extra.username || '')}" has no recent rated blitz or rapid games on ${platformName}.`,
+      'too-few-games': `"${escapeHtml(extra.username || '')}" has only ${extra.gamesUsable != null ? extra.gamesUsable : 'a few'} usable rated blitz or rapid games. The report needs at least 20, so try again after a few more.`,
+      'no-coverage': `None of "${escapeHtml(extra.username || '')}"'s games reached a position with enough data to compare. That happens if you mostly play rare openings.`,
       unreachable: `Could not reach ${platformName} from this page (network error, or your browser blocked the cross-origin request). Check your connection and try again.`,
-      'rate-limited': `${platformName} asked us to slow down. Try again in a minute.`,
-      cancelled: 'Fetch cancelled before enough games were retrieved to build a report.',
+      'rate-limited': `${platformName} is getting too many requests right now. Try again in a minute.`,
+      cancelled: 'You stopped it before there were enough games for a report.',
       'invalid-username': `"${escapeHtml(extra.username || '')}" isn't a ${platformName}-shaped username (${usernameShape}). Check it and try again.`,
     };
     setResult(`<p class="status-message status-message--error">${messages[kind] || 'Something went wrong building your report.'}</p>`);

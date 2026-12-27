@@ -2,7 +2,7 @@
   "name": "lichess-stats-poc",
   "version": "0.1.0",
   "private": true,
-  "description": "Repertoire Builder (repertoire-builder.com): a static site built from real Lichess Opening Explorer data, with opening pages by rating band, strategy guides, and downloadable repertoire packs.",
+  "description": "Repertoire Builder (repertoire-builder.com): a static site built from real Lichess Opening Explorer data, with opening pages by rating band and strategy guides.",
   "type": "commonjs",
   "main": "src/build.js",
   "scripts": {

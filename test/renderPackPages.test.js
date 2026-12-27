@@ -175,7 +175,7 @@ test('renderPacksIndexPage: the before/after pitch statement renders before the 
   // guard against).
   const body = html.slice(html.indexOf('<body'));
   assert.ok(body.includes('pack-statement--pitch'));
-  assert.ok(body.includes('What a pack adds'));
+  assert.ok(body.includes('What you get'));
   // Reads before the pack list (the pitch, then the price), and the pack
   // list itself sits between it and the free-guarantee/non-influence
   // statements -- never three consecutive same-archetype sections.
@@ -355,9 +355,8 @@ test('the free guarantee and non-influence statements ship verbatim-in-substance
   const detail = renderPackDetailPage({ pack, otherPacks: [], nav: NAV });
   const index = renderPacksIndexPage({ packs: [pack], nav: NAV });
   for (const html of [detail, index]) {
-    assert.match(html, /have no paid\s+version/);
-    assert.ok(html.includes('Buying a pack changes nothing on this site'));
-    assert.match(html, /ranked higher, recommended or\s+featured/);
+    assert.match(html, /there&rsquo;s no paid version of them/);
+    assert.ok(html.includes('doesn&rsquo;t get ranked higher, recommended or featured because I sell a pack for it'));
   }
 });
 

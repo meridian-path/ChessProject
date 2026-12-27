@@ -20,7 +20,7 @@ const SLUG = 'how-to-build-your-opening-repertoire';
 const meta = {
   slug: SLUG,
   title: 'How to build your opening repertoire',
-  description: 'Build a chess opening repertoire in five steps: pick four openings, check they win at your rating, practice them, and fix what goes wrong.',
+  description: 'Build a chess opening repertoire in five steps: pick three openings, check they win at your rating, practice them, and fix what goes wrong.',
   targetQuery: 'how to build an opening repertoire',
   related: ['italian-game', 'caro-kann-defense'],
 };
@@ -74,7 +74,7 @@ function render(ctx) {
   // "zero uncertainty", which is the one thing an interval must never claim.
   const ciText = (ci) => (ci < 0.05 ? 'under 0.1' : formatPct(ci));
   const sampleExampleHtml = cliff
-    ? `<p>Here is one real position. In the <a href="${escapeHtml(cliff.openingSlug)}.html">${escapeHtml(cliff.openingName)}</a> position ${escapeHtml(atBand(cliff.band))}, the most-played reply, <strong>${escapeHtml(cliff.most.san)}</strong>, has ${cliff.most.games.toLocaleString()} games behind its ${formatPct(cliff.most.winPct)}% win rate. The least-played reply we list, <strong>${escapeHtml(cliff.least.san)}</strong>, has ${cliff.least.games.toLocaleString()}, about ${Math.round(cliff.ratio).toLocaleString()}&times; fewer. That is a margin of ${ciText(cliff.most.winCI)} points against ${ciText(cliff.least.winCI)}. The second number is close to a guess.</p>`
+    ? `<p>Take the <a href="${escapeHtml(cliff.openingSlug)}.html">${escapeHtml(cliff.openingName)}</a> ${escapeHtml(atBand(cliff.band))}. The most-played reply, <strong>${escapeHtml(cliff.most.san)}</strong>, has ${cliff.most.games.toLocaleString()} games behind its ${formatPct(cliff.most.winPct)}% win rate. The least-played one I list, <strong>${escapeHtml(cliff.least.san)}</strong>, has only ${cliff.least.games.toLocaleString()}. The first number is good to within ${ciText(cliff.most.winCI)} points. The second could be off by ${ciText(cliff.least.winCI)}, so it doesn&rsquo;t tell you much.</p>`
     : '<p class="empty-note">This build did not have a position with enough distinct replies to show a sample-size comparison.</p>';
 
   // Step 3's worked example: a tracked position where the most-played reply
@@ -103,7 +103,7 @@ function render(ctx) {
   }
   const trapHtml = trap
     ? `<p>For example, in the <a href="${escapeHtml(trap.openingSlug)}.html">${escapeHtml(trap.openingName)}</a> position ${escapeHtml(atBand(trap.band))}, the most-played reply is <strong>${escapeHtml(trap.mostPlayed.san)}</strong> (${formatGamesAbbrev(trap.mostPlayed.games)} games), scoring ${formatPct(trap.mostPlayed.score)}% for ${sideName(trap.side)}. But <strong>${escapeHtml(trap.bestScoring.san)}</strong> (${formatGamesAbbrev(trap.bestScoring.games)} games) scores ${formatPct(trap.bestScoring.score)}%, a ${formatPct(trap.gap)}-point difference that comfortably clears both moves&rsquo; &plusmn; ranges.</p>`
-    : '<p>Right now, none of the openings here has a popular reply that is clearly worse than its best one. That changes as you go deeper, so keep checking.</p>';
+    : '<p>In the main openings here the popular reply is never clearly worse than the best one, at least on the first move after the opening. It gets more common a few moves later.</p>';
 
   // Step 4's count: how many tracked positions have at least one common move
   // that measurably underperforms (the same CI-gated test the opening pages
@@ -112,30 +112,29 @@ function render(ctx) {
   const mistakeCount = entries.filter((e) => (e.model.mistakes || []).length > 0).length;
 
   return `
-    <p><strong>You need about four openings:</strong> one or two for White, one answer to 1.e4 and one answer to 1.d4. That is enough to start every game in a position you know. Here is how to choose them and make them stick.</p>
+    <p><strong>You need three openings:</strong> one for White, one against 1.e4 and one against 1.d4. With those you&rsquo;ll start nearly every game somewhere familiar.</p>
 
     <h2>Step 1: pick from a short list</h2>
-    <p>${shortlist.length ? `These ${shortlist.length} openings are all sound and common enough that you will get to play them.` : 'Start with sound, common openings, so you get to play them.'} Choose by the positions you like. Use the score to settle a tie.</p>
+    <p>${shortlist.length ? `These ${shortlist.length} are all sound, and they come up often enough that you&rsquo;ll get to play them.` : 'Start with sound openings that come up often.'} Play through a few and go with the positions you like. A two-point difference in score won&rsquo;t help you much in a position you hate, so I&rsquo;d only use it to break a tie.</p>
     ${shortlistRows ? wrapTable(`<table><caption class="sr-only">Tracked openings with score and sample size at 1600-1800</caption><thead><tr><th scope="col">You play</th><th scope="col">Opening</th><th scope="col">Line</th><th scope="col">Score</th><th scope="col">Games</th></tr></thead><tbody>${shortlistRows}</tbody></table>`, 'Tracked openings with score and sample size at 1600-1800') : '<p class="empty-note">Opening data was not available in this build.</p>'}
-    <p>A two-point edge will not save you in a position you hate playing.</p>
 
     <h2>Step 2: check how many games are behind a number</h2>
-    <p>A win rate from 100 games can be off by 10 points. From 5,000 games it is off by one or two. That is what the &plusmn; next to our numbers means. The further you go into an opening, the fewer games there are, but the percentages look just as sure of themselves.</p>
+    <p>A win rate from 100 games can easily be off by 10 points. From 5,000 games it&rsquo;s off by one or two. The &plusmn; next to a number tells you which kind you&rsquo;re looking at, and it matters more the deeper you go, because every move leaves fewer games.</p>
     ${sampleExampleHtml}
-    <p>If two moves are closer together than their &plusmn;, treat them as equal.</p>
+    <p>If two moves are closer together than their &plusmn;, treat them as the same.</p>
 
-    <h2>Step 3: don&rsquo;t confuse popular with good</h2>
-    <p>The most-played move is often just the most familiar one. Look at the score next to it before you copy it.</p>
+    <h2>Step 3: check the score of the popular move</h2>
+    <p>People play what they&rsquo;ve seen other people play. Before you copy the most common move, look at how it does.</p>
     ${trapHtml}
 
-    <h2>Step 4: prepare for what people really play</h2>
+    <h2>Step 4: learn the replies you&rsquo;ll meet</h2>
     <p>${mistakeCount > 0
-      ? `In ${mistakeCount} of the ${entries.length} openings here, at least one common reply at 1600-1800 clearly scores worse than the rest.`
-      : 'Your opponents will not play the main line from the book.'} Learn answers to the replies you will meet most, and leave the rare ones for later. Each opening page lists them, and the <a href="most-common-opening-mistakes-1600-1800.html">weakest popular replies at 1600-1800 &rarr;</a> shows where the easy points are.</p>
+      ? 'Some common replies score clearly worse than the rest, and most don&rsquo;t.'
+      : 'Your opponents mostly won&rsquo;t play the main line from the book.'} Every opening page lists what people play next and how often. Have an answer to the top two or three and leave the rest until they beat you. The <a href="most-common-opening-mistakes-1600-1800.html">replies that score worst</a> are worth a look too, since you&rsquo;ll be on the good side of those.</p>
 
-    <h2>Step 5: practice, play, fix</h2>
-    <p><a href="drill.html">Practice your openings from the board &rarr;</a> until the first few moves are automatic. Then play. When a game goes wrong early, look that position up before you blame the opening.</p>
-    <p>Ready to write yours down? <a href="repertoire-builder.html">Build it move by move &rarr;</a> Prefer it done for you? The <a href="repertoire-packs.html">repertoire packs &rarr;</a> cover one color at one rating.</p>
+    <h2>Step 5: practice, then play</h2>
+    <p>Use the <a href="drill.html">practice board</a> until you don&rsquo;t have to think about the first few moves, then go and play. If a game goes wrong early, look the position up. Usually the opening was fine and one move wasn&rsquo;t.</p>
+    <p>You can write your lines down in the <a href="repertoire-builder.html">repertoire builder</a> and export them.</p>
   `;
 }
 

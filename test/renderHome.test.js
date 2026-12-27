@@ -52,7 +52,7 @@ test('the teaser only asks about two openings with a clear winner, in name order
 
 test('every tool is reachable from the homepage', () => {
   const html = indexPage(sampleEntries(), 'drill.html');
-  for (const href of ['openings.html', 'daily.html', 'drill.html', 'repertoire-builder.html', 'chess-opening-tier-list.html', 'compare-openings.html', 'repertoire-packs.html']) {
+  for (const href of ['openings.html', 'daily.html', 'drill.html', 'repertoire-builder.html', 'chess-opening-tier-list.html', 'compare-openings.html']) {
     assert.ok(html.includes(`href="${href}"`), `no link to ${href}`);
   }
   assert.match(html, /<form class="lookup-form" action="opening-report\.html" method="get">/);

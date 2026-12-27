@@ -61,10 +61,10 @@ function answerText(a, b, short, bands) {
   const list = (rows) => atBands(rows.map((r) => r.band));
   const main = bands.find((r) => r.band === '1600-1800') || bands[0];
   const numbers = `${atBand(main.band, true)}, ${side} scores ${formatPct(main.a.score)}% with the ${short[0]} and ${formatPct(main.b.score)}% with the ${short[1]}.`;
-  if (clearA.length === 0 && clearB.length === 0) return `${numbers} The gap is within the margin of error at every rating, so results alone don’t separate them. Choose by the kind of game you like.`;
+  if (clearA.length === 0 && clearB.length === 0) return `${numbers} That’s within the margin of error, and so is every other rating.`;
   if (clearA.length > 0 && clearB.length > 0) return `${numbers} The ${short[0]} does clearly better ${list(clearA)}, the ${short[1]} ${list(clearB)}.`;
   const [winner, rows] = clearA.length > 0 ? [short[0], clearA] : [short[1], clearB];
-  return `${numbers} The ${winner} does clearly better ${rows.length === bands.length ? 'at every rating' : list(rows)}${rows.length === bands.length ? '.' : ', and elsewhere the gap is within the margin of error.'}`;
+  return `${numbers} The ${winner} does clearly better ${rows.length === bands.length ? 'at every rating' : list(rows)}${rows.length === bands.length ? '.' : '. At other ratings it’s too close to say.'}`;
 }
 
 function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
@@ -75,8 +75,8 @@ function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
   const bands = comparedBands(a, b);
   const main = bands.find((r) => r.band === '1600-1800') || bands[0];
   const description = main
-    ? `${shortA} or ${shortB}? ${sideName(a.side)} scores ${formatPct(main.a.score)}% with one and ${formatPct(main.b.score)}% with the other ${atBand(main.band)}. Results at every rating, and who each suits.`
-    : `${shortA} or ${shortB}? What each one leads to, who it suits, and how it scores in real Lichess games.`;
+    ? `${shortA} or ${shortB}? ${formatPct(main.a.score) === formatPct(main.b.score) ? `Both score ${formatPct(main.a.score)}% for ${sideName(a.side)}` : `${sideName(a.side)} scores ${formatPct(main.a.score)}% and ${formatPct(main.b.score)}% with them`} ${atBand(main.band)}. Scores at every rating, and how the two openings differ.`
+    : `${shortA} or ${shortB}? What each one leads to, who it suits, and how it scores in Lichess games.`;
   const crumbs = [{ label: 'Home', href: nav.home }, { label: 'Openings', href: nav.openings }, { label: `${shortA} vs ${shortB}`, href: file }];
   const flip = a.side === 'black';
   const half = (row) => {
@@ -100,7 +100,7 @@ function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
     <div class="duel-table">
       ${rows}
     </div>
-    <p class="footnote">Score is wins plus half the draws, for ${sideName(a.side)}. The middle line is 50%. A number is bold when the gap is larger than chance would explain. Based on ${bands.reduce((n, r) => n + r.a.games + r.b.games, 0).toLocaleString('en-US')} Lichess blitz games.</p>
+    <p class="footnote">Score is wins plus half the draws, for ${sideName(a.side)}. The middle line is 50%. Bold means the difference is too big to be luck. Based on ${bands.reduce((n, r) => n + r.a.games + r.b.games, 0).toLocaleString('en-US')} Lichess blitz games.</p>
 
     `
     : '';
@@ -121,7 +121,7 @@ ${renderDocumentHead({ title, description, canonical: absoluteUrl(file), ogType:
       </div>
     </section>
 
-    ${numbersHtml}<h2>What you are choosing between</h2>
+    ${numbersHtml}<h2>How they differ</h2>
     ${matchup.text.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n    ')}
 
     <div class="verdict">
@@ -131,7 +131,7 @@ ${renderDocumentHead({ title, description, canonical: absoluteUrl(file), ogType:
 
     <div class="action-row"><a class="action-link action-link--primary" href="${escapeHtml(a.href)}">${displayName(a.name)}</a><a class="action-link action-link--primary" href="${escapeHtml(b.href)}">${displayName(b.name)}</a><a class="action-link" href="compare-openings.html">Compare any two</a></div>
 
-    <h2>Other choices like this</h2>
+    <h2>Similar comparisons</h2>
     <ul class="link-list">${others.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}</ul>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}

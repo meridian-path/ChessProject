@@ -250,7 +250,7 @@ function renderRepertoireBuilderPage({ nav, legalLinks }) {
   // the hard build-failing cap; shortened here while keeping the same verb
   // and object the spec asked for.
   const title = pageTitle('Build and export your opening repertoire');
-  const description = 'Build a chess opening repertoire against real Lichess rating-band data. See what your band plays at every position, then export a real PGN. Free, no signup.';
+  const description = 'Build a chess opening repertoire move by move. See what players at your rating play in each position and how it scores, then export it as a PGN. Free, with no account.';
   const canonical = absoluteUrl(CANONICAL_FILE);
   const manifest = readManifestSummary();
 
@@ -276,7 +276,7 @@ function renderRepertoireBuilderPage({ nav, legalLinks }) {
 
   const manifestSentence = manifest && manifest.totalPositions > 0
     ? `Covers ${manifest.totalPositions.toLocaleString()} positions across ${manifest.bandCount} rating levels, from Lichess ${escapeHtml(manifest.pool)} games counted on ${longDate(manifest.retrieved)}.`
-    : 'Every number comes from real Lichess games, rating by rating.';
+    : 'The numbers come from Lichess games, split by rating.';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -289,7 +289,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
     <section class="sheet sheet--canary">
     <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li aria-current="page">Repertoire builder</li></ol></nav>
     <h1 class="page-title">Repertoire builder</h1>
-    <p class="subtitle">Play out an opening and see, at every move, what players at your rating band actually play and how it scores. Save the moves you want, and export a real PGN when you are done.</p>
+    <p class="subtitle">Play an opening on the board. At each move you&rsquo;ll see what other players at your rating choose and how it scores. Save the moves you want and export them as a PGN.</p>
     <p class="rb-provenance">${manifestSentence}</p>
     </section>
 
@@ -313,8 +313,8 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
             </div>
           </fieldset>
           <fieldset class="rb-fieldset">
-            <legend>Rating band</legend>
-            <div class="rb-band-choice-grid" role="group" aria-label="Rating band" id="rb-band-choice-group">
+            <legend>Rating</legend>
+            <div class="rb-band-choice-grid" role="group" aria-label="Rating" id="rb-band-choice-group">
           ${bandChoiceButtons}
             </div>
           </fieldset>
@@ -334,13 +334,13 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
 
       <div class="rb-import-panel" id="rb-import-panel" hidden>
         <h2>Import a repertoire</h2>
-        <p class="rb-empty-note">Import a .pgn file (including variations) or a Repertoire Pack&rsquo;s pack.json file. Paste the text below, or choose a file. Nothing you import is sent anywhere; it is read entirely in your browser.</p>
+        <p class="rb-empty-note">You can import a .pgn file, with variations. Paste the text or choose a file, and it will be read in your browser without being uploaded.</p>
         <div class="rb-field">
           <label for="rb-import-file">Choose a file (.pgn or .json)</label>
           <input type="file" id="rb-import-file" accept=".pgn,.json,application/json,text/plain">
         </div>
         <div class="rb-field">
-          <label for="rb-import-paste">Or paste PGN or pack.json text</label>
+          <label for="rb-import-paste">Or paste PGN text</label>
           <textarea id="rb-import-paste" rows="6" placeholder="[Event &quot;My repertoire&quot;]&#10;&#10;1. e4 e5 2. Nf3 ..."></textarea>
         </div>
         <button type="button" class="btn-primary" id="rb-import-parse-btn">Read import</button>
@@ -361,8 +361,8 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
             </div>
           </fieldset>
           <fieldset class="rb-fieldset" id="rb-import-band-fieldset">
-            <legend>Rating band (only used if creating a new repertoire)</legend>
-            <div class="rb-band-choice-grid" role="group" aria-label="Rating band" id="rb-import-band-choice-group">
+            <legend>Rating (only used for a new repertoire)</legend>
+            <div class="rb-band-choice-grid" role="group" aria-label="Rating" id="rb-import-band-choice-group">
           ${bandChoiceButtons}
             </div>
           </fieldset>
@@ -394,7 +394,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
       </div>
 
       <div class="rb-segmented" role="tablist" aria-label="View">
-        <button type="button" role="tab" id="rb-tab-band" aria-selected="true" data-panel="band">Band replies</button>
+        <button type="button" role="tab" id="rb-tab-band" aria-selected="true" data-panel="band">Replies</button>
         <button type="button" role="tab" id="rb-tab-tree" aria-selected="false" data-panel="tree">My repertoire</button>
       </div>
 
@@ -412,8 +412,8 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
         </div>
 
         <div class="rb-band-col" id="rb-band-panel">
-          <h3>What your band plays here</h3>
-          <div id="rb-band-table-wrapper"><p class="rb-empty-note">Loading band data&hellip;</p></div>
+          <h3>What people play here</h3>
+          <div id="rb-band-table-wrapper"><p class="rb-empty-note">Loading scores&hellip;</p></div>
         </div>
 
         <div class="rb-tree-col rb-panel-hidden" id="rb-tree-panel">

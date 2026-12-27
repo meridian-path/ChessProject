@@ -39,7 +39,7 @@ test('renderAboutPage produces a full document and does not invent a personal au
   const html = renderAboutPage({ nav: NAV, legalLinks: LEGAL_LINKS });
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /<title>About \| Repertoire Builder<\/title>/);
-  assert.match(html, /small independent site, not part of Lichess/);
+  assert.match(html, /small independent site, and it isn&rsquo;t part of Lichess/);
   assert.match(html, /href="contact\.html"/);
 });
 

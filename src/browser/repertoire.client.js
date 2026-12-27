@@ -198,7 +198,7 @@ const { START_BOARD, applyUciMoves, fenFromBoard } = require('../chessPosition')
       if (combo.totals) {
         var totalGames = combo.totals.white + combo.totals.draws + combo.totals.black;
         totalsEl.textContent = totalGames.toLocaleString() +
-          ' games played from the starting position in this rating band (' +
+          ' games played from the starting position at this rating (' +
           combo.totals.white.toLocaleString() + 'W / ' +
           combo.totals.draws.toLocaleString() + 'D / ' +
           combo.totals.black.toLocaleString() + 'L).';

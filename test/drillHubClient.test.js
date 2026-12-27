@@ -505,14 +505,14 @@ test('drill hub "seed from report" panel: a zero-leak report shows no button, on
 });
 
 // Site-audit fix (item 7c): thinned the drill subtitle's doubled-up
-// "actually" ("...actually plays... you actually need them.") down to the
-// one that earns its keep.
-test('renderDrillHubPage subtitle keeps one "actually", not the doubled-up pair', () => {
+// "actually" ("...actually plays... you actually need them."), and the
+// December 2026 copy pass dropped the last one.
+test('renderDrillHubPage subtitle has no "actually" in it', () => {
   const html = renderDrillHubPage({ nav: NAV, legalLinks: LEGAL_LINKS });
   const subtitleMatch = html.match(/<p class="subtitle">([\s\S]*?)<\/p>/);
   assert.ok(subtitleMatch, 'expected the page-head subtitle paragraph');
   const occurrences = (subtitleMatch[1].match(/actually/g) || []).length;
-  assert.equal(occurrences, 1);
+  assert.equal(occurrences, 0);
 });
 
 async function assert_notDisabled(locator) {

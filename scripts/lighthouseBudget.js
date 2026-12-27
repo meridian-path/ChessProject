@@ -69,14 +69,6 @@ const GATED_PAGES = [
   'italian-game.html', // representative main opening page
   'italian-game-variations.html', // representative family/variations hub
   'methodology.html', // methodology page -- shipped and passing since 2026-08-16 (see MAX_ATTEMPTS comment for one flaky exception)
-  // Repertoire Pack sales pages (design-standards.md Distinctiveness Gate
-  // item 6: "both new page types"). STORE (src/render.js) now carries real
-  // Gumroad merchant urls, so isPlaceholderStoreUrl() is false and these
-  // pages are no longer noindexed -- the temporary seo skipCategories
-  // override that used to live here has been removed; these are gated on
-  // `seo` like every other page in this list now.
-  'repertoire-packs.html',
-  'repertoire-packs/white-1400-1600.html', // a representative pack detail page (the second new page type)
 ];
 
 function scoreOf(categories, key) {

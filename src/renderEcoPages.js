@@ -191,12 +191,12 @@ function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0C
   if (title.length > 70) title = pageTitle(`${family} Variations and ECO Codes`);
   if (title.length > 70) title = pageTitle(family);
 
-  let description = `${lineCount} named ${family} lines across ${ecoCodes.length} ECO code${ecoCodes.length === 1 ? '' : 's'} (${ecoRangeLabel(ecoCodes)}), with real Lichess win rates for the main line.`;
+  let description = `${lineCount} named ${family} lines across ${ecoCodes.length} ECO code${ecoCodes.length === 1 ? '' : 's'} (${ecoRangeLabel(ecoCodes)}), with Lichess win rates for the main line.`;
   if (description.length > 160) {
-    description = `${lineCount} named ${family} lines (ECO ${ecoRangeLabel(ecoCodes)}), with real Lichess win rates for the main line by rating band.`;
+    description = `${lineCount} named ${family} lines (ECO ${ecoRangeLabel(ecoCodes)}), with Lichess win rates for the main line by rating.`;
   }
   if (description.length > 160) {
-    description = `${lineCount} ${family} lines, ECO ${ecoRangeLabel(ecoCodes)}, with real Lichess win rates by rating band.`;
+    description = `${lineCount} ${family} lines, ECO ${ecoRangeLabel(ecoCodes)}, with Lichess win rates by rating.`;
   }
 
   const canonical = absoluteUrl(filename);
@@ -217,7 +217,7 @@ function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0C
   ].join('\n  ');
 
   const related = [
-    ...(t0CrossLink ? [{ label: `${t0CrossLink.label} (full deep-dive)`, href: t0CrossLink.href, note: 'Real replies, common mistakes, and master games for one curated line.' }] : []),
+    ...(t0CrossLink ? [{ label: `${t0CrossLink.label} (full page)`, href: t0CrossLink.href, note: 'Common replies, mistakes and master games.' }] : []),
     ...(drillCrossLink ? [drillCrossLink] : []),
     ...relatedFamilies,
   ];
@@ -252,15 +252,15 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd,
     <h2>The idea</h2>
     <p>${displayName(strategy)}</p>
 
-    <h2>How the main line scores at your rating</h2>
-    <p>Results after ${escapeHtml(sanLine)}, for ${sideName(mainLineSide)}. The other variations are listed below with their moves, but we don&rsquo;t track their results.</p>
+    <h2>Main line results by rating</h2>
+    <p>Results after ${escapeHtml(sanLine)}, for ${sideName(mainLineSide)}. The other variations are listed below with their moves, but there are no results for those.</p>
     ${renderBandsTable({ side: mainLineSide, bands: bandStats.bands })}
 
     <h2>All ${lineCount} named variations</h2>
     <p class="repertoire-intro">Names and codes from the free <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.</p>
     ${renderVariationTree(familyEntry)}
 
-    <h2>Browse more</h2>
+    <h2>Other openings</h2>
     <p><a href="${escapeHtml(volumeFile)}">ECO Volume ${escapeHtml(primaryVolume)}: ${escapeHtml(VOLUME_LABELS[primaryVolume])} &rarr;</a> &middot;
        <a href="${ECO_INDEX_FILE}">All ECO families &rarr;</a> &middot;
        <a href="${ECO_EXPLORER_FILE}">Search and play every line in the interactive explorer &rarr;</a></p>${relatedHtml}
@@ -333,10 +333,10 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
   <main id="main-content">
     ${renderBreadcrumb(breadcrumbItems)}
     <h1 class="page-title">ECO Volume ${escapeHtml(volume)}: ${escapeHtml(label)}</h1>
-    <p class="subtitle">${codeRows.length} ECO codes, ${totalLines.toLocaleString()} named lines. Linked names have
-       their own family guide on this site; unlinked names are listed for reference only.</p>
+    <p class="subtitle">${codeRows.length} ECO codes, ${totalLines.toLocaleString()} named lines. Openings with a link
+       have their own page here.</p>
 
-    <h2>What sets this volume apart</h2>
+    <h2>What&rsquo;s in this volume</h2>
     <p>${displayName(strategy)}</p>
 
     <h2>All codes in Volume ${escapeHtml(volume)}</h2>
@@ -428,11 +428,10 @@ function renderEcoIndexPage({ pageFamilies, pageNum, totalPages, stats, nav }) {
   // drillCtaHtml (src/renderContent.js): an indented "    ${introSection}"
   // line would be a whitespace-only line on every page but the first.
   const introSection = pageNum === 1
-    ? `\n    <p class="subtitle">The Encyclopaedia of Chess Openings (ECO) classifies every recognized opening into
-       500 codes across 5 volumes (A&ndash;E). This site tracks ${stats.totalLines.toLocaleString()} named lines
-       across ${stats.totalFamilies} opening families; ${stats.t1Count} families with 8 or more named lines have
-       their own guide (linked below).</p>
-    <p><a href="${ECO_EXPLORER_FILE}">Or search and play all ${stats.totalLines.toLocaleString()} lines in the interactive ECO explorer &rarr;</a></p>
+    ? `\n    <p class="subtitle">The Encyclopaedia of Chess Openings (ECO) sorts openings into
+       500 codes in five volumes, A to E. There are ${stats.totalLines.toLocaleString()} named lines here in ${stats.totalFamilies} families.
+       The ${stats.t1Count} families with 8 or more lines have their own page, linked in the table.</p>
+    <p>You can also <a href="${ECO_EXPLORER_FILE}">search all ${stats.totalLines.toLocaleString()} lines and play them on a board</a>.</p>
     <h2>Browse by ECO volume</h2>
     <p>${Object.keys(VOLUME_LABELS).map((v) => `<a href="${ecoVolumeFilename(v)}">Volume ${v}: ${escapeHtml(VOLUME_LABELS[v])}</a>`).join(' &middot; ')}</p>`
     : '';

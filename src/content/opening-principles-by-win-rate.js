@@ -19,7 +19,7 @@ const SLUG = 'opening-principles-by-win-rate';
 const meta = {
   slug: SLUG,
   title: 'Opening principles, by win rate',
-  description: 'Develop, fight for the center, castle early. Do moves that follow the classic opening advice really score better? We checked it in real Lichess games.',
+  description: 'Do developing moves and center pawn moves score better than the rest? The common replies to 12 openings, sorted by the opening rule they follow.',
   targetQuery: 'opening principles win rate',
   related: [],
 };
@@ -43,6 +43,9 @@ function classifyMove(sanRaw) {
   if (/^[cde][1-8]$/.test(san)) return 'center-control';
   return null;
 }
+
+// Below this a single move's score is off by six points or more.
+const MIN_LISTED_GAMES = 300;
 
 /** Standard chess scoring (win=1, draw=0.5) for the side that played the move, from a topReplies row. */
 function scoreOf(reply) {
@@ -81,11 +84,11 @@ function render(ctx) {
   const categoryRows = categoryStats
     .map(
       (c) =>
-        `<tr><td>${escapeHtml(c.label)}</td><td>${c.moveCount}</td><td>${c.totalGames.toLocaleString()}</td><td>${c.avgScore != null ? `${formatPct(c.avgScore)}%` : 'no data in this build'}</td></tr>`
+        `<tr><td>${escapeHtml(c.label)}</td><td>${c.moveCount}</td><td>${c.totalGames.toLocaleString()}</td><td>${c.avgScore != null ? `${formatPct(c.avgScore)}%` : 'none of the common replies'}</td></tr>`
     )
     .join('');
 
-  const sortedMoves = [...classified].sort((a, b) => b.score - a.score);
+  const sortedMoves = classified.filter((m) => m.games >= MIN_LISTED_GAMES).sort((a, b) => b.score - a.score);
   const sampleRows = sortedMoves
     .slice(0, 12)
     .map(
@@ -102,9 +105,9 @@ function render(ctx) {
   return `
     <p>${bestCategory && worstCategory && bestCategory !== worstCategory
       ? (bestCategory.avgScore - worstCategory.avgScore < 2
-        ? `<strong>The classic rules all score about the same.</strong> ${escapeHtml(bestCategory.label)} moves average ${formatPct(bestCategory.avgScore)}% and ${escapeHtml(worstCategory.label.toLowerCase())} moves ${formatPct(worstCategory.avgScore)}%.`
+        ? `<strong>There isn&rsquo;t much between them.</strong> ${escapeHtml(bestCategory.label)} moves average ${formatPct(bestCategory.avgScore)}% and ${escapeHtml(worstCategory.label.toLowerCase())} moves ${formatPct(worstCategory.avgScore)}%.`
         : `<strong>${escapeHtml(bestCategory.label)} moves score best, at ${formatPct(bestCategory.avgScore)}%.</strong> ${escapeHtml(worstCategory.label)} moves come last at ${formatPct(worstCategory.avgScore)}%.`)
-      : 'Every coach says it: develop your pieces, fight for the center, get your king safe.'} We sorted the common replies to ${entries.length} openings at ${escapeHtml(entries[0] ? entries[0].model.defaultBand : '1600-1800')} by which piece of classic advice they follow, then looked at how they score.</p>
+      : 'Beginners are told to develop, take the center and castle.'} To get those numbers I took the common replies to ${entries.length} openings at ${escapeHtml(entries[0] ? entries[0].model.defaultBand : '1600-1800')} and sorted them by the rule they follow.</p>
 
     <h2>How each kind of move scores</h2>
     ${categoryRows
@@ -114,18 +117,17 @@ function render(ctx) {
     <ul>
       ${CATEGORIES.map((c) => `<li><strong>${escapeHtml(c.label)}</strong>: ${escapeHtml(c.rule)}.</li>`).join('')}
     </ul>
-    <p>The score is for the player making the move. Queen and rook moves, captures and wing pawn moves are not counted. Openings also differ from each other, so treat a small gap as no gap.</p>
+    <p>The score is for whoever made the move. I left out queen and rook moves, captures and wing pawn moves. It&rsquo;s a rough comparison, because the openings themselves differ by more than these averages do.</p>
 
     <h2>The best-scoring moves</h2>
+    <p>Only moves with at least ${MIN_LISTED_GAMES} games are listed.</p>
     ${sampleRows
       ? wrapTable(`<table><caption class="sr-only">Individual classified moves, best-scoring first</caption><thead><tr><th scope="col">Opening</th><th scope="col">Move</th><th scope="col">Category</th><th scope="col">Played</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, 'Individual classified moves, best-scoring first')
-      : '<p class="empty-note">No qualifying moves were found across the tracked openings in this build. This is the real, honest result for this build&rsquo;s own data.</p>'}
+      : '<p class="empty-note">None of the common replies fit these rules this time.</p>'}
 
     <h2>How to use this</h2>
-    <p>The advice is for when you do not know the position. If you are out of your preparation by move five, a developing move or a central pawn is rarely a disaster. When you do know the opening, play the move that scores, even if it breaks a rule.</p>
-
-    <h2>What to do next</h2>
-    <p>See the <a href="most-common-opening-mistakes-1600-1800.html">popular moves that score worst at 1600-1800 &rarr;</a> or <a href="drill.html">practice an opening from the board &rarr;</a></p>
+    <p>The rules are for positions you don&rsquo;t know. If you&rsquo;re on your own by move five, bringing out a piece or pushing a center pawn is rarely a disaster. If you do know the opening, play the move that belongs there, whatever the rule says.</p>
+    <p>The <a href="most-common-opening-mistakes-1600-1800.html">popular moves that score worst</a> are on a separate page.</p>
   `;
 }
 

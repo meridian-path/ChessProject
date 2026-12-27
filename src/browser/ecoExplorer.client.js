@@ -135,7 +135,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     const match = binarySearchFen(reverseIndex, truncateFenForLookup(fen));
     identifyStatusEl.textContent = match
       ? `Identified: ${match[2]} (${match[1]})`
-      : 'Not a named position in our database.';
+      : 'This position doesn’t have a name in the database.';
   }
 
   // --- board -----------------------------------------------------------------
@@ -278,7 +278,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
         nameTd.appendChild(document.createTextNode(' '));
         const t0Link = document.createElement('a');
         t0Link.href = t0Map[name];
-        t0Link.textContent = 'deep-dive →';
+        t0Link.textContent = 'full page →';
         nameTd.appendChild(t0Link);
       }
       if (hubFile) {
@@ -315,7 +315,7 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     // clobber that newer render.
     if (searchInput.value.trim().toLowerCase() !== needle) return;
     if (!lineIndex) {
-      resultCountEl.textContent = 'Search is unavailable right now (this page was likely opened directly from disk, or the fetch failed) -- try reloading, or browse by family below.';
+      resultCountEl.textContent = 'Search is unavailable right now because the list of openings didn’t load. Try reloading, or browse by family below.';
       return;
     }
     const matched = [];

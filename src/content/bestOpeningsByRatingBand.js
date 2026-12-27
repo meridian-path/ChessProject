@@ -68,7 +68,7 @@ function createPage(side, band) {
     // Plain text, not displayName() -- meta.description is escaped exactly
     // once downstream (renderDocumentHead / renderGuidesHub's card markup),
     // same contract every other guide's static description string follows.
-    const rich = `${top.name} scores best for ${label} ${atBand(band)}: ${score}%. See how every ${label} opening we follow compares, and how many games are behind each number.`;
+    const rich = `The ${top.name} scores best for ${label} ${atBand(band)}: ${score}%. Scores for every main ${label} opening at this rating, with the number of games behind each.`;
     return rich.length <= 160 ? rich : meta.description;
   }
 
@@ -114,8 +114,8 @@ function createPage(side, band) {
     const names = tied.map((r) => linkTo(r));
     const nameList = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
     let leadHtml = `There are not enough games ${escapeHtml(atBand(band))} to rank ${escapeHtml(label)}&rsquo;s openings yet.`;
-    if (tied.length === 1) leadHtml = `<strong>The ${nameList} scores best for ${escapeHtml(label)} ${escapeHtml(atBand(band))}.</strong> Here is how all ${sideEntries.length} openings we follow for ${escapeHtml(label)} compare.`;
-    if (tied.length > 1) leadHtml = `<strong>${escapeHtml(atBand(band, true))}, the top ${escapeHtml(label)} openings are too close to call: ${nameList}.</strong> Pick the one whose positions you enjoy most.`;
+    if (tied.length === 1) leadHtml = `<strong>The ${nameList} scores best for ${escapeHtml(label)} ${escapeHtml(atBand(band))}.</strong> The table has all ${sideEntries.length} of the main openings for ${escapeHtml(label)}.`;
+    if (tied.length > 1) leadHtml = `<strong>${escapeHtml(atBand(band, true))}, the ${nameList} all score about the same for ${escapeHtml(label)}</strong>, so take whichever one you like playing.`;
 
     const bandIndex = BANDS.indexOf(band);
     const prevBand = bandIndex > 0 ? BANDS[bandIndex - 1] : null;
@@ -130,21 +130,16 @@ function createPage(side, band) {
 
       <h2>Ranked by score ${escapeHtml(atBand(band))}</h2>
       <p class="confound-note">${usedBalanced
-        ? 'Ranked on games between players within 50 rating points of each other, so a strong player&rsquo;s favorite does not look better than it is. The score from all games is in brackets. Openings that share a rank are too close to separate.'
-        : 'Ranked on all games, so part of any gap is who tends to choose each opening. Openings that share a rank are too close to separate.'}</p>
+        ? 'A win counts as 1 and a draw as half, so 50% is breaking even. The ranking uses games where the two players were within 50 rating points, because a stronger player will win with nearly anything. The number in parentheses is the score from all games. When two openings share a rank, the difference between them is too small to mean much.'
+        : 'A win counts as 1 and a draw as half, so 50% is breaking even. The ranking uses all games, so some of the difference comes from who tends to pick each opening. When two openings share a rank, the difference between them is too small to mean much.'}</p>
       ${rows ? wrapTable(`<table><caption class="sr-only">${escapeHtml(label)} openings ranked by score ${escapeHtml(atBand(band))}</caption><thead><tr><th scope="col">#</th><th scope="col">Opening</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${rows}</tbody></table>`, `${label} openings ranked by score ${atBand(band)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
-      <h2>How this compares to ${escapeHtml(otherLabel)}</h2>
       <p>${topThis && topOther
-        ? `${escapeHtml(atBand(band, true))}, ${escapeHtml(label)}&rsquo;s top opening is the <a href="${escapeHtml(topThis.slug)}.html">${displayName(topThis.name)}</a> at ${formatPct(topThis.scoreForSideBalanced != null ? topThis.scoreForSideBalanced : topThis.scoreForSide)}%, versus the <a href="${escapeHtml(topOther.slug)}.html">${displayName(topOther.name)}</a> at ${formatPct(topOther.scoreForSideBalanced != null ? topOther.scoreForSideBalanced : topOther.scoreForSide)}% for ${escapeHtml(otherLabel)}. White moves first, so White&rsquo;s scores run a little higher across the board.`
+        ? `${side === 'white' ? 'White moves first and scores a bit higher on average, so don&rsquo;t compare these with Black&rsquo;s numbers.' : 'White moves first and scores a bit higher on average, so anything near 50% is good for Black.'} The best here is the <a href="${escapeHtml(topThis.slug)}.html">${displayName(topThis.name)}</a> with ${formatPct(topThis.scoreForSideBalanced != null ? topThis.scoreForSideBalanced : topThis.scoreForSide)}%, and for ${escapeHtml(otherLabel)} it&rsquo;s the <a href="${escapeHtml(topOther.slug)}.html">${displayName(topOther.name)}</a> with ${formatPct(topOther.scoreForSideBalanced != null ? topOther.scoreForSideBalanced : topOther.scoreForSide)}%.`
         : `There are not enough games yet to compare with ${escapeHtml(otherLabel)}&rsquo;s own top pick ${escapeHtml(atBand(band))}.`}</p>
 
-      <h2>How to read the score</h2>
-      <p>A win counts as 1 and a draw as half, so 50% means breaking even. A high score can also mean an opening is comfortable to play, not that it is the strongest on paper. At club level, comfortable is often the better reason to choose it.</p>
-
-      <h2>What to do next</h2>
-      <p>Open any opening above to see what your opponents will play against it, or <a href="drill.html">practice one from the board &rarr;</a></p>
-      <p>${bandNavLinks ? `${escapeHtml(label)} at other ratings: ${bandNavLinks}. ` : ''}Moving up? See <a href="upgrade-your-repertoire-as-you-improve.html">how to upgrade your repertoire as you improve &rarr;</a></p>
+      <p>Each opening&rsquo;s page shows what ${escapeHtml(otherLabel)} usually plays against it, and you can try any of them on the <a href="drill.html">practice board</a>.</p>
+      <p>${bandNavLinks ? `${escapeHtml(label)} at other ratings: ${bandNavLinks}. ` : ''}You probably <a href="upgrade-your-repertoire-as-you-improve.html">don&rsquo;t need to switch openings</a> when you move up.</p>
     `;
   }
 

@@ -1754,265 +1754,10 @@ ${designTokensCss(THEME_ROLES.dark)}
     }
   }
 
-  /* ---------------------------------------------------------------------
-     Repertoire Pack sales pages (monetization-layer spec, section 1.6/1.8).
-     Every value below is an existing token -- no new custom property is
-     introduced (spec 1.8: "NO NEW TOKENS unless a genuinely new role
-     appears"). The layout is a data-table-first sales page (spec 2.8), not
-     the centered-hero-plus-feature-cards template design-standards.md bans,
-     so it gets its own small block here rather than reusing .card-grid. */
-
-  /* Detail page: mobile-first single column (board/price/CTA sidebar shown
-     first, per spec 1.6.2's "board first" mobile rule), two 12-col-grid
-     panels (content 1-7, sidebar 8-12, sticky) from 1024px up. Achieved with
-     named grid areas rather than DOM reordering, so the substantive
-     contents table stays first in source/reading order for assistive tech
-     and crawlers while sighted mobile users still see the board/CTA first. */
-  .pack-detail {
-    display: grid;
-    gap: var(--space-4);
-    grid-template-areas: "sidebar" "content";
-    margin: var(--space-3) 0 var(--space-6);
-  }
-  .pack-detail-content { grid-area: content; }
-  .pack-detail-sidebar {
-    grid-area: sidebar;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-sm);
-  }
-  @media (min-width: 1024px) {
-    .pack-detail {
-      grid-template-columns: repeat(12, 1fr);
-      grid-template-areas: "content content content content content content content sidebar sidebar sidebar sidebar sidebar";
-      gap: var(--grid-gutter);
-      align-items: start;
-      margin-top: var(--space-5);
-    }
-    .pack-detail-sidebar { position: sticky; top: var(--space-4); padding: var(--space-5); }
-  }
-
-  .pack-sidebar-board { margin: 0 auto var(--space-3); }
-  /* Below 1024px the board is a supporting identity image, not the reading
-     surface the repertoire explorer's own board is -- capped narrower so
-     it (spec 1.6.2's "primary value object") actually clears the fold at
-     360x800 alongside the header nav above it, instead of the 352px
-     default (sized for the explorer's move-by-move board) pushing it
-     ~95px past a 360x800 viewport's own bottom edge. */
-  @media (max-width: 1023px) {
-    .pack-sidebar-board .board, .pack-feature-board .board { width: 190px; }
-  }
-  /* The letters and numbers around a board this small land on the pieces. */
-  .pack-sidebar-board .board-coord, .pack-feature-board .board-coord { display: none; }
-  .pack-price {
-    font-family: var(--font-display);
-    font-weight: var(--weight-bold);
-    font-size: var(--text-xl);
-    color: var(--color-text);
-    margin: 0 0 var(--space-2);
-  }
-  .pack-line-count { color: var(--color-muted); font-size: var(--text-sm); margin: 0 0 var(--space-4); }
-
-  /* The one accent-filled action on this page (design-standards.md
-     hierarchy rule) -- same visual recipe as .lookup-form button's primary
-     submit above, reused rather than re-invented. */
-  .pack-feature .pack-cta { max-width: 320px; }
-  .pack-cta {
-    display: inline-flex;
-    width: 100%;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: var(--space-3) var(--space-5);
-    border: none;
-    border-radius: var(--radius-md);
-    background: var(--color-text);
-    color: var(--color-bg);
-    font: inherit;
-    font-weight: var(--weight-bold);
-    font-size: var(--text-base);
-    text-decoration: none;
-    text-align: center;
-    cursor: pointer;
-    transition: background-color 120ms ease, transform 120ms ease;
-  }
-  .pack-cta:hover { background: var(--color-accent-dark); color: var(--color-accent-contrast); }
-  .pack-cta:active { transform: translateY(1px); }
-
-  /* Not listed for sale yet (STORE still carries a sentinel not-yet-real
-     url) -- an honest inert state, never a broken link and never
-     accent-filled (an inert control must not borrow the one accent
-     action's own visual weight). See render.js's isPlaceholderStoreUrl(). */
-  .pack-cta--pending {
-    display: block;
-    width: 100%;
-    background: none;
-    border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    padding: var(--space-3) var(--space-5);
-    color: var(--color-muted);
-    font-size: var(--text-sm);
-    text-align: center;
-  }
-
-  .pack-file-list { list-style: none; padding: 0; margin: var(--space-4) 0; font-size: var(--text-sm); }
-  .pack-file-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--color-border); }
-  .pack-file-list li:last-child { border-bottom: none; }
-  .pack-file-name { font-weight: var(--weight-bold); color: var(--color-text); }
-  .pack-file-desc { color: var(--color-muted); display: block; }
-  .pack-sample-link { display: inline-block; margin-top: var(--space-3); font-size: var(--text-sm); }
-  .pack-meta-note { color: var(--color-muted); font-size: var(--text-xs); margin-top: var(--space-4); }
-
-  /* Contents table rows -- native <details>/<summary> disclosure (same
-     progressive-enhancement element already used by the ECO explorer's
-     "Identify a position" panel), never a second bespoke JS interaction.
-     No transition/animation on open -- the simplest way to genuinely honor
-     prefers-reduced-motion (spec 1.8/WCAG 2.2 SC 2.3.3) is to have no
-     motion to disable. */
-  .pack-contents-table { list-style: none; padding: 0; margin: var(--space-4) 0; }
-  .pack-row {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--space-2);
-    background: var(--color-surface);
-  }
-  .pack-row-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 44px;
-    padding: var(--space-2) var(--space-4);
-    cursor: pointer;
-    list-style: none;
-  }
-  .pack-row-summary::-webkit-details-marker { display: none; }
-  .pack-row-summary:hover { background: var(--color-hover); }
-  .pack-row-summary:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring-color);
-    outline-offset: var(--focus-ring-offset);
-  }
-  .pack-row-arrow { color: var(--color-muted); }
-  .pack-row[open] .pack-row-arrow { transform: rotate(90deg); }
-  .pack-row-freq { color: var(--color-muted); font-size: var(--text-xs); }
-  .pack-row-score { color: var(--color-accent-dark); font-weight: var(--weight-bold); font-size: var(--text-sm); }
-  .pack-row-ci { color: var(--color-muted); font-size: var(--text-xs); }
-  .pack-row-transposition-note { display: block; color: var(--color-muted); font-size: var(--text-xs); font-style: italic; }
-  .pack-row-distribution {
-    padding: var(--space-3) var(--space-4) var(--space-4);
-    border-top: 1px solid var(--color-border);
-  }
-  .pack-row-distribution table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-  .pack-row-distribution th, .pack-row-distribution td { text-align: left; padding: var(--space-1) var(--space-2); }
-  .pack-row-distribution td.num, .pack-row-distribution th.num { text-align: right; }
-  .pack-show-all {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: var(--space-2) var(--space-4);
-    border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    font-weight: var(--weight-bold);
-    background: none;
-    cursor: pointer;
-    color: var(--color-text);
-    font: inherit;
-  }
-  .pack-show-all:hover { background: var(--color-hover); }
-
-  /* Free guarantee / non-influence statements (spec 1.6.1/1.6.6) -- a
-     hairline separator, never a card or filled background (spec: "no card,
-     no background fill"). */
-  .pack-statement {
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-4);
-    margin: var(--space-6) 0;
-  }
-  .pack-statement h2 { margin-top: 0; }
-  .pack-statement p { max-width: var(--measure); }
-  .pack-statement a { color: var(--color-accent-dark); font-weight: var(--weight-bold); }
-
-  /* The before/after pitch statement sits directly under the page subtitle,
-     not after a pack list like the other two -- no hairline needed there,
-     it would just double up against the subtitle's own visual break. */
-  .pack-statement--pitch { border-top: none; padding-top: 0; margin-top: 0; }
-
-  /* Leak-report upsell block (spec 1.6.1) -- shares the .pack-statement
-     hairline treatment; the CTA here is a plain accent-colored text link,
-     never accent-filled (the page's one accent-filled action stays the
-     leak report's own "Drill your leaks"). */
-  .pack-upsell a.pack-upsell-link { color: var(--color-accent-dark); font-weight: var(--weight-bold); }
-
-  /* Packs index page: asymmetric by construction (spec 1.6.4) -- the
-     feature pack is a full-width block with its own accent CTA, the other
-     pack(s) are a plain hairline-bordered row with a text link. Never two
-     identical cards. */
-  .pack-feature {
-    display: grid;
-    gap: var(--space-5);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-5);
-    margin: var(--space-4) 0 var(--space-5);
-    box-shadow: var(--shadow-sm);
-  }
-  @media (min-width: 768px) {
-    .pack-feature { grid-template-columns: minmax(0, 240px) 1fr; align-items: center; }
-  }
-  .pack-feature-board { margin: 0 auto; }
-  .pack-feature h2 { margin-top: 0; }
-
-  /* Real on-page preview (packs index) -- same chip/score visual language
-     as .pack-row-summary on the detail page (src/renderPackPages.js's
-     previewRowHtml()), so a visitor who clicks through recognizes it as the
-     same real data rather than a different invented component. */
-  .pack-preview { margin: var(--space-4) 0; }
-  .pack-preview-label { color: var(--color-muted); font-size: var(--text-xs); margin: 0 0 var(--space-2); }
-  .pack-preview-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-  .pack-preview-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-
-  .pack-quiet-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    border-top: 1px solid var(--color-border);
-    padding: var(--space-4) 0;
-  }
-  .pack-quiet-row a { font-weight: var(--weight-bold); }
-  .pack-quiet-main { display: flex; flex-direction: column; gap: var(--space-2); }
-  .pack-quiet-title { font-weight: var(--weight-bold); }
-  .pack-quiet-main .pack-preview { margin: 0; }
-  .pack-quiet-main .pack-preview-label { display: none; }
-  .pack-sample-link--compact { margin-top: 0; }
-  /* A quiet row's own direct buy link (packCtaHtml(pack, true) in
-     src/renderPackPages.js) -- sits next to "See what's in it", same
-     never-accent-filled text-link treatment renderLeakReportUpsell()
-     already uses for its own secondary CTA, so the page still has exactly
-     one accent-FILLED action (spec 1.6.4) even once more than one pack
-     has a real store url. */
-  .pack-quiet-actions { display: flex; align-items: center; gap: var(--space-4); }
-  .pack-cta--compact {
-    display: inline;
-    width: auto;
-    min-height: 0;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: none;
-    color: var(--color-accent-dark);
-  }
-  .pack-cta--compact:hover { background: none; color: var(--color-accent); }
-  .pack-cta--compact:active { transform: none; }
-
   /* Global honor of the OS-level reduced-motion preference (WCAG 2.2 SC
      2.3.3), site-wide -- this was the one real gap this file's
      component-level transitions left open (theme toggle, nav links, form
-     inputs/buttons, band-header-select, pack rows, etc. each declare their
+     inputs/buttons, band-header-select, etc. each declare their
      own hover/focus transition above, but none of them checked the media
      feature). The cm-chessboard piece-movement case is NOT covered here on
      purpose: it's not a CSS transition at all, and is already gated at the
@@ -2290,14 +2035,13 @@ const BRAND_MARK_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden=
 // legal-links row (renderFooter() below), the same "reachable from every
 // page, just not the top nav" treatment this site already gives Privacy/
 // About/Contact/Methodology.
-const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'player', 'guides', 'packs'];
+const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'player', 'guides'];
 const NAV_LABELS = {
   // Kept (unused by NAV_ORDER above, but still real page destinations other
   // code links to directly): builder, repertoire, eco, faq. Not deleted --
   // see the site-audit item 1 comment above for where each is still reachable.
   builder: 'Repertoire builder',
   repertoire: 'Repertoire explorer',
-  packs: 'Packs',
   openings: 'Openings',
   tiers: 'Tier list',
   daily: 'Daily five',
@@ -2421,13 +2165,13 @@ function siteRelativeHref(href) {
 }
 
 /**
- * @param {{builder?: string, player?: string, repertoire?: string, packs?: string,
+ * @param {{builder?: string, player?: string, repertoire?: string,
  *   openings?: string, eco?: string, drill?: string, guides?: string, faq?: string}} nav
  *   link targets for whichever pages currently exist -- either the dynamic
  *   dev-server routes (server.js's default, 2 keys) or flat static
  *   filenames (buildStatic.js, up to 9 keys). Only keys present in this
  *   object are rendered.
- * @param {'builder'|'player'|'repertoire'|'packs'|'openings'|'eco'|'drill'|'guides'|'faq'|'compare'|null} [active]
+ * @param {'builder'|'player'|'repertoire'|'openings'|'eco'|'drill'|'guides'|'faq'|'compare'|null} [active]
  *   which nav link, if any, represents the current page. 'repertoire'/'eco'/
  *   'compare' have no `nav` key of their own in NAV_ORDER any more (site-
  *   audit item 1's nav collapse folded them into 'openings'/"Explore") --
@@ -2496,34 +2240,6 @@ const PAYPAL_URL = 'https://www.paypal.com/donate/?business=BFB6PNMNNCWZ6&no_rec
 const CONTACT_EMAIL = 'kilnend2@gmail.com';
 const X_HANDLE = 'AnnealKiln';
 
-// Repertoire Pack store links (monetization-layer spec 1.4). Swapping
-// merchants is a one-line edit here -- everything downstream (the pack
-// pages, Product JSON-LD, GoatCounter click paths) reads through this one
-// constant and never assembles a store URL any other way. These are now the
-// real, human-approved Gumroad listing URLs --
-// isPlaceholderStoreUrl() returns false for both, so the pack pages render
-// live CTAs, real Product JSON-LD Offers, and are no longer noindexed. Every
-// caller still MUST check isPlaceholderStoreUrl() before rendering a URL
-// here as an actual <a href> or emitting it into Product JSON-LD -- see
-// renderPackPages.js's renderPackCta()/renderPackDetailPage() for the one
-// place that check happens, so a future placeholder swap (a new pack, a
-// merchant change) stays covered by the same honest fallback. A literal
-// "PLACEHOLDER" string must never reach rendered HTML
-// (test/buildStatic.test.js's assertNoPlaceholderLeak checks this against
-// the real built dist/ output).
-const STORE = {
-  vendor: 'gumroad', // or 'ko-fi' -- see the monetization spec's section 1.4/2.5
-  packs: {
-    'white-1400-1600': 'https://repertoirebuilder.gumroad.com/l/blzarx',
-    'black-vs-e4-1400-1600': 'https://repertoirebuilder.gumroad.com/l/lyjgj',
-  },
-};
-
-/** @param {string} url a STORE.packs[...] value. */
-function isPlaceholderStoreUrl(url) {
-  return typeof url !== 'string' || url.includes('PLACEHOLDER');
-}
-
 /** The X logo, in the text's own color so it works on any sheet. */
 const X_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
 
@@ -2579,7 +2295,7 @@ function renderNewsletterSignup() {
   }
   return `<details class="newsletter-signup">
     <summary><h2 class="newsletter-heading">Get new openings and guides by email</h2></summary>
-    <p class="newsletter-description">One email when a new opening page or guide ships. No spam, unsubscribe anytime. Sent through our newsletter, published on Substack as &ldquo;I like to Build&rdquo; alongside filetools and Solo Queue Practice.</p>
+    <p class="newsletter-description">I send one when there&rsquo;s a new opening page or guide. It goes out through my Substack, &ldquo;I like to Build&rdquo;, which also covers filetools and Solo Queue Practice, and you can unsubscribe whenever you like.</p>
     <div class="newsletter-embed newsletter-embed--loading" data-newsletter-slot data-newsletter-src="${escapeHtml(NEWSLETTER_FORM_ACTION)}" data-newsletter-title="Email signup for Repertoire Builder updates">Loading sign-up form&hellip;</div>
     <noscript><p class="newsletter-description"><a href="${escapeHtml(SUBSTACK_PUBLICATION_URL)}" target="_blank" rel="noopener noreferrer">Subscribe on Substack</a></p></noscript>
     <script>(function(){var slots=document.querySelectorAll('[data-newsletter-slot]');if(!slots.length)return;function loadEmbed(slot){var src=slot.getAttribute('data-newsletter-src');var title=slot.getAttribute('data-newsletter-title')||'Email signup form';if(!src||!/^https:\\/\\//.test(src))return;var iframe=document.createElement('iframe');iframe.src=src;iframe.width='480';iframe.height='320';iframe.loading='lazy';iframe.title=title;iframe.className='newsletter-embed';iframe.setAttribute('frameborder','0');iframe.setAttribute('scrolling','no');slot.replaceWith(iframe);}if(!('IntersectionObserver' in window)){slots.forEach(loadEmbed);return;}var observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){observer.unobserve(entry.target);loadEmbed(entry.target);}});},{rootMargin:'200px 0px'});slots.forEach(function(slot){observer.observe(slot);});})();</script>
@@ -2621,7 +2337,7 @@ const FOOTER_TOOLS = [
 const FOOTER_READ = [
   ['guides', 'All guides'], ['best-chess-openings-for-beginners', 'Best openings for beginners'],
   ['sicilian-vs-french-vs-caro-kann', 'Sicilian, French or Caro-Kann?'], ['how-to-beat-the-london-system', 'Beating the London'],
-  ['eco-openings', 'Opening encyclopedia'], ['repertoire-packs', 'Printable packs'],
+  ['eco-openings', 'Opening encyclopedia'],
 ];
 
 function renderFooterMap() {
@@ -2934,7 +2650,7 @@ function renderRepertoireNode(node, path = []) {
 
 function renderRepertoireTree(tree) {
   if (!Array.isArray(tree) || tree.length === 0) {
-    return '<p class="empty-note">No repertoire data found for this rating band and color.</p>';
+    return '<p class="empty-note">No repertoire data found for this rating and color.</p>';
   }
   return `<ul class="repertoire-tree">${tree.map((node) => renderRepertoireNode(node, [])).join('')}</ul>`;
 }
@@ -2960,7 +2676,7 @@ function renderRepertoirePage({ ratingBand, color, opening, totals, tree, nav = 
   const totalGames = totals ? totals.white + totals.draws + totals.black : null;
   const openingNote = opening ? ` - starting from ${displayName(opening.name)} (${escapeHtml(opening.eco)})` : '';
   const totalsNote = totals
-    ? `<p class="summary-line">${totalGames.toLocaleString()} games played from the starting position in this rating band
+    ? `<p class="summary-line">${totalGames.toLocaleString()} games played from the starting position at this rating
         (${totals.white.toLocaleString()}W / ${totals.draws.toLocaleString()}D / ${totals.black.toLocaleString()}L).</p>`
     : '';
   const title = `Opening repertoire explorer (${ratingBand}, ${color}) | Repertoire Builder`;
@@ -2977,9 +2693,9 @@ ${renderDocumentHead({ title, description, canonical })}
       subtitle: `Rating band ${escapeHtml(bandLabel(ratingBand))}, playing as ${escapeHtml(color)}${openingNote}`,
       meta: totalsNote,
     })}
-    <p class="repertoire-intro">Most-played moves at each ply for players in this rating band, with win/draw/loss rates per move.
-       Your color&rsquo;s plies show the top choices actually played at this rating; the opponent&rsquo;s replies show
-       only their single most common response, to keep the tree readable.</p>
+    <p class="repertoire-intro">These are the moves people play most at this rating, with wins, draws and losses for each. You see the
+       top few choices for your own color and only the most common reply for the opponent, because the full
+       tree would be unreadable.</p>
     ${renderRepertoireTree(tree)}
   </main>
   ${renderFooter('Data source: <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer API</a> (explorer.lichess.ovh, keyless, no account required).', legalLinks)}
@@ -3116,8 +2832,6 @@ module.exports = {
   wrapTable,
   NAV_ORDER,
   NAV_LABELS,
-  STORE,
-  isPlaceholderStoreUrl,
   HEADER_BAND_OPTIONS,
   HEADER_BAND_DEFAULT,
   BAND_CONTROL_PAGES,

@@ -51,7 +51,7 @@ const DEFAULT_BAND = '1600-1800';
  */
 function renderCompareOpeningsPage(entries, { nav, dataDate = null }) {
   const title = `Compare Openings, Side by Side | ${SITE_NAME}`;
-  const description = 'Pick any two tracked openings and a rating band to compare real win rate, sample size, and confidence interval side by side.';
+  const description = 'Pick two chess openings and a rating and see which one scores better on Lichess, with the number of games and the margin of error.';
   const canonical = absoluteUrl('compare-openings.html');
   const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Compare openings', href: 'compare-openings.html' }];
 
@@ -93,7 +93,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
     <section class="sheet sheet--canary">
     ${renderBreadcrumb(breadcrumbItems)}
     <h1 class="page-title">Compare two openings</h1>
-    <p class="subtitle">Pick two and see which one scores better at your rating. Change the rating at the top of the page.</p>
+    <p class="subtitle">See which of two openings scores better. The rating is set at the top of the page.</p>
 
     <div class="compare-picker" data-compare-app>
       <label class="compare-picker-field">
@@ -110,10 +110,10 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
     <div id="compare-results" class="compare-fits" data-compare-results>${resultsHtml}</div>
 
     <h2>How to read this</h2>
-    <p>Score is wins plus half the draws, for the side that plays the opening. The &plusmn; figure is the margin of error: if two scores are closer than that, treat them as level. &ldquo;Balanced&rdquo; counts only games between players within 50 points of each other.</p>
-    <p>People who choose one opening are not the same players who choose another, so a small gap says little about which is better for you.</p>
+    <p>Score is wins plus half the draws, for the side that plays the opening. The &plusmn; is the margin of error, and if two scores are closer than that you can call it a draw. &ldquo;Balanced&rdquo; only counts games where the players were within 50 rating points.</p>
+    <p>Different kinds of players choose different openings, so a gap of a point or two isn&rsquo;t a reason to switch.</p>
 
-    <h2>Comparisons with the reasons spelled out</h2>
+    <h2>Common comparisons</h2>
     <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}</ul>
     <p class="footnote"><a href="openings.html">All openings ranked by win rate</a></p>
   </main>

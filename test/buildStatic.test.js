@@ -596,7 +596,7 @@ test('indexPage embeds WebSite + Organization JSON-LD', () => {
 test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pages) and robots.txt pointing at it', () =>
   withTempDist(async () => {
     const { fetchImpl } = fakeExplorerFetch();
-    const { outDir, repertoireStubs, contentWritten, ecoWritten, ecoExplorerResult, packWritten, pageFilenames } = await buildStatic({ fetchImpl, useCache: false });
+    const { outDir, repertoireStubs, contentWritten, ecoWritten, ecoExplorerResult, pageFilenames } = await buildStatic({ fetchImpl, useCache: false });
 
     assert.ok(fs.existsSync(path.join(outDir, 'sitemap.xml')));
     assert.ok(fs.existsSync(path.join(outDir, 'robots.txt')));
@@ -612,25 +612,32 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // drill.html (the WS-1 hub, drillFile) + repertoire.html = 13 fixed
     // entries + 8 redirect stubs + one page per configured opening + hub + all guides + hub + FAQ
     // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 1 T2
-    // browse-index page + (Phase 7e) 1 ECO explorer page + (M2) 3
-    // Repertoire Pack pages + (site-audit item 11) 1 Compare Openings page.
+    // browse-index page + (Phase 7e) 1 ECO explorer page + 3 redirect
+    // stubs for the retired pack pages + (site-audit item 11) 1 Compare Openings page.
     // pageFilenames includes 404.html, the 8 repertoire redirect stubs,
     // player.html/italian-game-drill.html (also now redirect stubs), and
-    // the 3 pack pages (for the filename-uniqueness check). The sitemap
+    // the 3 retired pack addresses (for the filename-uniqueness check). The sitemap
     // itself must exclude only 404.html and the redirect stubs -- all four
     // WS-1 pages (repertoire-builder.html, opening-report.html, drill.html,
-    // drill-reference.html) have shipped for real and are NOT excluded, and
-    // STORE (src/render.js) now carries real, non-placeholder Gumroad urls
-    // so the pack pages are indexable and DO belong in the sitemap too --
+    // drill-reference.html) have shipped for real and are NOT excluded --
     // see the separate assertion below, and src/sitemap.js's
     // buildSitemapEntries/REDIRECT_STUBS plus src/buildStatic.js's own
-    // noindexPackFiles/noindexPlaceholderFiles filters.
-    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + packWritten.length;
+    // noindexPlaceholderFiles filter.
+    const PACK_STUBS = ['repertoire-packs.html', 'repertoire-packs/white-1400-1600.html', 'repertoire-packs/black-vs-e4-1400-1600.html'];
+    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + PACK_STUBS.length;
     assert.equal(pageFilenames.length, expectedPageCount);
     assert.ok(pageFilenames.includes('404.html'));
     assert.ok(pageFilenames.includes('eco-explorer.html'));
     assert.ok(pageFilenames.includes('repertoire.html'));
-    assert.ok(packWritten.every((p) => !p.noindex), 'STORE now carries real Gumroad urls, so no pack page should be noindex');
+    for (const file of PACK_STUBS) {
+      assert.match(fs.readFileSync(path.join(outDir, file), 'utf8'), /url=\/repertoire-builder\.html/, `${file} should lead to the free builder`);
+    }
+    for (const file of pageFilenames) {
+      assert.doesNotMatch(fs.readFileSync(path.join(outDir, file), 'utf8'), /repertoire-packs|gumroad|repertoire pack/i, `${file} should not mention the retired packs`);
+    }
+    for (const file of fs.readdirSync(outDir).filter((f) => f.endsWith('.js'))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(outDir, file), 'utf8'), /gumroad/i, `${file} should not carry the store links`);
+    }
 
     const sitemapXml = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8');
     assert.match(sitemapXml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
@@ -640,12 +647,10 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // (3, now redirect stubs). All four WS-1 pages (repertoire-builder.html [W1a],
     // opening-report.html [W2], drill.html and drill-reference.html [Drill
     // Engine v2]) have shipped for real and are no longer excluded, so
-    // there are zero remaining WS-1 placeholder pages to subtract. The pack
-    // pages are NOT excluded either -- STORE (src/render.js) now carries
-    // real, non-placeholder Gumroad urls, so they're indexable.
-    const excludedCount = 1 + repertoireStubs.length + 3;
-    assert.equal(locMatches.length, expectedPageCount - excludedCount, '404.html and the redirect stubs must be excluded from the sitemap; the now-indexable pack pages and shipped WS-1 pages must be included');
-    assert.ok(locMatches.some((loc) => loc.includes('repertoire-packs')), 'the now-indexable pack pages should appear in the sitemap');
+    // there are zero remaining WS-1 placeholder pages to subtract. The 3
+    // retired pack addresses are redirect stubs too.
+    const excludedCount = 1 + repertoireStubs.length + 3 + PACK_STUBS.length;
+    assert.equal(locMatches.length, expectedPageCount - excludedCount, '404.html and the redirect stubs must be excluded from the sitemap; the shipped WS-1 pages must be included');
     assert.ok(locMatches.includes('https://repertoire-builder.com/'), 'home should canonicalize to the directory form');
     assert.ok(locMatches.includes('https://repertoire-builder.com/repertoire.html'), 'the collapsed repertoire page must be in the sitemap');
     assert.ok(locMatches.includes('https://repertoire-builder.com/italian-game.html'));

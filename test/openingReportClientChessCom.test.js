@@ -145,7 +145,7 @@ test('a saved localStorage report with platform:"chesscom" sets the platform sel
   };
   const { platformSelect, resultHtml } = runClientWith({ localStorageGet: (key) => (key === 'rb.leakReport.v1' ? JSON.stringify(report) : null) });
   assert.equal(platformSelect.value, 'chesscom');
-  assert.match(resultHtml, /No leak cleared our statistical floor/);
+  assert.match(resultHtml, /No leaks found/);
 });
 
 test('a saved localStorage report with no platform field at all (pre-dates this field) defaults the select to "lichess"', () => {

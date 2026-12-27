@@ -50,7 +50,7 @@ const {
   fenAfter,
   ownFirstMoveSan,
 } = require('./buildPack');
-const { STORE, isPlaceholderStoreUrl } = require('./render');
+const { STORE, isPlaceholderStoreUrl } = require('./packStore');
 const {
   packsIndexFilename,
   packDetailFilename,
