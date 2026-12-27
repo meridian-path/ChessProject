@@ -602,7 +602,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     },
     {
       question: 'How is this site funded?',
-      answerHtml: `<p>Ads, <a href="repertoire-packs.html">repertoire packs</a> and donations. The tools are free and you don&rsquo;t need an account. The <a href="privacy.html">privacy policy</a> explains what the ads do.</p>`,
+      answerHtml: `<p>Ads and donations. The tools are free and you don&rsquo;t need an account. The <a href="privacy.html">privacy policy</a> explains what the ads do.</p>`,
     },
   ];
 }

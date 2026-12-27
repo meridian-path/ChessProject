@@ -56,6 +56,10 @@ const REDIRECT_STUBS = new Set([
   'italian-game-drill.html',
   // Page 2 of the opening family index, folded into eco-openings.html.
   'eco-openings-2.html',
+  // The retired paid packs, which lead to the free builder.
+  'repertoire-packs.html',
+  'repertoire-packs/white-1400-1600.html',
+  'repertoire-packs/black-vs-e4-1400-1600.html',
 ]);
 
 /**

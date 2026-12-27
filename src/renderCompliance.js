@@ -161,8 +161,8 @@ ${renderDocumentHead({ title, description, canonical })}
     </ul>
 
     <h2>Who makes it</h2>
-    <p>I run this as a small independent site, and it isn&rsquo;t part of Lichess. The tools are free and you don&rsquo;t need an account. Ads, the
-      <a href="repertoire-packs.html">repertoire packs</a> and donations pay for it. If it helped you, you can
+    <p>I run this as a small independent site, and it isn&rsquo;t part of Lichess. The tools are free and you don&rsquo;t need an account. Ads and
+      donations pay for it. If it helped you, you can
       <a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">donate with PayPal</a> or on
       <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>.</p>
 

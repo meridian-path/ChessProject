@@ -334,13 +334,13 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
 
       <div class="rb-import-panel" id="rb-import-panel" hidden>
         <h2>Import a repertoire</h2>
-        <p class="rb-empty-note">You can import a .pgn file, with variations, or the pack.json from a repertoire pack. Paste the text or choose a file, and it will be read in your browser without being uploaded.</p>
+        <p class="rb-empty-note">You can import a .pgn file, with variations. Paste the text or choose a file, and it will be read in your browser without being uploaded.</p>
         <div class="rb-field">
           <label for="rb-import-file">Choose a file (.pgn or .json)</label>
           <input type="file" id="rb-import-file" accept=".pgn,.json,application/json,text/plain">
         </div>
         <div class="rb-field">
-          <label for="rb-import-paste">Or paste PGN or pack.json text</label>
+          <label for="rb-import-paste">Or paste PGN text</label>
           <textarea id="rb-import-paste" rows="6" placeholder="[Event &quot;My repertoire&quot;]&#10;&#10;1. e4 e5 2. Nf3 ..."></textarea>
         </div>
         <button type="button" class="btn-primary" id="rb-import-parse-btn">Read import</button>

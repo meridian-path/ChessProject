@@ -22,7 +22,6 @@ const { sanText, scoreHalfWidth } = require('./winRates');
 const { clearlyDifferent } = require('./daily');
 const { homeJsonLd } = require('./structuredData');
 const { absoluteUrl } = require('./site');
-const { PRICE_USD, packsIndexFilename } = require('./renderPackPages');
 const { SWITCH_CSS } = require('./ratingSwitch');
 
 const BANDS = Object.keys(RATING_BANDS);
@@ -249,7 +248,6 @@ function workHtml(drillFile, builderFile) {
     [builderFile, 'Build your repertoire', 'Pick your moves on the board with the scores next to them, then export them as a PGN.'],
     ['chess-opening-tier-list.html', 'Check the tier list', 'Every opening in a tier from S to D, for each rating.'],
     ['compare-openings.html', 'Compare two openings', 'Any two openings side by side, at any rating.'],
-    [packsIndexFilename(), 'Get it printed', `A finished repertoire for your rating with a study guide and practice file, $${PRICE_USD}.`],
   ];
   return `<section class="home-work">
       <h2>Other things to try</h2>

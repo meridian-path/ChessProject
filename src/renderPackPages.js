@@ -23,10 +23,9 @@ const {
   renderFooter,
   renderPageHead,
   formatPct,
-  STORE,
-  isPlaceholderStoreUrl,
   siteRelativeHref,
 } = require('./render');
+const { isPlaceholderStoreUrl } = require('./packStore');
 const { renderBreadcrumb } = require('./renderContent');
 const { breadcrumbJsonLd, productJsonLd } = require('./structuredData');
 const { renderBoardDiagram, spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');

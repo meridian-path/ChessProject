@@ -290,7 +290,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
 
     <section class="data-handling">
       <h2>How this works</h2>
-      <p>Your browser downloads your games from Lichess or Chess.com and does the work itself, so nothing about you is sent to this site. The report disappears when you leave unless you save it, and then it&rsquo;s stored in your browser.</p>
+      <p>Your browser downloads your games from Lichess or Chess.com and does the work itself, so this site never sees your games. The report disappears when you leave unless you save it, and then it&rsquo;s stored in your browser.</p>
       <p>A leak is a position you&rsquo;ve had at least three times where your usual move scores worse than the best move at your rating, by more than luck would explain. Three games aren&rsquo;t enough to judge a move, so the scores don&rsquo;t come from your own results. They come from everyone else&rsquo;s games at your rating.</p>
       <p>For example, say you&rsquo;ve had 1.e4 e5 2.Nf3 Nc6 twenty-five times and always played 3.Bc4. If 3.Bb5 scores a few points better per 100 games at your rating, that shows up in the report with the difference.</p>
       <p>It uses up to 300 of your recent rated blitz and rapid games and looks at the first 12 moves of each. Lichess takes about 15 seconds. Chess.com can take longer because it only gives out games a month at a time. If you play rare openings, some of your games won&rsquo;t count, since there aren&rsquo;t enough other games to compare them with.</p>

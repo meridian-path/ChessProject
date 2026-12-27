@@ -68,8 +68,6 @@ const { BALANCED_ELO_WINDOW } = require('./ingest/gameFilter');
 const { getApiToken } = require('./fetchOpeningExplorer');
 const { buildContentPages } = require('./buildContent');
 const { buildEcoPages } = require('./buildEcoPages');
-const { buildPackPages } = require('./buildPackPages');
-const { packsIndexFilename, packOgImageFilename } = require('./renderPackPages');
 const { buildEcoDataset } = require('./ecoData');
 const { buildFamilyIndex } = require('./ecoFamilies');
 const { ECO_INDEX_FILE } = require('./renderEcoPages');
@@ -166,7 +164,8 @@ const DRILL_PILOT_STUB_FILE = 'italian-game-drill.html';
 // URL is already known to search engines, so it redirects instead of 404ing.
 const ECO_INDEX_PAGE_2_STUB_FILE = 'eco-openings-2.html';
 
-const STATIC_NAV = { home: '/', builder: BUILDER_FILE, player: OPENING_REPORT_FILE, repertoire: 'repertoire.html', packs: packsIndexFilename(), openings: 'openings.html', tiers: TIER_LIST_FILE, daily: DAILY_FILE, eco: ECO_INDEX_FILE, drill: DRILL_HUB_FILE, guides: 'guides.html', faq: 'chess-opening-faq.html' };
+const PACK_STUB_FILES = ['repertoire-packs.html', 'repertoire-packs/white-1400-1600.html', 'repertoire-packs/black-vs-e4-1400-1600.html'];
+const STATIC_NAV = { home: '/', builder: BUILDER_FILE, player: OPENING_REPORT_FILE, repertoire: 'repertoire.html', openings: 'openings.html', tiers: TIER_LIST_FILE, daily: DAILY_FILE, eco: ECO_INDEX_FILE, drill: DRILL_HUB_FILE, guides: 'guides.html', faq: 'chess-opening-faq.html' };
 
 // The one opening the OLD single-opening drill pilot covered, and the
 // rating band its server-rendered starting position and candidate table
@@ -765,13 +764,8 @@ function assertNoTokenLeak(outDir, token) {
 
 /**
  * Fails loudly if the literal string "PLACEHOLDER" appears anywhere in
- * dist/ (monetization-layer spec 1.4: "a test asserting no page in dist/
- * renders a literal PLACEHOLDER string"). This is what makes it safe for
- * render.js's STORE constant to carry sentinel PLACEHOLDER urls in source
- * -- src/renderPackPages.js's packCtaHtml() never emits STORE.packs[id] as
- * an href while it's still a placeholder (see isPlaceholderStoreUrl()), so
- * this check should always pass; it exists as the automated backstop, the
- * same role assertNoTokenLeak() plays for the Lichess API token above.
+ * dist/. It should always pass; it is the automated backstop, the same role
+ * assertNoTokenLeak() plays for the Lichess API token above.
  */
 function assertNoPlaceholderLeak(outDir) {
   const offenders = [];
@@ -974,32 +968,15 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   });
   fs.writeFileSync(path.join(OUT_DIR, 'eco-explorer.js'), buildEcoExplorerBundle(), 'utf8');
 
-  // Repertoire Pack sales pages (monetization-layer spec, section 1.11
-  // "M2 -- PACK PAGES"): the packs index + two pack detail pages, plus each
-  // pack's free sample.pgn. Same cached/rate-limited Explorer fetch chain
-  // as every other page above -- see src/buildPackPages.js's own header
-  // comment for why this re-derives the tree rather than depending on
-  // packs/<id>/pack.json (a local, gitignored, hand-run artifact) existing.
-  const { written: packWritten } = await buildPackPages({
-    fetchImpl: cachedFetchImpl,
-    outDir: OUT_DIR,
-    nav: STATIC_NAV,
-    legalLinks: LEGAL_LINKS,
-  });
-
-  // Per-pack OG images: same "committed under assets/, copied verbatim,
-  // fail loudly if missing" pattern as IDENTITY_ASSET_FILES below --
-  // regenerate with `node scripts/build-og-image.js` and commit the result
-  // whenever a pack's catalogue entry changes.
-  const packOgAssetFiles = packWritten
-    .filter((p) => p.slug !== 'repertoire-packs')
-    .map((p) => packOgImageFilename(p.slug));
-  for (const assetFile of packOgAssetFiles) {
-    const src = path.join(ASSETS_DIR, assetFile);
-    if (!fs.existsSync(src)) {
-      throw new Error(`Missing pack OG image ${src} -- run "node scripts/build-og-image.js" first.`);
-    }
-    fs.copyFileSync(src, path.join(OUT_DIR, assetFile));
+  // The paid repertoire packs are no longer offered here. Their addresses
+  // were indexed and linked, so they lead to the free builder.
+  for (const file of PACK_STUB_FILES) {
+    fs.mkdirSync(path.dirname(path.join(OUT_DIR, file)), { recursive: true });
+    fs.writeFileSync(
+      path.join(OUT_DIR, file),
+      renderGenericRedirectStub({ linkText: 'Continue to the repertoire builder', targetPath: `/${BUILDER_FILE}`, canonicalUrl: absoluteUrl(BUILDER_FILE) }),
+      'utf8'
+    );
   }
 
   fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile), 'utf8');
@@ -1119,6 +1096,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     PLAYER_STUB_FILE,
     DRILL_PILOT_STUB_FILE,
     ECO_INDEX_PAGE_2_STUB_FILE,
+    ...PACK_STUB_FILES,
     BUILDER_FILE,
     OPENING_REPORT_FILE,
     DRILL_REFERENCE_FILE,
@@ -1133,17 +1111,8 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     ...contentWritten.map((c) => c.file),
     ...ecoWritten.map((e) => e.file),
     ecoExplorerResult.file,
-    ...packWritten.map((p) => p.file),
     'compare-openings.html',
   ];
-
-  // Non-.html files packWritten also causes to exist on disk (each pack's
-  // free sample.pgn) -- tracked for the uniqueness check below but never
-  // fed to the sitemap (buildSitemapEntries() already filters to
-  // `.html` only).
-  const packSampleFiles = packWritten
-    .filter((p) => p.slug !== 'repertoire-packs')
-    .map((p) => `repertoire-packs/${p.slug}-sample.pgn`);
 
   assertFilenamesUnique([
     ...pageFilenames,
@@ -1166,8 +1135,6 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     'feed.xml',
     indexNowKeyFileName(),
     ...IDENTITY_ASSET_FILES,
-    ...packOgAssetFiles,
-    ...packSampleFiles,
     ...drillDecks.map((d) => `data/drill/${d.slug}.json`),
     ...aggregateShardsResult.files,
     ...bandShardsResult.files,
@@ -1175,14 +1142,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   assertNoTokenLeak(OUT_DIR, getApiToken());
   assertNoPlaceholderLeak(OUT_DIR);
 
-  // Pack pages still carrying a STORE PLACEHOLDER url stay out of
-  // sitemap.xml while noindex (spec 1.4/1.9) -- same treatment
-  // src/sitemap.js already gives 404.html/REDIRECT_STUBS: a page a crawler
-  // shouldn't index shouldn't be submitted for indexing either. Once real
-  // merchant urls land, packWritten's own `noindex` flips false and these
-  // rejoin the sitemap on the next build with no further code change.
-  const noindexPackFiles = new Set(packWritten.filter((p) => p.noindex).map((p) => p.file));
-  // Same treatment, one tier up: a T1 ECO family hub page whose main line
+  // A T1 ECO family hub page whose main line
   // has too few games at every rating band today (buildEcoPages.js's own
   // `noindex` -- computed fresh each build from live Explorer data) stays
   // out of the sitemap until real numbers exist. Not a fixed list: any
@@ -1192,7 +1152,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   // WS-1 placeholder pages carry `noindex` themselves (renderDocumentHead's
   // `noindex: true`, set by each renderer while its own module's
   // IS_PLACEHOLDER export is true) -- excluded from the sitemap for the
-  // same reason as a still-PLACEHOLDER pack page just above. Each renderer
+  // same reason. Each renderer
   // module's IS_PLACEHOLDER flips to false, independently, the moment its
   // own follow-on task ships the real page -- this file never changes
   // when that happens.
@@ -1201,7 +1161,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     ...(OPENING_REPORT_IS_PLACEHOLDER ? [OPENING_REPORT_FILE] : []),
     ...(DRILL_HUB_IS_PLACEHOLDER ? [DRILL_HUB_FILE, DRILL_REFERENCE_FILE] : []),
   ]);
-  const sitemapFilenames = pageFilenames.filter((f) => !noindexPackFiles.has(f) && !noindexPlaceholderFiles.has(f) && !noindexEcoFiles.has(f));
+  const sitemapFilenames = pageFilenames.filter((f) => !noindexPlaceholderFiles.has(f) && !noindexEcoFiles.has(f));
 
   // sitemap.xml / robots.txt (phase 3): generated from the actual list of
   // .html pages just written above, so they can't drift from what's really
@@ -1228,7 +1188,6 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     contentWritten,
     ecoWritten,
     ecoExplorerResult,
-    packWritten,
     pageFilenames,
     aggregateShardsCopied: aggregateShardsResult.copied,
     bandShardsCopied: bandShardsResult.copied,
@@ -1238,7 +1197,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
 async function main() {
   const useCache = !process.argv.includes('--no-cache');
   try {
-    const { outDir, repertoireFile, repertoireStubs, contentWritten, ecoWritten, ecoExplorerResult, packWritten, aggregateShardsCopied, bandShardsCopied } = await buildStatic({ useCache });
+    const { outDir, repertoireFile, repertoireStubs, contentWritten, ecoWritten, ecoExplorerResult, aggregateShardsCopied, bandShardsCopied } = await buildStatic({ useCache });
     console.log(`Wrote static site to ${outDir}`);
     console.log(`  - index.html (links to the opening report + ${repertoireFile} + openings)`);
     console.log('  - repertoire-builder.html, opening-report.html, drill.html, drill-reference.html (WS-1 placeholder pages, noindex until each ships for real)');
@@ -1258,11 +1217,7 @@ async function main() {
     console.log(`  - ${ecoExplorerResult.file} + eco-explorer.js + ${ecoExplorerResult.lineIndexFile} + ${ecoExplorerResult.reverseLookupFile} (interactive ECO explorer, Phase 7e, ${ecoExplorerResult.lineIndexCount.toLocaleString()} search rows, ${ecoExplorerResult.reverseLookupCount.toLocaleString()} reverse-lookup positions)`);
     console.log('  - compare-openings.html + compare-openings.js (Compare Openings tool, site-audit item 11)');
     console.log('  - privacy.html, about.html, contact.html, ads.txt (compliance pages)');
-    console.log(`  - ${packWritten.length} Repertoire Pack pages (index + detail, M2)${packWritten.some((p) => p.noindex) ? ' -- at least one still noindex (STORE still carries a PLACEHOLDER url, see src/render.js)' : ''}`);
-    for (const { file, noindex } of packWritten) {
-      console.log(`  - ${file}${noindex ? ' (noindex)' : ''}`);
-    }
-    console.log('  - sitemap.xml, robots.txt (generated from the pages actually written above, noindex pack pages and ECO family hubs excluded)');
+    console.log('  - sitemap.xml, robots.txt (generated from the pages actually written above, noindex ECO family hubs excluded)');
     console.log(`  - ${indexNowKeyFileName()} (IndexNow key-file proof of ownership, src/indexNow.js)`);
     console.log('Verified: no Lichess API token string appears in any generated file.');
     console.log('Verified: no literal "PLACEHOLDER" string appears in any generated file.');

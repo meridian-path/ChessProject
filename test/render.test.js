@@ -258,7 +258,7 @@ test('renderHeader: renders the band control with every rating, the default sele
 });
 
 test('renderHeader: omits the band control and its script entirely for a page not in BAND_CONTROL_PAGES', () => {
-  for (const active of ['openings', 'eco', 'guides', 'faq', 'packs', null]) {
+  for (const active of ['openings', 'eco', 'guides', 'faq', null]) {
     const html = renderHeader({ builder: 'a.html', openings: 'e.html', faq: 'f.html' }, active);
     assert.doesNotMatch(html, /band-header-control|data-band-header-control/, `active="${active}" must not render the band control`);
     assert.doesNotMatch(html, /band-header\.js/, `active="${active}" must not load band-header.js`);
@@ -369,13 +369,13 @@ test('siteRelativeHref passes through falsy values unchanged', () => {
 });
 
 test('renderHeader renders every STATIC_NAV-style (bare filename) nav link as a root-relative absolute href, and the brand/home link too', () => {
-  const nav = { home: '/', builder: 'repertoire-builder.html', player: 'opening-report.html', repertoire: 'repertoire.html', packs: 'repertoire-packs.html', openings: 'openings.html', eco: 'eco-openings.html', drill: 'drill.html', guides: 'guides.html', faq: 'chess-opening-faq.html' };
-  const html = renderHeader(nav, 'packs');
+  const nav = { home: '/', builder: 'repertoire-builder.html', player: 'opening-report.html', repertoire: 'repertoire.html', openings: 'openings.html', eco: 'eco-openings.html', drill: 'drill.html', guides: 'guides.html', faq: 'chess-opening-faq.html' };
+  const html = renderHeader(nav, 'openings');
   // Site-audit item 1: NAV_ORDER collapsed to these 5
   // -- 'builder'/'repertoire'/'eco'/'faq' are still valid STATIC_NAV keys
   // (other pages link to them directly) but must NOT render as top-nav links
   // any more, even when present in the nav object passed in.
-  for (const key of ['player', 'packs', 'openings', 'drill', 'guides']) {
+  for (const key of ['player', 'openings', 'drill', 'guides']) {
     assert.match(html, new RegExp(`href="/${nav[key]}"`), `nav.${key} must render with a leading slash so it resolves correctly from a page nested one directory deep`);
   }
   for (const key of ['builder', 'repertoire', 'eco', 'faq']) {

@@ -134,7 +134,7 @@ function render(ctx) {
 
     <h2>Step 5: practice, then play</h2>
     <p>Use the <a href="drill.html">practice board</a> until you don&rsquo;t have to think about the first few moves, then go and play. If a game goes wrong early, look the position up. Usually the opening was fine and one move wasn&rsquo;t.</p>
-    <p>You can write your lines down in the <a href="repertoire-builder.html">repertoire builder</a> and export them. If you&rsquo;d rather not do it yourself, the <a href="repertoire-packs.html">repertoire packs</a> cover one color at one rating.</p>
+    <p>You can write your lines down in the <a href="repertoire-builder.html">repertoire builder</a> and export them.</p>
   `;
 }
 

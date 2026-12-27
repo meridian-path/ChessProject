@@ -26,16 +26,14 @@ function pageNameOf(entry) {
   return typeof entry === 'string' ? entry : entry.page;
 }
 
-test('GATED_PAGES includes the homepage, three representative inner pages, and both new Repertoire Pack page types (design-standards.md Distinctiveness Gate item 6)', () => {
+test('GATED_PAGES includes the homepage, and three representative inner pages', () => {
   const names = GATED_PAGES.map(pageNameOf);
-  assert.equal(GATED_PAGES.length, 6);
+  assert.equal(GATED_PAGES.length, 4);
   assert.ok(names.includes('index.html'));
   assert.ok(names.includes('methodology.html'));
-  assert.ok(names.includes('repertoire-packs.html'));
-  assert.ok(names.includes('repertoire-packs/white-1400-1600.html'));
 });
 
-test('every GATED_PAGES entry, including the two Repertoire Pack pages, is a plain string with no category exemption now that STORE (src/render.js) carries real, non-placeholder merchant urls and the pages are no longer noindexed', () => {
+test('every GATED_PAGES entry is a plain string with no category exemption', () => {
   for (const entry of GATED_PAGES) {
     assert.equal(typeof entry, 'string');
   }
