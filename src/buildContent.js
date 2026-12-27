@@ -416,7 +416,7 @@ async function buildContentPages({
   // The ranking, the tier list, the daily five and the head-to-heads, all
   // from one table of results (src/rankedPages.js).
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
-  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate });
+  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages });
   for (const { file, html, slug } of ranked.pages) {
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug, title: extractTitle(html), description: extractDescription(html) });

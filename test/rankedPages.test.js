@@ -6,6 +6,8 @@ const { buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHal
 const { buildRankedPages } = require('../src/rankedPages');
 const { MATCHUPS, matchupFile, matchupsFor } = require('../src/matchups');
 const { OPENINGS } = require('../src/openings');
+const { FAMILY_STRATEGY } = require('../src/ecoFamilyStrategy');
+const { OPENING_VIDEOS } = require('../src/openingVideos');
 const { llmsTxtContent } = require('../src/llmsTxt');
 const { BANDS, sampleEntries } = require('./helpers/sampleWinRates');
 
@@ -76,6 +78,34 @@ test('the tier list says which opening comes out on top and dates its numbers', 
   const html = pages().page('chess-opening-tier-list.html');
   assert.match(html, /Scotch Game comes out on top for White and the Caro-Kann Defense for Black/);
   assert.match(html, /on August 18, 2026\./);
+});
+
+test('the tier list ships every opening as a link, a tier for each rating, and data the panel can use', () => {
+  const built = pages();
+  const html = built.page('chess-opening-tier-list.html');
+  const data = JSON.parse(html.match(/id="tl-data">([\s\S]*?)<\/script>/)[1]);
+  const slugs = data.openings.map((o) => o.slug).sort();
+  assert.deepEqual(slugs, ['caro-kann-defense', 'french-defense', 'italian-game', 'scotch-game']);
+  for (const o of data.openings) {
+    assert.match(html, new RegExp(`<li data-slug="${o.slug}"><a class="tl-tile" href="${o.href}">`));
+    assert.ok(o.about.length > 100, `${o.slug} has something to say about it`);
+    assert.deepEqual(Object.keys(o.at), BANDS);
+    for (const band of BANDS) assert.equal(o.at[band][0], tierFor(built.winRates.rows.find((r) => r.slug === o.slug).bands[band].edge));
+  }
+  assert.doesNotMatch(html, /<iframe|youtube-nocookie/, 'nothing from YouTube is on the page until someone presses play');
+});
+
+test('every video names its creator and belongs to an opening that exists', () => {
+  const videos = Object.entries(OPENING_VIDEOS);
+  assert.ok(videos.length > 0);
+  assert.equal(new Set(videos.map(([, v]) => v.id)).size, videos.length, 'no video is used twice');
+  for (const [slug, v] of videos) {
+    assert.ok(OPENINGS.some((o) => o.slug === slug) || FAMILY_STRATEGY[slug], slug);
+    assert.match(v.id, /^[\w-]{11}$/, slug);
+    assert.match(v.channelUrl, /^https:\/\/www\.youtube\.com\/@?[^\s"]+$/, slug);
+    assert.ok(v.title.trim() && v.channel.trim(), slug);
+    assert.ok(Number.isInteger(v.minutes) && v.minutes > 0 && v.minutes < 60, slug);
+  }
 });
 
 test('with no openings at all, every ranked page still builds and claims nothing', () => {
