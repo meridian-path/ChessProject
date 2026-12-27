@@ -80,7 +80,7 @@ function jsonDataScript(id, data) {
  */
 function renderEcoExplorerPage({ nav, t0CrossLinkMap, lineIndexUrl, reverseLookupUrl, topFamilies, stats }) {
   const title = pageTitle(EXPLORER_TITLE_BASE);
-  let description = `Search all ${stats.totalLines.toLocaleString()} named chess openings by name, ECO code, or move sequence. Play any line on a real board, or paste a FEN or PGN to identify a position.`;
+  let description = `Search all ${stats.totalLines.toLocaleString()} named chess openings by name, ECO code, or move sequence. Play any line on the board, or paste a FEN or PGN to identify a position.`;
   if (description.length > 160) {
     description = `Search all ${stats.totalLines.toLocaleString()} named chess openings by name, ECO code, or move. Play any line, or paste a FEN/PGN to identify a position.`;
   }
@@ -120,8 +120,8 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'ECO opening explorer',
-      subtitle: `Search all ${stats.totalLines.toLocaleString()} named lines across ${stats.totalFamilies} families and every ECO code, A&ndash;E. Play any
-        line on the board, or paste a FEN or PGN below to identify a position. Source: the
+      subtitle: `Search all ${stats.totalLines.toLocaleString()} named lines across ${stats.totalFamilies} families and every ECO code, A&ndash;E. You can play any
+        line on the board, or paste a FEN or PGN to find out what an opening is called. The names are from the
         CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.`,
     })}
 
@@ -190,7 +190,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd })}
       </div>
     </div>
 
-    <h2>Or browse by family</h2>
+    <h2>Browse by family</h2>
     <ul class="explorer-top-families">${topFamiliesHtml}</ul>
     <p><a href="${ECO_INDEX_FILE}">All ${stats.totalFamilies} families and ECO volumes &rarr;</a></p>
 

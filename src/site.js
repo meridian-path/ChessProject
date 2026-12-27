@@ -10,7 +10,7 @@
 const SITE_ORIGIN = 'https://repertoire-builder.com';
 const BASE_PATH = '/';
 const SITE_NAME = 'Repertoire Builder';
-const SITE_TAGLINE = 'The chess opening meta, by rating band: what players at your level actually play, and what actually wins.';
+const SITE_TAGLINE = 'Chess openings by rating: what people play at your level and how it scores.';
 // No individually-attributed human byline has been supplied for this build --
 // do not invent a person.
 // Article/Organization structured data (phase 3) should use SITE_AUTHOR as an

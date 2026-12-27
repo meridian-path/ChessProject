@@ -54,7 +54,7 @@ const SLUG = 'how-many-chess-openings-should-you-learn';
 const meta = {
   slug: SLUG,
   title: 'How many chess openings should you learn?',
-  description: "More openings won't make you better. Three or four openings is plenty. Here is which ones you need and when to add another.",
+  description: "Three is enough for most club players: one as White, one against 1.e4 and one against 1.d4. How to pick them, and when a fourth is worth the time.",
   targetQuery: 'how many chess openings should you learn',
   related: [],
 };
@@ -66,19 +66,16 @@ function render(ctx) {
   const blackCount = entries.filter((e) => e.openingConfig.side === 'black').length;
 
   return `
-    <p><strong>Three or four is plenty:</strong> one opening as White, one answer to 1.e4, one answer to 1.d4, and maybe a second choice as White. Learn those well before you add another.</p>
+    <p><strong>Three is enough for most people.</strong> You need something to play as White, something against 1.e4 and something against 1.d4. A fourth can wait until you&rsquo;re bored with the first.</p>
 
-    <h2>Why fewer works better</h2>
-    <p>Your study time is fixed, so every new opening makes you worse at the others. Two openings you understand, including the plans that follow them, will win you more games than ten you know for four moves. The test is simple: can you play the first six or seven moves with little time on the clock and still know what you are aiming for?</p>
+    <h2>Why not more?</h2>
+    <p>Mostly because of time. If you study openings for an hour a week and split it five ways, you&rsquo;ll know four moves of everything and none of the plans that come afterward. A decent check is whether you can play your first six or seven moves in a blitz game without stopping to think, and then say what you&rsquo;re trying to do next. If you can&rsquo;t yet, a new opening won&rsquo;t help.</p>
 
     <h2>Which ones to pick</h2>
-    <p>This site follows ${entries.length} openings, ${whiteCount} for White and ${blackCount} for Black. Take one for each color that you enjoy playing. If you want help choosing, start with what scores well at your rating: <a href="best-white-openings-1600-1800.html">best White openings at 1600-1800 &rarr;</a> or <a href="best-black-openings-1600-1800.html">best Black openings at 1600-1800 &rarr;</a> Both pages link to the other ratings.</p>
+    <p>Whatever you like playing. There are ${entries.length} openings with full pages here, ${whiteCount} for White and ${blackCount} for Black, and any of them will do at club level. If you have no preference, look at the <a href="best-white-openings-1600-1800.html">best-scoring White openings</a> and the <a href="best-black-openings-1600-1800.html">best-scoring Black openings</a> for your rating. Those links open at 1600-1800 and you can move up or down from there.</p>
 
     <h2>When to add another</h2>
-    <p>Add one when your opponents make you. As Black you need separate answers to 1.e4 and 1.d4, because they lead to different games. Two answers to the same first move, just for variety, usually leaves you half-knowing both.</p>
-
-    <h2>What to do next</h2>
-    <p><a href="drill.html">Practice your first opening from the board &rarr;</a> Still choosing? Here is <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a></p>
+    <p>When people start preparing for you, which for most of us is a long way off. You might also add one if you&rsquo;ve played the same thing for years and it isn&rsquo;t fun anymore. Until then, spend the time <a href="drill.html">practicing the ones you have</a>. If you haven&rsquo;t picked any, <a href="how-to-build-your-opening-repertoire.html">this guide goes through it step by step</a>.</p>
   `;
 }
 

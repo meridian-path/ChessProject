@@ -546,7 +546,7 @@ const { Chess } = require('chess.js');
     bandTableWrapper.replaceChildren();
     const loading = document.createElement('p');
     loading.className = 'rb-empty-note';
-    loading.textContent = 'Loading band data…';
+    loading.textContent = 'Loading scores…';
     bandTableWrapper.appendChild(loading);
 
     const result = await lookupBandData({ play: path, band: current.band, pool: current.pool });
@@ -556,7 +556,7 @@ const { Chess } = require('chess.js');
       bandTableWrapper.replaceChildren();
       const p = document.createElement('p');
       p.className = 'rb-empty-note';
-      p.textContent = 'Band data could not be loaded right now (are you offline?). You can keep building your repertoire; the table will retry on your next move.';
+      p.textContent = 'The scores didn’t load. You may be offline. You can keep building, and it will try again on your next move.';
       bandTableWrapper.appendChild(p);
       return;
     }
@@ -575,15 +575,15 @@ const { Chess } = require('chess.js');
     const div = document.createElement('div');
     div.className = 'rb-out-of-book';
     const h4 = document.createElement('h4');
-    h4.textContent = 'Past the band data';
+    h4.textContent = 'Not enough games from here';
     div.appendChild(h4);
     const p = document.createElement('p');
     p.textContent = lastLookup
-      ? `Fewer than the tracked minimum games ${atBand(current.band)} reach this position. At the position just before it, ${lastLookup.games.toLocaleString()} games were tracked (${lastLookup.retrieved || 'date unknown'}).`
-      : `Fewer than the tracked minimum games ${atBand(current.band)} reach this position.`;
+      ? `Too few games ${atBand(current.band)} get this far to show scores. The position before this one had ${lastLookup.games.toLocaleString()} (counted ${lastLookup.retrieved || 'on an unknown date'}).`
+      : `Too few games ${atBand(current.band)} get this far to show scores.`;
     div.appendChild(p);
     const p2 = document.createElement('p');
-    p2.textContent = 'This is fine. Keep building your repertoire from your own knowledge. You can still play moves on the board.';
+    p2.textContent = 'You can keep adding moves of your own on the board.';
     div.appendChild(p2);
     bandTableWrapper.appendChild(div);
   }
@@ -877,7 +877,7 @@ const { Chess } = require('chess.js');
       ? ` (${parsed.result.skippedVariations} variation${parsed.result.skippedVariations === 1 ? '' : 's'} could not be recovered and ${parsed.result.skippedVariations === 1 ? 'was' : 'were'} skipped)`
       : '';
     importSummaryEl.textContent = parsed.kind === 'pack'
-      ? `Read "${parsed.result.title}" -- ${moveCount} move${moveCount === 1 ? '' : 's'}, ${parsed.result.side} to prepare, band ${parsed.result.band ? bandLabel(parsed.result.band) : 'not specified'}.${skippedNote}`
+      ? `Read "${parsed.result.title}": ${moveCount} move${moveCount === 1 ? '' : 's'}, ${parsed.result.side} to prepare, band ${parsed.result.band ? bandLabel(parsed.result.band) : 'not specified'}.${skippedNote}`
       : `Read ${moveCount} move${moveCount === 1 ? '' : 's'} from the PGN.${skippedNote}`;
     setImportStatus('idle', '');
 
@@ -937,7 +937,7 @@ const { Chess } = require('chess.js');
     importPanel.hidden = true;
     importToggleBtn.setAttribute('aria-expanded', 'false');
     openRepertoire(targetRep.id);
-    setSavedNote('saved', added > 0 ? `Imported -- ${added} new move${added === 1 ? '' : 's'} added.` : 'Imported -- nothing new (already in this repertoire).');
+    setSavedNote('saved', added > 0 ? `Imported ${added} new move${added === 1 ? '' : 's'}.` : 'There was nothing new to import.');
   });
 
   // ---------------------------------------------------------------------

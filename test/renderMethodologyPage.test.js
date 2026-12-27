@@ -79,7 +79,7 @@ test('renderMethodologyPage: with a manifest, names the actual dump month(s) and
   const html = renderMethodologyPage({ nav: NAV, manifest, thresholds: MISTAKE_THRESHOLDS });
   assert.match(html, /This version uses games from July 2026\./);
   assert.match(html, /played between July 1, 2026 and July 4, 2026/);
-  assert.match(html, /We counted them on August 1, 2026\./);
+  assert.match(html, /The count was done on August 1, 2026\./);
   assert.match(html, /480,000/);
 });
 

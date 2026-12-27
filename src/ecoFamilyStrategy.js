@@ -32,204 +32,204 @@
 
 const FAMILY_STRATEGY = {
   'alekhine-defense':
-    "Black invites White's central pawns to advance rather than avoiding the confrontation, betting that a pawn chain pushed too far becomes a long-term target instead of a lasting space advantage. It's the boldest of Black's replies to 1.e4: after 2.e5 kicks the knight, Black keeps hopping it around (to d5, then often b6) while chipping away at the very pawns that chased it, rather than settling for a calmer defensive setup from the first move.",
+    "Black attacks the e4 pawn with a knight and hopes White will chase it. After 2.e5 Nd5 3.d4 d6 4.c4 Nb6 White has a big row of pawns in the middle, and Black's whole game is about showing that they need too much looking after. White can go all in with the Four Pawns Attack (5.f4). Strong players usually prefer 4.Nf3, the Modern Variation, where Black gets less to shoot at.",
 
   'benko-gambit':
-    "Black gives up a queenside pawn on move three to blow open the a- and b-files before White has time to consolidate, trading material for pressure that regularly outlasts the opening and follows White deep into the middlegame and even the endgame. Few gambits convert so directly into a structural, rather than purely tactical, form of compensation.",
+    "Black gives up the b-pawn for good. Once it's gone, the rooks go to a8 and b8, the bishop goes to g7, and all three lean on White's a- and b-pawns. What makes the Benko odd is that Black is often happy to trade queens, because the pressure is still there in the endgame and White is still tied down.",
 
   'benko-gambit-accepted':
-    "Once White actually takes the pawn on b5, Black wastes no time following up with a6, immediately challenging it again and forcing a choice between handing the pawn straight back or defending it while Black's rooks and fianchettoed bishop start working the open files right away. The accepted lines are exactly where the gambit's whole bet (fast, lasting pressure over material) gets tested most directly.",
+    "White has taken on b5 and Black offers another pawn with 4...a6. If White takes that one too, the bishop recaptures on a6 and Black's rooks get the a- and b-files to work on. White can also push 5.b6, which hands a pawn back and keeps the queenside closed. That's a common choice for people who don't want to spend the evening defending a2 and b2.",
 
   'benoni-defense':
-    "Black meets White's central space grab with an early c5, and once the position settles, typically after ...e6, d5, and an eventual ...exd5 cxd5, trades the e-pawn rather than the c-pawn, leaving White a protected passed pawn on d5 in exchange for Black's own queenside pawn majority and open lines for active piece play. It's a much sharper bargain than the solid, symmetrical structures most other replies to 1.d4 aim for.",
+    "With 2...c5 Black asks White to push d5, and White nearly always does. In the Modern Benoni Black follows with ...e6 and trades on d5. White then has an extra pawn in the center, Black has an extra pawn on the queenside, and the e-file is half open for Black's rook. White usually wants to push e5. Black wants ...b5. If White gets there first it can end quickly.",
 
   'bird-opening':
-    "White claims kingside space and prepares a later e5 push or a fianchetto setup on the long diagonal, essentially playing a reversed Dutch Defense with an extra tempo. The tradeoffs are the same ones Black accepts in that opening: a slightly weakened kingside and the e1-h4 diagonal left open, just taken on by White, a move ahead, from the other side of the board.",
+    "1.f4 is a Dutch Defense with colors reversed and a move extra. White controls e5 and usually develops with Nf3, e3 and Be2, often with b3 and Bb2 as well. The king is a little loose with the f-pawn gone from f2. Know what to do about 1...e5, From's Gambit, before you play this, because careless play there gets you mated in under ten moves.",
 
   'bishops-opening':
-    "White develops the bishop to its most active diagonal before committing the knight, keeping the option to transpose into an Italian Game, a Vienna Game, or even a King's Gambit-style f4 push depending on how Black reacts. It's less a fixed strategic battleground of its own than a flexible move-order tool for reaching one of several other well-known structures on White's own terms.",
+    "The bishop comes out before the knight, so the f-pawn can still move. White can go into an Italian with Nf3, a Vienna with Nc3, or something close to a King's Gambit with f4. Plenty of players use 2.Bc4 for a practical reason: it avoids Petrov's Defense, which Black can only play after 2.Nf3.",
 
   'blackmar-diemer-gambit':
-    "White offers a pawn on move three to blast open the center and open lines for every piece, banking entirely on quick development and attacking chances against a Black king that hasn't castled yet. There's no long-term structural compensation waiting in reserve if the attack fizzles, only tempo, which has to be spent fast.",
+    "White gives up a pawn on move two and follows it with Nc3 and f3 to get the pieces out fast. Then it's bishop to d3, queen to h4 by way of e1, castle, and go for the king. Engines don't believe in it and you won't see it in top tournaments. In blitz the person defending has all the hard moves to find.",
 
   'blackmar-diemer-gambit-accepted':
-    "When Black greedily takes both offered pawns, White's whole case for the gambit rests on the open f-file and a real lead in development. That is genuine, fast compensation that has to be converted quickly, since the material stays down for the rest of the game if Black survives the initial attack intact.",
+    "Black has taken twice and is a pawn up. White recaptures on f3, with the knight or, in the Ryder Gambit, with the queen at the cost of a second pawn. White has the half-open f-file and more pieces out. If Black survives to move twenty, the extra pawn starts to count, so White can't take it slowly.",
 
   'blackmar-diemer-gambit-declined':
-    "Rather than grab the second pawn too, Black strikes back immediately with c5, handing the extra pawn back to sidestep White's sharpest attacking lines in exchange for a calmer position with a normal material count. It's the practical, lower-risk branch of the family for the side that would rather not defend an extra pawn against a full-scale attack.",
+    "Here Black ignores the f3 pawn and attacks d4 with 4...c5. White has to decide what to do about it right away, which takes some of the fun out of the gambit. There are other ways to say no, such as 4...e3 and 4...c6, but this one leads to the most open play.",
 
   'bogo-indian-defense':
-    "Black checks with the bishop a move before White could even play Nc3, ruling out a genuine Nimzo-Indian pin entirely. White almost always blocks with Bd2 or interposes the knight, and the position usually resolves into simpler, more solid equality rather than the sharper structural imbalances a real Nimzo-Indian pin creates.",
+    "White played 3.Nf3 to avoid the Nimzo-Indian, and Black gives the check anyway. White answers with 4.Bd2 or 4.Nbd2, a few pieces come off, and the game settles down. It suits players who like the Nimzo but don't want to learn the Queen's Indian for the days when White dodges it.",
 
   'caro-kann-defense':
-    "This family's 110 named lines split mainly on how White responds to Black's central challenge: the Advance Variation grabs space with e5 and dares Black to attack the resulting pawn chain from the side, the Exchange Variation trades on d5 for a symmetrical structure decided by piece activity rather than pawn tension, the Classical and Modern lines meet 3.Nc3/3.Nd2 head-on, and the Panov-Botvinnik Attack abandons the opening's quiet reputation entirely for an isolated-queen's-pawn structure that plays more like a Queen's Gambit than a typical Caro-Kann.",
+    "Black plays 2...d5 next, and the variations are named for what White does about it. Pushing to e5 is the Advance, and Black goes after that pawn chain with ...c5. Trading on d5 is the Exchange, which is quieter, unless White adds c4 and it becomes the Panov, with an isolated queen's pawn and open lines. If White defends e4 with a knight, Black takes it and gets the Classical (4...Bf5) or one of its cousins.",
 
   'catalan-opening':
-    "White fianchettoes the bishop onto the long diagonal before deciding how to handle the center, combining a Queen's Gambit-style bid for space with hypermodern pressure down the a1-h8 diagonal. Whatever Black's central pawn ends up doing, staying on d5 or getting grabbed on c4, it sits directly in that bishop's sights for the rest of the game.",
+    "It's a Queen's Gambit with the bishop on g2. From there it looks down the long light-squared diagonal at Black's queenside, and that pressure can last thirty moves. Black often takes on c4. White usually gets the pawn back, though it can take a while, so you have to be patient about being a pawn down.",
 
   'center-game':
-    "White strikes the center immediately rather than developing the knight first, but the queen usually has to recapture on d4 and then move again once Black develops with Nc6 - the extra tempo Black gains by attacking the queen is exactly what makes the closely related Scotch Game, which develops the knight before pushing d4, the more respected way to play the same central idea.",
+    "White opens the center at once, but after 2...exd4 3.Qxd4 Nc6 the queen has to move again. She normally drops back to e3, and White castles queenside. The Scotch Game gets the same pawn trade with a knight on d4 and no lost move, which is the reason you see it much more often.",
 
   'dutch-defense':
-    "Black claims kingside space and stakes out e4 as a future outpost, accepting a permanently weakened long diagonal and a slightly exposed king in exchange for genuine attacking chances. It's one of the few mainstream replies to 1.d4 that fights for the initiative outright rather than settling for solid, symmetrical equality.",
+    "Black stops e4 from the first move and plans to attack on the kingside. There are three main setups. The Leningrad puts the bishop on g7, the Stonewall puts pawns on d5, e6 and f5, and the Classical develops with ...e6 and ...Be7. Moving the f-pawn does open the diagonal to the king, so check for Qh5+ tricks in the first few moves.",
 
   'english-opening':
-    "White develops flexibly on the flank without committing the center pawns at all, able to transpose into a reversed Sicilian (with an extra tempo), a Catalan-style setup, or a fully symmetrical structure depending entirely on how Black replies. It's less a single strategic plan than an umbrella covering several different hypermodern approaches that all happen to share one first move.",
+    "White starts from the side with the c-pawn. If Black answers 1...e5 it's a Sicilian with colors reversed, and White is a move up. If Black answers 1...Nf6 or 1...e6 the game can turn into a Queen's Gambit or an Indian Defense as soon as White plays d4. That makes the English handy if you know those openings already and hard work if you don't.",
 
   'englund-gambit':
-    "Black offers the e-pawn immediately against 1.d4, hoping for quick piece activity and tactical tricks if White grabs it greedily. It's a dubious try against accurate, prepared play by mainstream theory's own standards. The appeal is punishing an unfamiliar opponent fast, in a position that leaves normal opening theory almost immediately.",
+    "Black gives up a pawn on move one and hopes you haven't seen the trap. In the main line, 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+, White has to be careful with b2 and the back rank. White is simply better after correct play, and every opening book will tell you so. In club blitz it still scores close to even.",
 
   'four-knights-game':
-    "Both sides develop their knights to the most natural squares before committing to any particular plan, producing a solid but famously drawish structure, so reliably level that sharper tries like the Scotch Four Knights or the Belgrade Gambit exist specifically to reinject imbalance into what's otherwise one of the quietest ways to answer 1...e5.",
+    "All four knights are out by move three and the position is symmetrical. White picks the character from here. The Spanish (4.Bb5) and the Italian (4.Bc4) keep things calm, and 4.d4 gives the Scotch Four Knights. Then there's the Halloween Gambit, 4.Nxe5, where White gives up a whole knight for a pawn. It's unsound but it turns up in blitz.",
 
   'french-defense':
-    "The 212 named lines here split mainly on how White handles the center after Black's third move: the Winawer Variation (3...Bb4) accepts doubled pawns for the bishop pair and a long-term structural target, the Advance Variation locks the center with e5 and fights over the resulting pawn chain, the Exchange Variation trades everything on d5 for a quieter, more symmetrical game, and the Tarrasch (3.Nd2) sidesteps the sharpest Winawer theory while keeping White's own structure intact.",
+    "After 2.d4 d5 White has to do something about the e4 pawn, and that choice names the variation. The Advance is 3.e5. The Tarrasch is 3.Nd2, which avoids the pin. The Exchange, 3.exd5, frees Black's bad bishop and is usually the easiest for Black to meet. After 3.Nc3 Black can pin with 3...Bb4, the Winawer, or develop with 3...Nf6, the Classical.",
 
   'grob-opening':
-    "White stakes an early claim on the h1-a8 diagonal and dares Black to punish the weakening pawn move immediately. Mainstream theory considers it largely unsound; it survives mostly as a deliberate way to sidestep known opening theory entirely rather than through any real structural merit of its own.",
+    "White pushes the g-pawn two squares and puts a bishop on g2. If Black takes on g4 without thinking, c4 and Qb3 can win back more than a pawn. If Black just plays ...d5 and ...e5, White has weakened the kingside and has little to show. It usually comes last when engines rank White's first moves.",
 
   'grunfeld-defense':
-    "Black fianchettoes first and only then strikes the center with d5, deliberately allowing White to build a big classical pawn center with cxd5/e4 in exchange for immediate, sustained pressure against that center from the fianchettoed bishop and a well-timed c5 or Nb6 later. It's among the sharpest mainstream replies to 1.d4 that begin with an early ...g6, trading the King's Indian's slower buildup for a more direct, immediate fight over the center.",
+    "Black lets White have the big center and starts attacking it on move three. The main line is 4.cxd5 Nxd5 5.e4 Nxc3 6.bxc3 Bg7, followed by ...c5. Every black piece then points at d4. White gets the space and has to prove the pawns are strong. There's a lot of theory here, and both sides need to know it.",
 
   'hungarian-opening':
-    "White fianchettoes the king's bishop before touching a single central pawn, keeping every option open for what follows. It's less a distinct strategic system of its own than a flexible first move that can transpose into a Réti, an English, or a King's Indian Attack setup depending on how the rest of the game develops.",
+    "White gets the bishop to g2 and waits to see what Black does. With a later c4 it's an English, with Nf3 and d3 it's a King's Indian Attack, and with d4 it can be a Catalan. You rarely get punished for 1.g3, and you don't put Black under any pressure with it either.",
 
   'indian-defense':
-    "Not one specific system but the shared starting point for the hypermodern family of replies to 1.d4 that delay ...d5: Black develops the knight first and waits to see whether White commits to c4, Nf3, or an early Bg5 before choosing among the King's Indian, Nimzo-Indian, Queen's Indian, Grünfeld, or one of several less common setups gathered under this family's own broader ECO range.",
+    "Black develops the knight and hasn't said yet where the pawns are going. After 2.c4, playing ...g6 gives a King's Indian or a Grünfeld, and playing ...e6 gives a Nimzo-Indian or a Queen's Indian. White has ways to avoid all of them. The London (2.Bf4) and the Trompowsky (2.Bg5) are two common ones.",
 
   'italian-game':
-    "The 187 named lines here mostly divide by how quickly the tension resolves: the quiet Giuoco Pianissimo keeps pieces on the board behind c3 and d3 for a slow maneuvering game, the Giuoco Piano proper pushes d4 to open the center early, and the Two Knights Defense (3...Nf6 instead of 3...Bc5) invites the sharpest tactics in the family, including lines where White grabs a pawn with Ng5 as early as move four.",
+    "Black has two main answers. 3...Bc5 is the Giuoco Piano, and White can either go slowly with c3 and d3 or push d4 at once. 3...Nf6 is the Two Knights, where 4.Ng5 attacks f7 and Black usually gives up a pawn to get the pieces moving. The Evans Gambit (3...Bc5 4.b4) and the Fried Liver both live in this family.",
 
   'kadas-opening':
-    "White's first move commits to almost nothing central or developmental, aiming instead at a later g4 pawn storm or simply testing whether Black knows how to punish an unusual opening move. It's a rare, largely untheoretical try with essentially no independent strategic identity beyond the surprise value of an opponent facing it unprepared.",
+    "White moves the h-pawn two squares, which does nothing for the center or for castling. Some players follow with h5 and a rook lift to h3. Others play it as a joke. Put two pawns in the center and develop, and you'll be fine as Black.",
 
   'kings-gambit-accepted':
-    "Black accepts the offered f-pawn, and the whole opening turns on whether White's resulting lead in development and open f-file are worth more than the missing pawn. It's one of the oldest tested tradeoffs in chess, producing sharp, tactical positions from move three onward rather than the slower buildup most other 1.e4 e5 openings favor.",
+    "Black has the pawn and White has the open f-file, if White can ever get the f4 pawn off it. The usual move is 3.Nf3, which stops ...Qh4+. Black can hang on to the pawn with ...g5 and expect to be attacked, or give it back with ...d5 and get the pieces out. People have been arguing about which is right since the 1500s.",
 
   'kings-gambit-declined':
-    "Rather than grab the pawn, Black develops the bishop actively and keeps the extra central tension on the board, sidestepping the sharpest King's Gambit Accepted theory in exchange for solid development. It's the calmer branch of the family, though White's own kingside stays slightly weakened by the early f4 push regardless of which way Black answers it.",
+    "Black leaves the pawn alone and puts a bishop on c5, where it stops White from castling kingside for a while. There's also a trap: if White takes on e5, 3...Qh4+ wins at least a rook. White normally plays 3.Nf3, then c3 and d4 to push the bishop away.",
 
   'kings-indian-attack':
-    "White builds a King's Indian Defense-style setup (fianchetto the bishop, castle, expand with e4 or c4 later) with an extra tempo, regardless of what Black actually plays. That makes it less a reply to any one specific defense than a repeatable system White can aim for against almost anything Black tries.",
+    "White plays Nf3, g3, Bg2, d3, castles, and only then looks at what Black has done. The follow-up is usually e4, and against ...e6 setups White often pushes to e5 and attacks the king. Fischer used it early in his career. Against the French you can get there from 1.e4 e6 2.d3, and a lot of people do that to skip the main lines.",
 
   'kings-indian-defense':
-    "The 119 named lines split mainly on how White handles the center: the Classical Variation (Nf3, Be2) castles quickly and fights for central control move by move, the Sämisch Variation (f3) builds an even bigger center at the cost of slower development, and the Four Pawns Attack goes furthest of all, grabbing maximum space early and betting that Black's counterplay arrives too late to matter.",
+    "Black castles behind the g7 bishop and then plays ...e5. In the Classical (Nf3 and Be2) White attacks on the queenside, Black throws the f- and g-pawns at the king, and it comes down to who's faster. The Sämisch (f3) props up e4 and lets White castle the other way. The Four Pawns Attack takes as much space as the rules allow.",
 
   'kings-pawn-game':
-    "The shared starting point for every reply to 1.e4 gathered under one ECO code before Black's actual answer sorts the game into a named family of its own. It is not a strategy in itself so much as the root every open game, semi-open defense, and irregular try against 1.e4 branches from.",
+    "This is the drawer for games that start 1.e4 and then don't fit a named opening. The Sicilian, the French and the Caro-Kann are filed under their own names, and so are the main 1...e5 openings. What's left is mostly odd second moves for White and early experiments by Black.",
 
   'latvian-gambit':
-    "Black offers a pawn on move two to seize kingside space and open lines toward White's king immediately. It is a much riskier mirror of the King's Gambit that most modern theory and engine analysis consider dubious for Black. The appeal is entirely in the sharp, unfamiliar positions it produces against an opponent who hasn't studied the resulting tactics.",
+    "It's the King's Gambit played by Black, a move behind. Black attacks e4 on move two and opens the f-file toward White's king. White is better after 3.Nxe5, and it isn't very close if White knows the lines. Correspondence players have spent decades trying to make it work anyway.",
 
   'latvian-gambit-accepted':
-    "When White actually grabs the offered pawn on f5, Black's whole compensation rests on quick piece activity and tactical chances before development catches up. That is objectively insufficient against precise play, which is exactly why this branch tests calculation and preparation far more than long-term strategic understanding.",
+    "White takes the pawn and Black pushes 3...e4 to kick the knight. After 4.Ne5 Black has to worry about Qh5+, since f7 is empty. Black gets quick development for the pawn if nothing goes wrong. Many White players choose 3.Nxe5 here because it asks more of Black.",
 
   'modern-defense':
-    "Black fianchettoes immediately and delays every other decision, content to let White build a full classical center and undermine it later with c5 or e5. It's the same hypermodern bet the King's Indian and Pirc make against 1.d4/1.e4, played here in its most flexible, least committal form.",
+    "Black puts the bishop on g7 before anything else and lets White take the center. Leaving the knight at home means White can't gain time by pushing e5 at it, which is the difference from the Pirc. Black will answer with ...c5, ...e5 or a queenside pawn push with ...a6 and ...b5. White gets a free hand for several moves, so it takes some nerve.",
 
   'neo-grunfeld-defense':
-    "White inserts f3 before committing the knight to c3, reinforcing a coming e4 push and sidestepping some of the sharpest main-line Grünfeld theory. It's a quieter, more solid way to meet the same fianchetto-then-strike plan, at the cost of a slightly slower buildup than the main Grünfeld lines allow.",
+    "White's 3.f3 gets ready for e4, and Black plays ...d5 anyway. After 4.cxd5 Nxd5 5.e4 the knight goes back to b6, where in the normal Grünfeld it would trade itself on c3. White keeps a wide center and often castles queenside. The same name covers the lines where White plays g3 and Bg2.",
 
   'nimzo-indian-defense':
-    "The 99 named lines mostly split on how White meets the pin on c3: the Classical Variation (4.Qc2) avoids doubled pawns entirely by preparing to recapture on c3 with the queen instead of a pawn, the Rubinstein Variation (4.e3) develops naturally and accepts the doubled pawns if the bishop trades, and the sharper 4.a3 lines force the issue immediately, trading a tempo for the bishop pair right away.",
+    "Black pins the knight and is ready to give a bishop for it. White's fourth move sets the tone. 4.Qc2 recaptures with the queen, so the pawns stay healthy, but it takes time. 4.e3 just develops. 4.a3 makes Black take right away, and White gets two bishops and a strong center with doubled c-pawns stuck in the middle of it.",
 
   'nimzo-larsen-attack':
-    "White fianchettoes the queen's bishop before touching a single central pawn, aiming the diagonal at e5 or g7 from the very first move. Like the English Opening, it stays deliberately flexible about the center for as long as possible rather than committing to a fixed structure early.",
+    "The queen's bishop goes to b2 and controls e5. White wants Black to build a center there and then plans to pick at it with Nf3, e3 and Bb5. Bent Larsen played it against world-class opponents, and he lost a famous 17-move game to Spassky with it in 1970. You need to be comfortable giving Black the first word in the center.",
 
   'nimzowitsch-defense':
-    "Black develops the knight before committing any pawn move at all, keeping the option to strike back with d5 or e5 later depending on how White reacts. It's a flexible, somewhat provocative try that trades a slower start for the freedom to choose a central structure only after seeing White's second move.",
+    "Black brings a knight out on move one and waits. If White plays 2.d4, Black answers 2...d5 or 2...e5 and the game leaves the usual openings early. If White plays 2.Nf3, Black can go back to normal chess with 2...e5. The c-pawn is stuck behind the knight, so Black's usual ...c5 break isn't available.",
 
   'old-indian-defense':
-    "Black builds a King's Indian-style setup but keeps the bishop on c8 instead of fianchettoing it, developing it to e6 or g4 outside the pawn chain instead. It's a more classical, less committal ancestor of the modern King's Indian, out of favor at the top level today, but perfectly sound.",
+    "This is the King's Indian's quieter relative. Black plays ...d6, ...Nf6 and ...e5, but the dark-squared bishop goes to e7 and there's no fianchetto. Black gets a sturdy position without much room. You can learn it in an afternoon, and you'll need patience to win with it.",
 
   'owen-defense':
-    "Black fianchettoes the queen's bishop immediately against 1.e4, aiming it at the long diagonal and White's kingside before developing anything else. It's a rare, hypermodern try that concedes the center outright in exchange for pressure down that one diagonal, with little independent theory beyond that single idea.",
+    "The bishop goes to b7 and attacks e4. White gets both center pawns for free, and Black hopes to make them awkward to defend with ...e6, ...Bb4 and ...c5. White has to keep e4 protected while developing. Grandmasters rarely play it, and club players often have no idea what to do against it.",
 
   'petrovs-defense':
-    "Rather than defend the e5 pawn, Black counterattacks White's own e4 pawn symmetrically, aiming for quick simplification and a solid, well-tested route to equality. It's one of Black's most reliable defenses to 1.e4 specifically because it avoids the sharp imbalances a Sicilian or King's Gambit accepts on purpose.",
+    "Instead of defending e5, Black attacks e4. The main line goes 3.Nxe5 d6 4.Nf3 Nxe4. Don't skip 3...d6. If Black takes on e4 at once, White plays 4.Qe2, and moving the knight back to f6 loses the queen to 5.Nc6+. The positions are often symmetrical and hard to win, which is why it gets played in world championship matches.",
 
   'philidor-defense':
-    "Black defends e5 with a pawn instead of developing a piece, keeping the position solid but passive and giving up a share of the center and a tempo in exchange for a simple, low-theory setup. It's historically been considered too passive at the top level, though it's perfectly playable in practical, lower-level games.",
+    "Black holds e5 with the d-pawn. It's a sturdy way to play, but the bishop on f8 is now stuck behind that pawn and White has more room. White plays 3.d4 and Black either takes or keeps the point with ...Nf6 and ...Nbd7. Paul Morphy's Opera Game, played in a box at the Paris opera in 1858, was a Philidor.",
 
   'pirc-defense':
-    "Black delays the central challenge and fianchettoes the king's bishop, letting White build a big pawn center on purpose before striking back with c5 or e5 later. It's the same hypermodern bet the King's Indian makes against 1.d4, adapted here to meet 1.e4 instead.",
+    "Black plays ...d6, ...Nf6 and ...g6 and lets White fill the center. White can be modest with Nf3 and Be2, or go for the king with f4 (the Austrian Attack) or with Be3, Qd2 and Bh6. Black's counterplay comes from ...e5 or ...c5, and it has to come on time.",
 
   'polish-opening':
-    "White grabs queenside space immediately and offers the b-pawn as a gambit in some lines, aiming the fianchettoed bishop at the long diagonal from the first move. It's an unusual, flank-first try that trades central influence for early space and piece activity on one side of the board.",
+    "1.b4 grabs space on the queenside and clears b2 for the bishop. After 1...e5 2.Bb2 Black can take the b-pawn, and White takes on e5 in return. Tartakower called it the Orangutan in 1924, after a visit to the Bronx Zoo. It's perfectly playable and your opponent won't have prepared for it.",
 
   'ponziani-opening':
-    "White prepares d4 with an extra pawn move rather than developing a piece first, aiming to build a full classical center. It's a slower, more committal try than the Italian Game or Ruy Lopez that has fallen out of favor since Black has several well-tested ways to strike back before that center fully forms.",
+    "White plays c3 to get ready for d4. The trouble is that c3 is where the knight wanted to go, and Black has time for 3...d5 or 3...Nf6. It was taken seriously in the 1800s. These days it turns up mostly at club level, where knowing the first eight moves better than Black is worth something.",
 
   'pterodactyl-defense':
-    "Black combines a Sicilian-style c5 with an early fianchetto and a queen check to a5, pinning down White's development before White can consolidate the center. It's a sharp, uncommon hybrid that borrows ideas from both the Sicilian and the hypermodern Indian defenses rather than following either one directly.",
+    "Black mixes a Sicilian ...c5 with a bishop on g7 and then brings the queen to a5. The queen and the bishop both put pressure on c3, and d4 needs looking after as well. It's rare enough that you can go years without facing it. White does fine by developing and not grabbing pawns.",
 
   'queens-gambit-accepted':
-    "Black grabs the offered c-pawn, but it's rarely a real sacrifice: White regularly wins it back within a few moves while keeping a lead in development and central influence, which is exactly why the QGA has a reputation as fine, solid, but rarely dangerous for the side doing the accepting.",
+    "Black takes the pawn, and trying to keep it is a mistake. After 3.e3 b5 4.a4 Black's queenside falls apart. Good players take it to win time, then hit the center with ...c5 or ...e5 while White is getting the pawn back. White has a bit more space, and Black has no bad bishop to worry about.",
 
   'queens-gambit-declined':
-    "The 198 named lines mostly split on how Black defends the center: the Orthodox Defense develops naturally and accepts a slightly passive but solid structure, the Cambridge Springs (...c6 and an early ...Qa5) pressures the pin on White's c3-knight directly rather than freeing the position with a pawn break, the Tartakower frees it instead with an early ...b6, and lines that allow an isolated queen's pawn structure trade a static weakness for long-term piece activity.",
+    "Black props up d5 with the e-pawn. The bishop on c8 is shut in, and a lot of the variations are different answers to that problem. The Tartakower puts it on b7. Lasker's Defense swaps pieces to make room. White can take the question away with cxd5, the Exchange, and then push the b-pawn at Black's queenside.",
 
   'queens-indian-defense':
-    "Black fianchettoes the queen's bishop specifically because White has already played Nf3 - ruling out the Nimzo-Indian's pin on c3 - and aims the bishop down the long diagonal at e4 instead. It's a solid, flexible reply that trades the Nimzo's structural ambitions for straightforward piece pressure.",
+    "White has avoided the Nimzo-Indian by playing 3.Nf3, so Black puts a bishop on b7 to watch e4. White often answers with g3 and Bg2, and the two bishops face each other on the long diagonal. Black sometimes goes to a6 first to bother c4. It's hard to beat and also hard to win with.",
 
   'queens-indian-defense-with-e3':
-    "A specific move order where Black inserts an early d5 before fianchettoing, and White replies with the modest e3 rather than a more ambitious setup. It's a quieter branch of the family that trades some of the main line's central tension for a simpler, more solid structure on both sides.",
+    "White plays the modest 4.e3 and Black adds ...d5 to the usual ...b6 and ...Bb7. Both sides develop, castle, and then fight over whether someone's center pawn ends up isolated or hanging. Nothing happens by force here. Knowing where the pieces belong will help you more than knowing moves.",
 
   'queens-pawn-game':
-    "The shared starting point for every reply to 1.d4 that hasn't yet branched into a named defense. It is not a strategy of its own, but the root every Indian defense, Slav, Queen's Gambit, and London-style system grows from before Black's actual second move sorts the game into its own family.",
+    "These are the 1.d4 games where White leaves out c4. The London, the Colle and the Stonewall Attack are here, next to a good number of rare gambits. White gets a sound position that's easy to learn, and Black gets to equalize without much trouble if they know how to put a pawn on c5.",
 
   'rat-defense':
-    "Black plays a flexible, non-committal setup with an early d6, and White answers with an aggressive f4 push to grab extra central space immediately. It's a rare combination that mixes the Pirc/Modern's patient fianchetto plan with a sharper, more space-grabbing reply from White than those openings usually see.",
+    "Black starts 1...d6 and White takes extra space with 2.f4. It often ends up as a Pirc or a Modern where White has gone for the Austrian Attack. Black can also answer 2...e5 or 2...d5 before White's center is ready. The name covers a mixed bag of lines that begin with ...d6.",
 
   'reti-opening':
-    "White develops the knight first and only later challenges the center with c4, pressuring d5 from the flank instead of occupying the center outright. It's the founding idea of hypermodern chess: give Black a bigger pawn center on purpose, in exchange for lasting pressure against it.",
+    "White attacks d5 from the side with the c-pawn. Black can take it, push past with ...d4, or hold with ...e6 or ...c6. White usually follows with g3 and Bg2. Richard Réti beat Capablanca with 1.Nf3 in New York in 1924, which was Capablanca's first loss in eight years.",
 
   'richter-veresov-attack':
-    "White develops the bishop to an active pin outside the normal Queen's Gambit move order, aiming for quick, aggressive development against Black's center. It's a sharper, less theoretical alternative to the main Queen's Pawn systems that keeps the option open to transpose into a Trompowsky-style setup or a more classical buildup depending on Black's reply.",
+    "White puts the knight on c3, in front of the c-pawn, and pins on f6. The idea is to push e4 quickly, sometimes with f3 to help. If White gets e4 in, the attack can be fast. If Black stops it, the c-pawn is stuck behind the knight and White doesn't have much else to do.",
 
   'ruy-lopez':
-    "The 235 named lines split mainly on how Black responds to the bishop's pressure on c6: the Closed Ruy Lopez (3...a6 4.Ba4 Nf6, both sides castling before the real fight begins) leads to some of the most heavily studied middlegames in chess, the Exchange Variation (4.Bxc6) trades the bishop pair for doubled pawns immediately, and the Berlin Defense (3...Nf6) heads for an early queen trade and a famously solid, drawish endgame structure that top-level players have used to blunt White's opening edge for two decades.",
+    "Most games start 3...a6 4.Ba4 Nf6 5.O-O. If Black continues with ...Be7 and ...b5 it's the Closed Ruy Lopez, where both sides shuffle pieces for a long time before anything opens. The Marshall gives up a pawn for an attack. The Berlin, 3...Nf6, often trades queens by move eight. White can cut all of it short with 4.Bxc6, the Exchange.",
 
   'scandinavian-defense':
-    "The 45 named lines split mainly on where Black's queen retreats after being kicked by Nc3: the main lines (3...Qd6 or 3...Qa5) keep the queen active but exposed to further tempo-gaining attacks, while the Modern Variation develops the knight to f6 first and recaptures the pawn with it instead, avoiding the repeated queen harassment entirely at the cost of one extra tempo rather than any material.",
+    "After 2.exd5 Black can take with the queen or wait. If 2...Qxd5 3.Nc3, the queen goes to a5, d6 or back to d8, and each has its fans. Or Black plays 2...Nf6 and takes with the knight later, which keeps the queen at home. White can try to hold the d5 pawn with c4, and then Black gets a gambit with ...e6 or ...c6.",
 
   'scotch-game':
-    "The 53 named lines mostly split on how the position resolves after the central pawn trade: the Classical Variation develops naturally with Bc5, the Scotch Four Knights (with an earlier Nf6) heads for calmer, more symmetrical structures, and the Steinitz Variation (4...Qh4) grabs an early tempo with a queen sortie that most modern theory considers premature.",
+    "After 3...exd4 4.Nxd4 Black usually picks 4...Nf6 or 4...Bc5. The first leads to the Mieses line, 5.Nxc6 bxc6 6.e5, which Kasparov brought back in 1990. The second attacks d4 right away. White can also leave the pawn alone and play 4.Bc4 or 4.c3, the Scotch Gambit and the Göring Gambit.",
 
   'semi-slav-defense':
-    "Black combines the Slav's c6 with the Queen's Gambit Declined's e6, keeping both the option to develop the bishop outside the pawn chain and a genuinely solid center at the same time. That hybrid produces some of the sharpest theoretical battles in mainstream opening theory, especially in the Meran and Botvinnik systems that branch from it.",
+    "Black has pawns on both c6 and e6, so d5 isn't going anywhere, but the light-squared bishop is locked in behind them. The fix is to take on c4 and push ...b5, and that's the Meran. If White pins with 5.Bg5, Black can take the pawn and hang on to it. That's the Botvinnik, and it gets wild enough that people memorize it past move twenty.",
 
   'sicilian-defense':
-    "The 391 named lines here split into entire sub-openings of their own: the Open Sicilian (2.Nf3 and 3.d4) leads to razor-sharp theoretical battlegrounds like the Najdorf and Dragon, the Closed Sicilian (2.Nc3, no early d4) keeps the position calmer and more strategic, and Anti-Sicilian tries like the Alapin (2.c3) or the Rossolimo (3.Bb5) let White sidestep the heaviest Open Sicilian theory entirely.",
+    "In the Open Sicilian White plays Nf3 and d4, and Black chooses a setup: the Najdorf, the Dragon, the Sveshnikov and several more. That's where most of the theory is. White can avoid it. The Alapin is 2.c3, the Closed is 2.Nc3 with g3, the Smith-Morra gives up a pawn, and the Rossolimo puts a bishop on b5. At club level you'll face those at least as often.",
 
   'slav-defense':
-    "The 52 named lines mostly split on the center's fate: the Main Line accepts an eventual central pawn trade for open, active piece play, while the Chebanenko and Schlechter setups keep the tension longer, trading some activity for a harder-to-crack structure. That is the reputation that's made the Slav one of Black's most solid replies to 1.d4.",
+    "Black holds d5 with the c-pawn, and the bishop on c8 can still get out. In the main line Black takes on c4 and plays ...Bf5 after White's a4. The Chebanenko plays a quiet ...a6 first. The Exchange (3.cxd5) is symmetrical and has a drawish name, although a player who knows it can still press for a long time.",
 
   'tarrasch-defense':
-    "Black challenges the center with an early c5, accepting an isolated queen's pawn later in exchange for active piece play and open lines. It's a sharper alternative to the standard Queen's Gambit Declined structures that trades long-term structural soundness for immediate activity.",
+    "Black pushes ...c5 and accepts an isolated d-pawn. In return the bishops come out easily and the rooks get the c- and e-files. White usually puts a bishop on g2 to aim at the d-pawn. Siegbert Tarrasch thought this was the only correct answer to the Queen's Gambit. Hardly anyone agrees with him now, and it's still a decent choice.",
 
   'trompowsky-attack':
-    "White pins the knight before Black can even choose a defense, sidestepping the entire body of King's Indian, Nimzo-Indian, and Grünfeld theory in one move. It's a practical weapon built more around avoiding a well-prepared opponent than any deep structural advantage of its own.",
+    "White goes for the knight on move two, so Black never gets to play the Indian Defense they prepared. Black can let White double the pawns, jump to e4, or protect with ...e6. If you play 1.d4 and are tired of King's Indians, it saves a lot of study. Black does get a comfortable game with good moves.",
 
   'van-geet-opening':
-    "White develops the queenside knight before touching a single pawn, keeping the position maximally flexible and ready to transpose into almost any structure depending on Black's reply. Its entire appeal is unpredictability rather than any one fixed strategic plan.",
+    "The knight comes out to c3, where it covers d5. If Black answers 1...e5 it can become a Vienna, and 1...d5 2.e4 is a strange kind of open game. The knight blocks the c-pawn, so you don't get a normal queen's pawn opening out of it. It's also called the Dunst, among several other names.",
 
   'vienna-gambit-with-max-lange-defense':
-    "A sharp branch of the Vienna Game where White offers the f-pawn immediately after developing the knight, and Black's specific reply counterattacks the center right back rather than simply grabbing the pawn. It's one of the more tactical, forcing lines in an opening usually known for a slower buildup.",
+    "Black has brought out the queen's knight and White plays f4. If Black takes, it's a King's Gambit where both sides already have a knight out. White usually continues 4.Nf3, and Black can defend the pawn with ...g5. Some very old and very silly gambits grow out of this position, and the Steinitz, 4.d4, lets Black give a check on h4.",
 
   'vienna-game':
-    "White develops the queenside knight before committing to an early f4 or a quieter Bc4 setup, keeping the option to transpose into a King's Gambit-style attack or a calmer Italian-like game depending on how Black reacts. It's a flexible way to meet 1...e5 without fully committing to either plan from move two.",
+    "White develops the queen's knight and keeps the f-pawn free. After 2...Nf6 White can play 3.f4 for a better version of the King's Gambit, or 3.Bc4 for something closer to an Italian. Black's best answer to 3.f4 is 3...d5. Plenty of people don't know that, and taking on f4 lets White push e5 and send the knight home.",
 
   'zukertort-opening':
-    "White develops the kingside knight before deciding anything about the center. It is the single most flexible first move in chess. It can transpose into a Réti, an English, a King's Indian Attack, or dozens of other systems entirely depending on how the game continues from here.",
+    "1.Nf3 stops 1...e5 and gives nothing away. White can follow with d4, c4 or g3 and end up in almost any queen's pawn opening, and people often use the move order to dodge something they don't like. If you only play 1.e4 it won't help you much, except that 1...c5 2.e4 is a normal Sicilian.",
 };
 
 const VOLUME_STRATEGY = {
-  A: "Volume A's headline character is the flank openings: first moves (c4, Nf3, g3, b3, b4, and more) that delay any central pawn advance in favor of piece pressure and fianchettoes from the side, staking a claim on the center from a diagonal rather than occupying it outright. But the volume's own numeric range grew to be a genuine catch-all too: several d4-based systems that don't fit neatly under Volumes B through E - Black defenses like the Benoni, Dutch Defense, Benko Gambit, and Old Indian Defense, plus White's own Trompowsky Attack, are also classified here, a real quirk of how the ECO system's A-codes were assigned rather than a strategic thread running through every family in the volume.",
-  B: "Volume B covers the semi-open games: most mainstream replies to 1.e4 other than 1...e5 (Volume C) - the Sicilian, Caro-Kann, Pirc, Modern, Scandinavian, Alekhine, and Nimzowitsch Defenses among them. What they share is asymmetry: rather than mirror White's central pawn move, Black picks a different one on purpose, trading a level, drawish structure for real fighting chances on both sides.",
-  C: "Volume C holds the open games: every line beginning 1.e4 e5, chess's oldest and most exhaustively analyzed body of opening theory, from the Ruy Lopez and Italian Game to the King's Gambit and Petrov's Defense, plus the French Defense, grouped here by the classification's own historical boundary even though the French itself is structurally a semi-open defense like its Volume B neighbors.",
-  D: "Volume D covers the closed and semi-closed games: openings built mainly around 1.d4 d5, where both sides contest the center directly rather than fianchettoeing around it: the Queen's Gambit, Slav, Semi-Slav, and Tarrasch Defense chief among them, plus the Richter-Veresov and, in one of the classification's better-known quirks, the Grünfeld Defense itself: hypermodern and Indian in character, but filed here rather than alongside Volume E's other Indian Defenses.",
-  E: "Volume E's headline character is the Indian Defenses: Black's hypermodern replies to 1.d4 Nf6 that delay ...d5 on purpose, letting White build central space first before undermining or fianchettoing against it later: the King's Indian, Nimzo-Indian, Queen's Indian, and Bogo-Indian Defenses among them. The Catalan Opening also lives in this volume's own numeric range (its early codes, E00-E09) purely because of a shared 1.d4 Nf6 2.c4 e6 move order with the Indian Defenses, even though the Catalan itself is a White-initiated system rather than one of Black's defenses.",
+  A: "Volume A collects what doesn't fit elsewhere. It starts with the flank openings, where White begins 1.c4, 1.Nf3, 1.b3 or something stranger. The second half is 1.d4 with an unusual answer, so the Dutch, the Benoni, the Benko and the Old Indian are all here. The Trompowsky is in this volume as well.",
+  B: "Volume B is 1.e4 met by anything except 1...e5 and the French. The Sicilian takes up most of it, from B20 to B99. The Caro-Kann has B10 to B19, and the Scandinavian, the Alekhine, the Pirc and the Modern share the codes before that.",
+  C: "Volume C starts with the French Defense, which has the first twenty codes. Everything after that is 1.e4 e5. The Ruy Lopez alone runs from C60 to C99, and the Italian, the Scotch, Petrov's Defense and the King's Gambit fill the codes in between.",
+  D: "Volume D is mostly 1.d4 d5. The Queen's Gambit and its relatives make up the bulk of it, including the Slav, the Semi-Slav and the Tarrasch. The Grünfeld is filed at the end, from D70 on. Most people would call it an Indian Defense, but Black does play ...d5.",
+  E: "Volume E covers 1.d4 Nf6 2.c4 when Black continues with ...e6 or ...g6. The Catalan comes first, then the Bogo-Indian, the Queen's Indian and the Nimzo-Indian. The King's Indian has everything from E60 to the end.",
 };
 
 /**

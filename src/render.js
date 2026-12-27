@@ -2579,7 +2579,7 @@ function renderNewsletterSignup() {
   }
   return `<details class="newsletter-signup">
     <summary><h2 class="newsletter-heading">Get new openings and guides by email</h2></summary>
-    <p class="newsletter-description">One email when a new opening page or guide ships. No spam, unsubscribe anytime. Sent through our newsletter, published on Substack as &ldquo;I like to Build&rdquo; alongside filetools and Solo Queue Practice.</p>
+    <p class="newsletter-description">I send one when there&rsquo;s a new opening page or guide. It goes out through my Substack, &ldquo;I like to Build&rdquo;, which also covers filetools and Solo Queue Practice, and you can unsubscribe whenever you like.</p>
     <div class="newsletter-embed newsletter-embed--loading" data-newsletter-slot data-newsletter-src="${escapeHtml(NEWSLETTER_FORM_ACTION)}" data-newsletter-title="Email signup for Repertoire Builder updates">Loading sign-up form&hellip;</div>
     <noscript><p class="newsletter-description"><a href="${escapeHtml(SUBSTACK_PUBLICATION_URL)}" target="_blank" rel="noopener noreferrer">Subscribe on Substack</a></p></noscript>
     <script>(function(){var slots=document.querySelectorAll('[data-newsletter-slot]');if(!slots.length)return;function loadEmbed(slot){var src=slot.getAttribute('data-newsletter-src');var title=slot.getAttribute('data-newsletter-title')||'Email signup form';if(!src||!/^https:\\/\\//.test(src))return;var iframe=document.createElement('iframe');iframe.src=src;iframe.width='480';iframe.height='320';iframe.loading='lazy';iframe.title=title;iframe.className='newsletter-embed';iframe.setAttribute('frameborder','0');iframe.setAttribute('scrolling','no');slot.replaceWith(iframe);}if(!('IntersectionObserver' in window)){slots.forEach(loadEmbed);return;}var observer=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){observer.unobserve(entry.target);loadEmbed(entry.target);}});},{rootMargin:'200px 0px'});slots.forEach(function(slot){observer.observe(slot);});})();</script>
@@ -2934,7 +2934,7 @@ function renderRepertoireNode(node, path = []) {
 
 function renderRepertoireTree(tree) {
   if (!Array.isArray(tree) || tree.length === 0) {
-    return '<p class="empty-note">No repertoire data found for this rating band and color.</p>';
+    return '<p class="empty-note">No repertoire data found for this rating and color.</p>';
   }
   return `<ul class="repertoire-tree">${tree.map((node) => renderRepertoireNode(node, [])).join('')}</ul>`;
 }
@@ -2960,7 +2960,7 @@ function renderRepertoirePage({ ratingBand, color, opening, totals, tree, nav = 
   const totalGames = totals ? totals.white + totals.draws + totals.black : null;
   const openingNote = opening ? ` - starting from ${displayName(opening.name)} (${escapeHtml(opening.eco)})` : '';
   const totalsNote = totals
-    ? `<p class="summary-line">${totalGames.toLocaleString()} games played from the starting position in this rating band
+    ? `<p class="summary-line">${totalGames.toLocaleString()} games played from the starting position at this rating
         (${totals.white.toLocaleString()}W / ${totals.draws.toLocaleString()}D / ${totals.black.toLocaleString()}L).</p>`
     : '';
   const title = `Opening repertoire explorer (${ratingBand}, ${color}) | Repertoire Builder`;
@@ -2977,9 +2977,9 @@ ${renderDocumentHead({ title, description, canonical })}
       subtitle: `Rating band ${escapeHtml(bandLabel(ratingBand))}, playing as ${escapeHtml(color)}${openingNote}`,
       meta: totalsNote,
     })}
-    <p class="repertoire-intro">Most-played moves at each ply for players in this rating band, with win/draw/loss rates per move.
-       Your color&rsquo;s plies show the top choices actually played at this rating; the opponent&rsquo;s replies show
-       only their single most common response, to keep the tree readable.</p>
+    <p class="repertoire-intro">These are the moves people play most at this rating, with wins, draws and losses for each. You see the
+       top few choices for your own color and only the most common reply for the opponent, because the full
+       tree would be unreadable.</p>
     ${renderRepertoireTree(tree)}
   </main>
   ${renderFooter('Data source: <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer API</a> (explorer.lichess.ovh, keyless, no account required).', legalLinks)}

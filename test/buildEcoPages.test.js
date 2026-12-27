@@ -163,7 +163,7 @@ test('findDrillCrossLink: returns the matching drill only for the one family DRI
   assert.deepEqual(findDrillCrossLink(italian, drillPages), {
     label: 'Italian Game drill',
     href: 'drill.html',
-    note: 'Pick the move, see instantly whether it is the move players at your rating actually make, and what that move scores.',
+    note: 'Pick a move, then see whether it’s the usual one at your rating and what it scores.',
   });
 
   // Sicilian Defense has a real T0 cross-link but no drill -- must not

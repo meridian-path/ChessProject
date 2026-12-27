@@ -90,7 +90,7 @@ function findT0CrossLink(familyEntry) {
 function findDrillCrossLink(familyEntry, drillPages) {
   const match = OPENINGS.find((o) => o.name === familyEntry.family);
   const drillFile = match ? drillPages[match.slug] : null;
-  return drillFile ? { label: `${match.name} drill`, href: drillFile, note: 'Pick the move, see instantly whether it is the move players at your rating actually make, and what that move scores.' } : null;
+  return drillFile ? { label: `${match.name} drill`, href: drillFile, note: 'Pick a move, then see whether it’s the usual one at your rating and what it scores.' } : null;
 }
 
 /**

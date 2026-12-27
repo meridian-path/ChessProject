@@ -148,7 +148,7 @@ test('how-to-beat-the-london-system renders a real board diagram and never ships
     if (page.html.includes('<h2>A mistake the data flags</h2>')) {
       assert.match(page.html, /<h2>A mistake the data flags<\/h2>\s*<p>[^<]*<\/p>\s*<ul>/, 'a real mistake list must back this heading, not an empty-state note');
     } else {
-      assert.match(page.html, /<h2>What it looks like<\/h2>/);
+      assert.match(page.html, /<h2>The position after 2\.\.\.[^<]+<\/h2>/);
       const boardCount = (page.html.match(/<div class="board" role="img"/g) || []).length;
       assert.equal(boardCount, 2, 'expected the London setup board plus the top-scoring-reply board');
       assert.match(page.html, /% of players choose it at /);
@@ -364,9 +364,9 @@ test('renderOpeningPage renders a real "The idea" section with the opening\'s ow
     repertoireLinks: {},
   });
   assert.match(html, /<h2>The idea<\/h2>/);
-  assert.match(html, /isn&rsquo;t a real sacrifice/, 'expected this opening\'s own real strategy text to appear, apostrophes typographic');
-  assert.match(html, /Queen&rsquo;s Gambit Accepted/, 'strategy prose must go through displayName, not escapeHtml, for its apostrophes');
-  assert.doesNotMatch(html, /Queen&#39;s Gambit Accepted/);
+  assert.match(html, /holding on to it goes badly/, 'expected this opening\'s own real strategy text to appear, apostrophes typographic');
+  assert.match(html, /pull Black&rsquo;s d-pawn/, 'strategy prose must go through displayName, not escapeHtml, for its apostrophes');
+  assert.doesNotMatch(html, /pull Black&#39;s d-pawn/);
 });
 
 test('every real opening in OPENINGS renders its own distinct strategy paragraph on its own page (no shared template leaking across openings)', () => {
@@ -490,8 +490,8 @@ test('buildContentPages: the FAQ page\'s "are these stats from blitz or classica
     const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir });
     const faqPage = written.find((p) => p.file === 'chess-opening-faq.html');
     assert.ok(faqPage, 'chess-opening-faq.html should be written');
-    assert.match(faqPage.html, /Blitz games from the Lichess database/, 'manifest present should give the blitz-only FAQ answer');
-    assert.match(faqPage.html, /Bullet, rapid and classical games are not included/, 'the excluded clause must name all three excluded pools, not silently omit one');
+    assert.match(faqPage.html, /<p>Blitz\. I leave out bullet/, 'manifest present should give the blitz-only FAQ answer');
+    assert.match(faqPage.html, /I leave out bullet, rapid and classical/, 'the excluded clause must name all three excluded pools, not silently omit one');
     assert.doesNotMatch(faqPage.html, /Blitz and rapid games from the Lichess database/, 'must not claim rapid data this build never drew from');
 
     const { written: fallbackWritten } = await buildContentPages({ fetchImpl, outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-faq-fallback-')), aggregatesDir: EMPTY_AGGREGATES_DIR });
@@ -645,7 +645,7 @@ test('renderGuidesHub: rating guides go in the by-rating table, the rest in list
     guide('a-brand-new-guide', 'Something new'),
   ], { nav: { home: '/', guides: 'guides.html' } });
   assert.match(html, /<h3>1400-1600<\/h3><p><a href="best-white-openings-1400-1600\.html">/);
-  assert.match(html, /<h2>Choosing an opening<\/h2>[\s\S]*Beginner openings[\s\S]*<h2>Learning it and getting better<\/h2>[\s\S]*Something new/);
+  assert.match(html, /<h2>Choosing an opening<\/h2>[\s\S]*Beginner openings[\s\S]*<h2>Learning it<\/h2>[\s\S]*Something new/);
   assert.equal((html.match(/a-brand-new-guide\.html/g) || []).length, 1);
   assert.doesNotMatch(html, /<h3>1600-1800<\/h3>/, 'a rating with no guides gets no empty column');
 });
@@ -812,7 +812,7 @@ test('best-chess-openings-for-beginners: an opening excluded from `ranked` for i
 
   const html = guide.render({ entries, rankOpeningsByScore, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
 
-  assert.match(html, /Start with|Here is how the openings we follow score/, 'the page leads with an answer');
+  assert.match(html, /Start with|This is how the main openings score/, 'the page leads with an answer');
   assert.match(html, /href="under-sampled-opening\.html"/, 'the under-sampled opening must still be a real link in the table');
   assert.match(html, /href="popular-opening\.html"/);
 
@@ -882,6 +882,6 @@ test('a mistakes guide with no qualifying mistake shows the lowest-scoring popul
   });
   const html = guide.render({ entries: [entry('a', 'Opening A', 48), entry('b', 'Opening B', 41)], aggregateMistakesAcrossOpenings, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
   assert.ok(html.indexOf('Opening B') < html.indexOf('Opening A'), 'lowest score first');
-  assert.match(html, /No single move at 1600-1800 is a proven mistake/);
+  assert.match(html, /no single move at 1600-1800 where I can rule out bad luck/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });

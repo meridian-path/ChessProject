@@ -25,7 +25,7 @@ const OPENINGS = [
     name: 'Italian Game',
     ecoHint: 'C50',
     side: 'white',
-    strategy: "The bishop on c4 aims straight at f7, the weak point closest to Black's king before castling, while White races to finish development and claim the center with d3 or d4. How directly White presses that target splits the opening into two personalities: the quiet Giuoco Piano builds slowly behind c3 and d4, while the Two Knights Defense invites sharp tactics as early as move four if Black's pieces stray too far from defense.",
+    strategy: "The bishop on c4 looks at f7, which only Black's king defends. White castles early and then has a choice. The slow way is c3 and d3, keeping everything protected and moving pieces toward the king. The fast way is c3 and d4. If Black plays 3...Nf6, White can also jump in with Ng5 on move four, and plenty of club games are decided right there.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'e7e5', san: 'e5' },
@@ -39,7 +39,7 @@ const OPENINGS = [
     name: 'Ruy Lopez',
     ecoHint: 'C60',
     side: 'white',
-    strategy: "The bishop on b5 targets the knight defending e5, threatening to trade it off and leave the e-pawn hanging outright. Black almost always answers with a6, forcing White to choose between retreating to a4 to keep that pressure alive or trading on c6, giving up the bishop pair to saddle Black with doubled pawns. The middlegames that follow are some of the most studied in chess: slow maneuvering for central and kingside space rather than an early tactical fight.",
+    strategy: "The bishop puts pressure on the knight that guards e5. It doesn't win the pawn yet: if White trades on c6 and takes on e5, Black gets it back with ...Qd4. Black usually plays 3...a6, and White either backs up to a4 or takes on c6. After that White tends to build with c3 and d4 while Black gains space on the queenside, and the games are often long.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'e7e5', san: 'e5' },
@@ -53,7 +53,7 @@ const OPENINGS = [
     name: 'Scotch Game',
     ecoHint: 'C44',
     side: 'white',
-    strategy: "Instead of the Ruy Lopez's slow buildup, White strikes the center immediately with d4, offering a pawn trade to open the position before Black finishes developing. Play tends to get concrete fast: after exd4 Nxd4, White's knight sits actively in the center and both sides usually finish developing within a few more moves, trading the long strategic battles of quieter openings for faster piece activity.",
+    strategy: "White trades center pawns on move three. After 3...exd4 4.Nxd4 there's a white knight in the middle of the board and open lines for both bishops, so you're out of the opening quickly. Black gets easy development too, and usually goes after the e4 pawn with ...Nf6 or the knight with ...Bc5. You need to know what to do against those two moves, and that covers most games.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'e7e5', san: 'e5' },
@@ -67,7 +67,7 @@ const OPENINGS = [
     name: 'Sicilian Defense',
     ecoHint: 'B20',
     side: 'black',
-    strategy: "Black meets e4 with an asymmetrical reply instead of mirroring it with e5, aiming to trade the c-pawn for White's d-pawn and open the c-file for a rook and queenside play later. That imbalance is the whole point: rather than settle into a level, drawish structure, both sides are fighting for different things from the first move, which is why the Sicilian produces some of the sharpest, most heavily analyzed positions in chess, from the Najdorf to the Dragon.",
+    strategy: "Black stops White from having both center pawns. When White plays d4, Black takes it with the c-pawn, so a wing pawn has gone for a center pawn and Black has the half-open c-file. White gets faster development and usually attacks the king. Black plays on the queenside. The opening has more theory than any other, although at club level White often skips the main lines with 2.Bc4 or 2.Nc3.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'c7c5', san: 'c5' },
@@ -78,7 +78,7 @@ const OPENINGS = [
     name: 'French Defense',
     ecoHint: 'C00',
     side: 'black',
-    strategy: "Black prepares d5 without committing the light-squared bishop first, accepting that it may stay boxed in behind its own pawns for a while. After the common continuation d4 d5 e5, White typically gets more space and kingside attacking chances, while Black's plan is to attack that pawn chain at both ends (c5 against its base, f6 against its head) rather than contest the center head-on.",
+    strategy: "Black gets ready to play ...d5 and accepts that the bishop on c8 will be stuck behind the e6 pawn for a while. If White pushes to e5, Black attacks the pawns with ...c5 and later ...f6. White has more room on the kingside and will usually attack there. Black's plan hardly changes from game to game, which makes the French easy to get used to.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'e7e6', san: 'e6' },
@@ -89,7 +89,7 @@ const OPENINGS = [
     name: 'Caro-Kann Defense',
     ecoHint: 'B10',
     side: 'black',
-    strategy: "Like the French Defense, Black is preparing d5 to challenge the center, but c6 leaves room to develop the light-squared bishop outside the pawn chain before locking it in with e6 later. That one move-order difference is why the Caro-Kann has a reputation as one of Black's soundest replies to e4: fewer structural weaknesses to defend, at the cost of slightly less active piece play than sharper defenses offer.",
+    strategy: "Black wants to play ...d5 and supports it with the c-pawn, so the bishop on c8 isn't blocked. In a lot of lines it comes out to f5 or g4 before Black plays ...e6. The c-pawn has moved one square, so if Black wants ...c5 later it costs a move. You get a sound position with few weak points, and it's White who has to come up with something.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'c7c6', san: 'c6' },
@@ -100,7 +100,7 @@ const OPENINGS = [
     name: 'Scandinavian Defense',
     ecoHint: 'B01',
     side: 'black',
-    strategy: "Black challenges the center immediately, and after the common exd5 Qxd5 Nc3, accepts losing a tempo when the queen gets kicked in exchange for simple, low-theory development: get the pieces out, castle, and play a normal middlegame without memorizing long forcing lines. It's a practical, low-maintenance choice rather than a theoretically ambitious one, which is exactly why it appeals to players who don't want to study opening theory for hours.",
+    strategy: "Black hits e4 at once. After 2.exd5 Qxd5 3.Nc3 the queen has to move again, usually to a5 or d6, and White gains a little time. From there Black's setup is nearly the same every game: ...c6, ...Nf6, bishop to f5 or g4, ...e6, castle. You can start playing it after an evening of study.",
     line: [
       { uci: 'e2e4', san: 'e4' },
       { uci: 'd7d5', san: 'd5' },
@@ -111,7 +111,7 @@ const OPENINGS = [
     name: "Queen's Gambit",
     ecoHint: 'D06',
     side: 'white',
-    strategy: "The c-pawn isn't a real sacrifice: if Black grabs it with dxc4, White gets it back quickly with a lead in development and active pieces, which is why the Queen's Gambit Accepted is considered fine for White but rarely dangerous for Black. The more common replies, e6 or c6, decline the pawn and lead to rich middlegames fought over the c-file, the minority attack, and whether an eventual isolated queen's pawn favors the side with more piece activity or the side that can blockade it.",
+    strategy: "White offers the c-pawn to pull Black's d-pawn out of the center. Black can take it, but holding on to it goes badly, and White normally wins it back within a few moves. That leaves two main ways to decline. With 2...e6 Black is solid and the c8 bishop is shut in. With 2...c6, the Slav, that bishop can still get out.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'd7d5', san: 'd5' },
@@ -121,9 +121,9 @@ const OPENINGS = [
   {
     slug: 'london-system',
     name: 'London System',
-    ecoHint: 'D02',
+    ecoHint: 'D00',
     side: 'white',
-    strategy: "White develops the same pieces to nearly the same squares in almost every game, whatever Black plays: bishop to f4 before the knight blocks it in, then e3, Bd3, and castling. That's the appeal, not a weakness: it's a low-theory, low-risk setup that avoids memorizing a different plan for each of Black's replies, in exchange for less fighting chance at a real opening edge than a more theoretically demanding first move would give.",
+    strategy: "White puts the bishop on f4 and then plays e3, Nf3, Bd3, c3 and Nbd2, almost whatever Black does. The bishop has to come out before e3 or it gets stuck. Once everything is in place White often plays Ne5 and attacks on the kingside. The most annoying thing Black can do is play an early ...c5 and ...Qb6, going for the b2 pawn.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'd7d5', san: 'd5' },
@@ -135,7 +135,7 @@ const OPENINGS = [
     name: "King's Indian Defense",
     ecoHint: 'E60',
     side: 'black',
-    strategy: "Black lets White build a big classical center on purpose, planning to finish development behind a solid kingside fianchetto and then undermine that center later with e5 or c5. The resulting middlegames are famously opposite-wing battles: White pushes for space and play on the queenside while Black attacks the king with a pawn storm and piece play on the other side of the board.",
+    strategy: "Black lets White take the center and castles behind the bishop on g7. Then comes ...e5. If White closes the position with d5, the two sides attack on different wings: White pushes the c-pawn on the queenside, and Black sends the f- and g-pawns at the white king. It's one for people who don't mind being worse on one side of the board while they attack on the other.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'g8f6', san: 'Nf6' },
@@ -148,7 +148,7 @@ const OPENINGS = [
     name: 'Nimzo-Indian Defense',
     ecoHint: 'E20',
     side: 'black',
-    strategy: "Black pins the knight on c3 immediately, before White can play e4 and build an ideal classical center. Trading the bishop for that knight is a common and often willing choice, saddling White with doubled c-pawns as a long-term structural target in exchange for giving up the bishop pair, which is part of why the Nimzo-Indian is considered one of the most principled and respected replies to d4.",
+    strategy: "The bishop pins the knight on c3, which stops White from playing e4. Black is usually willing to trade it for that knight. White then has the two bishops and often doubled c-pawns, and Black tries to block the position and go after the pawn on c4. White can avoid the whole thing with 3.Nf3, so you'll need a second opening to go with it.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'g8f6', san: 'Nf6' },
@@ -163,7 +163,7 @@ const OPENINGS = [
     name: 'Slav Defense',
     ecoHint: 'D10',
     side: 'black',
-    strategy: "Like the Queen's Gambit Declined, Black is defending the center and declining the c-pawn, but c6 keeps the option to develop the light-squared bishop outside the pawn chain before playing e6 - the same structural idea the Caro-Kann uses against e4. That flexibility is why the Slav has a reputation as one of Black's most solid, hardest-to-crack replies to d4.",
+    strategy: "Black defends d5 with the c-pawn, and the bishop on c8 stays free. The usual plan is ...Nf6, ...dxc4 at the right moment, and the bishop to f5. If you play the Caro-Kann against 1.e4 the pawn structures will look familiar. Watch out for Qb3, which attacks b7 as soon as that bishop has left home.",
     line: [
       { uci: 'd2d4', san: 'd4' },
       { uci: 'd7d5', san: 'd5' },

@@ -23,7 +23,7 @@ const SLUG = 'opening-strategy-by-time-control';
 const meta = {
   slug: SLUG,
   title: 'Blitz vs. classical opening strategy',
-  description: 'Should you play different openings in blitz and classical? Mostly no. What changes is how you prepare. Here is what to do for each time control.',
+  description: 'Should you play different openings in blitz and classical? Mostly no, but longer games ask more of you. Advice for each speed.',
   targetQuery: 'blitz chess openings vs classical strategy',
   related: ['london-system', 'scandinavian-defense', 'caro-kann-defense'],
 };
@@ -56,25 +56,24 @@ function render(ctx) {
   const disclosure = poolSpeeds && poolDisclosure ? poolDisclosure(poolSpeeds) : 'blitz games only';
 
   return `
-    <p><strong>You can play the same openings at every speed.</strong> What should change is how you prepare them.</p>
+    <p><strong>You can play the same openings at every speed.</strong> The difference is in how much you need to know about them.</p>
 
     <h2>What to do at each speed</h2>
     <ul>
-      <li><strong>Bullet and blitz:</strong> play what you know by heart. An easy position is worth more than a slightly better one, because your opponent has no time to find the best answer. Setups you can play against almost anything, like the <a href="london-system.html">London System</a>, do well here.</li>
-      <li><strong>Rapid:</strong> know the first 5 to 8 moves and the plan that follows. See <a href="rapid-chess-opening-prep.html">how to prepare for rapid &rarr;</a></li>
-      <li><strong>Classical:</strong> your opponent has time to punish a weak line, so soundness matters. Spend your study time on the middlegames your opening leads to.</li>
+      <li><strong>Bullet and blitz:</strong> speed matters more than being exactly right. If you can play your first eight moves in five seconds you&rsquo;ve gained time, and your opponent probably won&rsquo;t find the best reply anyway. This is where setups like the <a href="london-system.html">London System</a> are handy, since you play them the same way against almost anything.</li>
+      <li><strong>Rapid:</strong> five to eight moves and a plan for afterward will get you through most games. There&rsquo;s <a href="rapid-chess-opening-prep.html">a separate guide to preparing for rapid</a>.</li>
+      <li><strong>Classical:</strong> your opponent can sit there for ten minutes and work out what&rsquo;s wrong with your gambit. Play something sound, and spend your study time on the middlegames it leads to.</li>
     </ul>
-    <p>This is common coaching advice, not something we measured.</p>
+    <p>That&rsquo;s the usual coaching advice, and I haven&rsquo;t measured it.</p>
 
-    <h2>Safe choices at any speed</h2>
-    <p>These are the openings we follow that come up most ${escapeHtml(atBand(defaultBand))}, with how they score. Common openings are well tested, and you will get plenty of practice in them.</p>
+    <h2>The openings you&rsquo;ll get to play most</h2>
+    <p>These come up most often ${escapeHtml(atBand(defaultBand))}. A common opening gives you more practice, whatever the clock says.</p>
     ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
-    <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}. We do not have separate numbers for each speed.</p>
-    ${topWhite && topBlack ? `<p>By score alone, the leaders ${escapeHtml(atBand(defaultBand))} are the <a href="${escapeHtml(topWhite.slug)}.html">${displayName(topWhite.name)}</a> for White and the <a href="${escapeHtml(topBlack.slug)}.html">${displayName(topBlack.name)}</a> for Black.</p>` : ''}
+    <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}, so I can&rsquo;t show you how the openings do at each speed.</p>
+    ${topWhite && topBlack ? `<p>In games between evenly matched players, the best scores ${escapeHtml(atBand(defaultBand))} belong to the <a href="${escapeHtml(topWhite.slug)}.html">${displayName(topWhite.name)}</a> for White and the <a href="${escapeHtml(topBlack.slug)}.html">${displayName(topBlack.name)}</a> for Black.</p>` : ''}
 
-    <h2>What to do next</h2>
-    <p><a href="drill.html">Practice an opening until it is automatic &rarr;</a> That helps at every speed, and most of all in blitz.</p>
+    <p>If you mainly play blitz, the <a href="drill.html">practice board</a> is probably the best use of ten minutes, because it drills the moves until you stop thinking about them.</p>
   `;
 }
 

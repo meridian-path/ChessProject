@@ -237,8 +237,8 @@ test('renderEcoVolumeIndexPage: a name with no dominant variation renders the fa
 });
 
 // AdSense content-depth fix, part 2: every ECO volume page gets its own
-// differentiating strategy paragraph under "What sets this volume apart".
-test('renderEcoVolumeIndexPage: renders the strategy paragraph under a "What sets this volume apart" heading', () => {
+// differentiating strategy paragraph under "What's in this volume".
+test('renderEcoVolumeIndexPage: renders the strategy paragraph under a "What’s in this volume" heading', () => {
   const codeRows = [{ eco: 'B20', names: [{ name: 'Sicilian Defense', href: 'sicilian-defense-variations.html' }], lineCount: 4 }];
   const html = renderEcoVolumeIndexPage({
     volume: 'B',
@@ -246,7 +246,7 @@ test('renderEcoVolumeIndexPage: renders the strategy paragraph under a "What set
     nav: NAV,
     strategy: "Volume B's own openings all share one asymmetrical reply to White's first move.",
   });
-  assert.match(html, /<h2>What sets this volume apart<\/h2>\s*<p>Volume B&rsquo;s own openings all share one asymmetrical reply to White&rsquo;s first move\.<\/p>/);
+  assert.match(html, /<h2>What&rsquo;s in this volume<\/h2>\s*<p>Volume B&rsquo;s own openings all share one asymmetrical reply to White&rsquo;s first move\.<\/p>/);
 });
 
 test('renderEcoVolumeIndexPage: omitting strategy renders an empty paragraph, never the literal word "undefined"', () => {

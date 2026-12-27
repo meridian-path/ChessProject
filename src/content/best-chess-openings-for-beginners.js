@@ -8,7 +8,7 @@ const SLUG = 'best-chess-openings-for-beginners';
 const meta = {
   slug: SLUG,
   title: 'Best chess openings for beginners, by win rate',
-  description: 'Which chess openings win most for newer players? 12 openings ranked by real results under 1200 on Lichess, for White and for Black.',
+  description: 'Which chess openings win most for newer players? 12 openings ranked by results under 1200 on Lichess, for White and for Black.',
   targetQuery: 'best chess openings for beginners',
   related: [],
 };
@@ -64,21 +64,18 @@ function render(ctx) {
 
   return `
     <p>${topWhite && topBlack
-      ? `<strong>Start with the ${topWhite} as White and the ${topBlack} as Black.</strong> They score highest for their side ${escapeHtml(atBand(LOWER_BAND))}, in real Lichess games.`
-      : `Here is how the openings we follow score ${escapeHtml(atBand(LOWER_BAND))}, in real Lichess games.`} The gaps between the top few are small, so if another one looks more fun, play that.</p>
+      ? `<strong>Start with the ${topWhite} as White and the ${topBlack} as Black.</strong> Those two score highest ${escapeHtml(atBand(LOWER_BAND))} on Lichess${usedBalanced ? ' when the players are evenly matched' : ''}.`
+      : `This is how the main openings score ${escapeHtml(atBand(LOWER_BAND))} on Lichess.`} The top few are close together, though, so if another one looks like more fun you won&rsquo;t lose much by playing it.</p>
 
     <h2>Ranked by score ${escapeHtml(atBand(LOWER_BAND))}</h2>
     <p class="confound-note">${usedBalanced
-      ? 'Ranked on games between players within 50 rating points of each other, so a strong player&rsquo;s favorite does not look better than it is. The score from all games is in brackets. Openings that share a rank are too close to separate.'
-      : 'Ranked on all games, so part of any gap is who tends to choose each opening. Openings that share a rank are too close to separate.'}</p>
+      ? 'A win counts as 1 and a draw as half, so 50% is breaking even. The ranking uses games where the two players were within 50 rating points, because a stronger player will win with nearly anything. The number in parentheses is the score from all games. When two openings share a rank, the difference between them is too small to mean much.'
+      : 'A win counts as 1 and a draw as half, so 50% is breaking even. The ranking uses all games, so some of the difference comes from who tends to pick each opening. When two openings share a rank, the difference between them is too small to mean much.'}</p>
     ${rows ? wrapTable(`<table><caption class="sr-only">Openings ranked by score ${escapeHtml(atBand(LOWER_BAND))}</caption><thead><tr><th scope="col">#</th><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${rows}</tbody></table>`, `Openings ranked by score ${atBand(LOWER_BAND)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
-    <h2>How to read the score</h2>
-    <p>A win counts as 1 and a draw as half, so 50% means breaking even. A high score can also mean an opening is comfortable to play. For a first opening, that is exactly what you want.</p>
-
-    <h2>What to do next</h2>
-    <p>Pick one for White and one for Black, then <a href="drill.html">practice them from the board &rarr;</a> Two openings you know beat six you half remember.</p>
-    <p>Want more detail for one color? See the <a href="best-white-openings-under-1200.html">best White openings under 1200 &rarr;</a> and the <a href="best-black-openings-under-1200.html">best Black openings under 1200 &rarr;</a> Already past that? Here they are at 1200-1400: <a href="best-white-openings-1200-1400.html">White</a> and <a href="best-black-openings-1200-1400.html">Black</a>.</p>
+    <h2>Learning your first two</h2>
+    <p>Choose one for each color and <a href="drill.html">play through the first moves on the practice board</a> a few times before you try them in a game. You&rsquo;ll still get surprised most of the time. When that happens, look up what you should have played and stick with the same opening, since switching after every loss means starting over.</p>
+    <p>There are separate rankings for <a href="best-white-openings-under-1200.html">White under 1200</a> and <a href="best-black-openings-under-1200.html">Black under 1200</a>, and for <a href="best-white-openings-1200-1400.html">White</a> and <a href="best-black-openings-1200-1400.html">Black</a> at 1200-1400.</p>
   `;
 }
 

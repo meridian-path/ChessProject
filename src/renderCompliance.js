@@ -125,7 +125,7 @@ ${renderDocumentHead({ title, description, canonical })}
  */
 function renderAboutPage({ nav, legalLinks }) {
   const title = `About | ${SITE_NAME}`;
-  const description = `${SITE_NAME} helps you choose chess openings that work at your rating, using real Lichess games. What it does and where the numbers come from.`;
+  const description = `${SITE_NAME} helps you choose chess openings that work at your rating, using Lichess games. What it does, who makes it and where the numbers come from.`;
   const canonical = absoluteUrl('about.html');
 
   return `<!DOCTYPE html>
@@ -137,33 +137,32 @@ ${renderDocumentHead({ title, description, canonical })}
   <main id="main-content">
     <section class="sheet sheet--canary">
       <h1 class="page-title">About ${escapeHtml(SITE_NAME)}</h1>
-      <p class="subtitle">It helps you choose chess openings that work at your rating, then practice them until they stick.</p>
+      <p class="subtitle">A site for picking chess openings by how they do at your rating, and for practicing them.</p>
     </section>
     <div class="prose">
 
     <h2>Why it exists</h2>
-    <p>Most opening advice comes from master games. Players at 1500 do not play like masters. They
-      choose different replies and make different mistakes, so different openings do well. This site
-      counts what happens in real games at your level and shows you the result.</p>
+    <p>Most opening advice is based on master games, and people at 1500 don&rsquo;t play like masters. They
+      answer differently and they go wrong in different places, so an opening that suits a grandmaster can be
+      a poor choice for you. This site counts games by ordinary players, split by rating.</p>
 
     <h2>Where the numbers come from</h2>
-    <p>Lichess publishes every rated game played on it. We take a large sample, sort it by rating
-      and count the wins, draws and losses after each move. No engine and no opinion goes into a
-      score. If a sample is small, the page says so. The
-      <a href="methodology.html">full method &rarr;</a> covers the details.</p>
+    <p>Lichess publishes every rated game played there. I take a large sample, sort it by rating and
+      count the wins, draws and losses after each move. The scores don&rsquo;t come from an engine. If
+      there aren&rsquo;t many games behind a number, the page tells you, and the
+      <a href="methodology.html">methodology page</a> explains how it&rsquo;s all counted.</p>
 
-    <h2>What you can do here</h2>
+    <h2>What&rsquo;s here</h2>
     <ul>
-      <li><a href="drill.html">Practice an opening</a> against the moves people at your rating play.</li>
+      <li><a href="drill.html">Practice an opening</a> against the moves people at your rating use.</li>
       <li><a href="openings.html">Compare openings</a> by how they score at each rating.</li>
-      <li><a href="repertoire-builder.html">Build a repertoire</a> move by move and take it with you as a file.</li>
+      <li><a href="repertoire-builder.html">Build a repertoire</a> move by move and export it as a file.</li>
       <li><a href="opening-report.html">Check your own games</a> to see which openings cost you points.</li>
     </ul>
 
     <h2>Who makes it</h2>
-    <p>It is a small independent site, not part of Lichess. The tools are free and need no account.
-      Ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and donations pay for it.
-      If it helped your chess, you can
+    <p>I run this as a small independent site, and it isn&rsquo;t part of Lichess. The tools are free and you don&rsquo;t need an account. Ads, the
+      <a href="repertoire-packs.html">repertoire packs</a> and donations pay for it. If it helped you, you can
       <a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">donate with PayPal</a> or on
       <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>.</p>
 
@@ -199,14 +198,13 @@ ${renderDocumentHead({ title, description, canonical })}
     </section>
     <div class="prose">
 
-    <p>Questions, corrections (for example, a wrong move order or a stat that looks off), or
-      privacy requests? Send an email.</p>
+    <p>If something on the site is wrong or broken, or you have a question or a privacy request, email me.</p>
 
     <p class="callout">
       <a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a>
     </p>
 
-    <p>You can also write on X, to
+    <p>I&rsquo;m also on X, as
       <a href="https://x.com/${X_HANDLE}" target="_blank" rel="noopener noreferrer">@${X_HANDLE}</a>.</p>
 
     <p>See also the <a href="${escapeHtml(legalLinks.privacy)}">Privacy policy</a> and
@@ -238,7 +236,7 @@ ${renderDocumentHead({ title, description, canonical })}
  */
 function render404Page({ nav, legalLinks, homeLink, openingsLink, repertoireLink }) {
   const title = `Page not found | ${SITE_NAME}`;
-  const description = `The page you followed a link to doesn't exist on ${SITE_NAME}. Here's where to pick back up.`;
+  const description = `The page you followed a link to doesn't exist on ${SITE_NAME}. These links should help.`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -249,7 +247,7 @@ ${renderDocumentHead({ title, description, noindex: true })}
   <main id="main-content">
     <section class="sheet sheet--canary">
       <h1 class="page-title">That page doesn&rsquo;t exist</h1>
-      <p class="subtitle">The link you followed may be out of date, or the page may have moved. Here&rsquo;s where to pick back up.</p>
+      <p class="subtitle">The link may be old or the page may have moved, but one of these should get you going again.</p>
     </section>
     <div class="prose">
     <ul>
@@ -259,7 +257,7 @@ ${renderDocumentHead({ title, description, noindex: true })}
     </ul>
     </div>
   </main>
-  ${renderFooter('If you think this is a broken link on our end, the Contact page below can reach us.', legalLinks)}
+  ${renderFooter('If a link on this site brought you here, please let me know through the Contact page.', legalLinks)}
 </div>
 </body>
 </html>

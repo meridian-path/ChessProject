@@ -554,55 +554,55 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
   return [
     {
       question: 'What is a chess opening?',
-      answerHtml: `<p>The first moves of a game, before the position becomes one nobody has seen. The common ones have names. This site follows <a href="openings.html">${entries.length} of the best known &rarr;</a> and shows how they score in real games at your rating.</p>`,
+      answerHtml: `<p>It&rsquo;s the first part of the game, when both sides get their pieces out. The common ways of doing it have names, like the Italian Game or the Sicilian. There are full pages here for <a href="openings.html">${entries.length} of the best known</a>.</p>`,
     },
     {
       question: 'Do I need to memorize openings to improve?',
-      answerHtml: `<p>No. Below about 1500, tactics and endgames will win you more games. Learn one opening for each color well enough to reach a normal middlegame. See <a href="should-you-study-openings-under-1500.html">should you study openings under 1500? &rarr;</a></p>`,
+      answerHtml: `<p>Not much, below about 1500. Know one opening for White and an answer to 1.e4 and to 1.d4 well enough to get a normal position, and put the rest of your time into tactics and endgames. The guide on <a href="should-you-study-openings-under-1500.html">studying openings under 1500</a> goes into more detail.</p>`,
     },
     {
       question: 'What is the best first move for beginners?',
       answerHtml: topBeginner
-        ? `<p>1.e4 and 1.d4 are both excellent. By results, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> scores highest for its side ${atBand('u1200')}. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`
-        : `<p>1.e4 and 1.d4 are both excellent. See the <a href="best-chess-openings-for-beginners.html">best openings for beginners &rarr;</a></p>`,
+        ? `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. If you want to go by results in games between evenly matched players, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> has the highest score ${atBand('u1200')}, and the <a href="best-chess-openings-for-beginners.html">beginners&rsquo; ranking</a> has the others.</p>`
+        : `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. There&rsquo;s a <a href="best-chess-openings-for-beginners.html">ranking of openings for beginners</a>.</p>`,
     },
     {
       question: 'What does ECO mean?',
-      answerHtml: `<p>It stands for Encyclopaedia of Chess Openings. Every opening has a short code, like C50 or B20, so players and databases can name it exactly. You can <a href="eco-openings.html">look up any code here &rarr;</a></p>`,
+      answerHtml: `<p>Encyclopaedia of Chess Openings. It gives every opening a code, such as C50 for the Italian Game, which helps because the names vary from book to book. They&rsquo;re all in the <a href="eco-openings.html">opening encyclopedia</a> on this site.</p>`,
     },
     {
       question: 'Which openings score best at my rating?',
-      answerHtml: `<p>Pick your rating and color in the <a href="openings.html">openings comparison &rarr;</a> It covers every rating from under 1200 to 2000+.</p>`,
+      answerHtml: `<p>It depends on the rating. Set yours at the top of the <a href="openings.html">win rate table</a> and it will sort them for you.</p>`,
     },
     {
-      question: 'Why do win rates differ by rating band?',
-      answerHtml: `<p>Because players at each rating choose different replies and make different mistakes. See the <a href="most-common-opening-mistakes-1600-1800.html">popular moves that score worst at 1600-1800 &rarr;</a></p>`,
+      question: 'Why do win rates change with rating?',
+      answerHtml: `<p>The opponents are different. A gambit that wins quickly at 1000 may just lose a pawn at 1900, because people have learned how to answer it. The <a href="most-common-opening-mistakes-1600-1800.html">pages on common mistakes</a> show what goes wrong at each level.</p>`,
     },
     {
       question: 'What is a "system" opening, like the London System?',
-      answerHtml: `<p>One where you play roughly the same setup whatever your opponent does. There is less to learn, but you give up some chances for an advantage. See the <a href="london-system.html">London System &rarr;</a> or <a href="how-to-beat-the-london-system.html">how to beat it &rarr;</a></p>`,
+      answerHtml: `<p>An opening where you put your pieces on the same squares nearly every game. You save a lot of study time and give up a little of White&rsquo;s advantage. The <a href="london-system.html">London</a> is the best-known one, and there&rsquo;s a page on <a href="how-to-beat-the-london-system.html">playing against it</a>.</p>`,
     },
     {
       question: 'How many openings should I learn?',
-      answerHtml: `<p>Three or four. One or two as White, one answer to 1.e4 and one answer to 1.d4. See <a href="how-many-chess-openings-should-you-learn.html">how many chess openings should you learn? &rarr;</a></p>`,
+      answerHtml: `<p>Three will do: something for White, something against 1.e4 and something against 1.d4. The <a href="how-many-chess-openings-should-you-learn.html">guide</a> explains when it&rsquo;s worth adding another.</p>`,
     },
     {
       question: "What's the difference between the Lichess database and the masters database?",
-      answerHtml: `<p>The Lichess database is games by everyone on Lichess, so we can show what happens at your rating. The masters database is a much smaller set of games by titled players. We use it for the model games on opening pages, so you can see how the line is meant to be played.</p>`,
+      answerHtml: `<p>The Lichess database has everyone&rsquo;s games, so it can be split by rating. The masters database is much smaller and only has over-the-board games by strong players. The model games on the opening pages come from there.</p>`,
     },
     {
       question: 'Are these stats from blitz or classical games?',
       answerHtml: manifest
-        ? `<p>Blitz games from the Lichess database. Bullet, rapid and classical games are not included, so every page can be compared fairly with every other. See <a href="methodology.html">how we count &rarr;</a></p>`
+        ? `<p>Blitz. I leave out bullet, rapid and classical so that all the pages can be compared with each other. The <a href="methodology.html">methodology page</a> has the details.</p>`
         : `<p>Blitz and rapid games from the Lichess database. Classical and bullet games are not included, because most ratings have too few of them to give a reliable percentage.</p>`,
     },
     {
       question: 'How often is the data updated?',
-      answerHtml: `<p>Every few months, when we count a new month of Lichess games. The current numbers were counted on ${longDate(dataDate)}.</p>`,
+      answerHtml: `<p>Every few months. The current numbers were counted on ${longDate(dataDate)}.</p>`,
     },
     {
       question: 'How is this site funded?',
-      answerHtml: `<p>By ads, the optional <a href="repertoire-packs.html">repertoire packs</a> and donations, through the links in the footer. All the tools are free and need no account. See the <a href="privacy.html">privacy policy &rarr;</a> for how ads work here.</p>`,
+      answerHtml: `<p>Ads, <a href="repertoire-packs.html">repertoire packs</a> and donations. The tools are free and you don&rsquo;t need an account. The <a href="privacy.html">privacy policy</a> explains what the ads do.</p>`,
     },
   ];
 }

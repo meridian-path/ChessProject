@@ -40,7 +40,7 @@ function renderDailyPage({ nav, legalLinks, dataDate }) {
 <html lang="en">
 ${renderDocumentHead({
     title: 'Daily Chess Opening Quiz: Which One Scores Higher?',
-    description: 'Five quick questions a day about which chess openings and moves really win. Same five for everyone, answers from real Lichess games. Free, no signup.',
+    description: 'Five questions a day about which chess openings and moves win more often. Everyone gets the same five, and the answers come from Lichess games.',
     canonical: absoluteUrl(DAILY_FILE),
     jsonLd: breadcrumbJsonLd(crumbs),
     extraCss: DAILY_CSS,
@@ -55,14 +55,14 @@ ${renderDocumentHead({
         <h1 class="page-title">The daily five</h1>
         <ol class="daily-marks" id="daily-marks" aria-label="Your answers"></ol>
       </div>
-      <div id="daily-play"><p class="subtitle">Two openings, one question: which one scores higher? Five of them, new every day.</p></div>
+      <div id="daily-play"><p class="subtitle">Which of these two scores higher? You get five questions, and there are new ones tomorrow.</p></div>
       <noscript><p>The quiz needs JavaScript. The answers are all in the <a href="openings.html">ranked list of openings</a>.</p></noscript>
     </section>
 
     <h2>How it works</h2>
-    <p>You see two openings, or two moves in the same position. Pick the one that scores higher for the side playing it. A win counts as 1 point and a draw as half.</p>
-    <p>The answers are results, not opinions: real Lichess blitz games between players at the rating shown. We only ask when the gap is bigger than chance would explain, so there is always a right answer.</p>
-    <p>Everyone gets the same five on the same day. Your streak is saved in this browser and nowhere else.</p>
+    <p>Each question shows two openings, or two moves in the same position. You pick the one that scores higher for the side playing it, with a win counting as 1 and a draw as half.</p>
+    <p>The answers come from Lichess blitz games at the rating shown. If two moves score too close to call, they don&rsquo;t get used as a question.</p>
+    <p>Everyone gets the same five on the same day, so you can compare with a friend. Your streak is only saved in this browser, which means clearing your browser data resets it.</p>
     <div class="action-row"><a class="action-link" href="chess-opening-tier-list.html">Study the tier list</a><a class="action-link" href="openings.html">See every opening ranked</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}

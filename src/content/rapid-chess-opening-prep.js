@@ -34,7 +34,7 @@ const SLUG = 'rapid-chess-opening-prep';
 const meta = {
   slug: SLUG,
   title: 'Rapid chess opening prep',
-  description: 'How much opening prep do you need for rapid chess? The first 5 to 8 moves and one plan. Here is a simple routine and good openings to use it on.',
+  description: 'How much opening prep do you need for rapid chess? About 5 to 8 moves and one plan. A 20-minute routine, and the openings you will meet most often.',
   targetQuery: 'opening preparation for rapid chess',
   related: ['london-system', 'italian-game', 'caro-kann-defense'],
 };
@@ -62,27 +62,26 @@ function render(ctx) {
   const topPickSideLabel = topPick ? (topPick.side === 'white' ? 'White' : 'Black') : null;
 
   return `
-    <p><strong>Learn the first 5 to 8 moves and one plan for the middlegame. Then stop.</strong> That is all the opening work rapid rewards.</p>
+    <p><strong>Learn the first 5 to 8 moves and one plan for the middlegame.</strong> Anything beyond that rarely comes up in a rapid game, and you&rsquo;d get more from an hour of tactics.</p>
 
-    <h2>Why that much and no more</h2>
-    <p>In blitz, nobody has time to punish a small mistake, so deep preparation rarely matters. In classical, both players can think for ten minutes, so it does. Rapid is in between. A bad plan will be punished, but games leave known theory early and are decided later. Knowing your setup saves you time on the clock, and that is worth more than move 15 of a long line.</p>
+    <h2>Why 5 to 8 moves?</h2>
+    <p>With ten or fifteen minutes on the clock your opponent has time to notice a bad plan, so you can&rsquo;t get away with as much as in blitz. But club games leave the book early, and the player who knows move 15 of a long line usually never gets to show it. What preparation does give you is time. If the first eight moves take you half a minute, you have the rest of the clock for the part that&rsquo;s hard.</p>
 
-    <h2>Openings you will meet all the time</h2>
-    <p>These are the openings we follow that come up most ${escapeHtml(atBand(defaultBand))}. The more often you reach an opening, the more your preparation pays off.</p>
+    <h2>Start with what you&rsquo;ll meet</h2>
+    <p>These come up most often ${escapeHtml(atBand(defaultBand))}, so work on them gets used.</p>
     ${sampleRows ? wrapTable(`<table><caption class="sr-only">Openings ranked by sample size ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Games</th><th scope="col">Score</th></tr></thead><tbody>${sampleRows}</tbody></table>`, `Openings ranked by sample size ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
 
-    <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}. Your rapid opponents will not play exactly the same mix.</p>
+    <p class="confound-note">These numbers come from ${escapeHtml(disclosure)}. In rapid the mix will be a little different.</p>
 
     <h2>A 20-minute routine</h2>
     <ol>
-      <li><strong>Pick one opening for each color.</strong> ${topPick ? `The <a href="${escapeHtml(topPick.slug)}.html">${displayName(topPick.name)}</a> as ${escapeHtml(topPickSideLabel)} is the one you will reach most often.` : 'Choose ones you will reach often.'}</li>
-      <li><strong>Play it from the board, not from a list.</strong> <a href="drill.html">Practice the moves &rarr;</a> until you stop hesitating.</li>
-      <li><strong>Write one sentence for each side:</strong> what is White trying to do, and what is Black trying to do?</li>
-      <li><strong>After each rapid game, find where you left your preparation.</strong> Learn one more move there. Nothing else.</li>
+      <li>Pick one opening for White and an answer to 1.e4 and to 1.d4.${topPick ? ` If you want the one you&rsquo;ll reach most often, that&rsquo;s the <a href="${escapeHtml(topPick.slug)}.html">${displayName(topPick.name)}</a> as ${escapeHtml(topPickSideLabel)}.` : ''}</li>
+      <li><a href="drill.html">Play the moves on the practice board</a> until you stop hesitating. Reading a list of moves doesn&rsquo;t stick nearly as well.</li>
+      <li>Write down what each side wants, in a sentence each. If you can&rsquo;t, look at a couple of master games on the opening&rsquo;s page.</li>
+      <li>After each rapid game, find the move where you ran out of preparation and learn what you should have played there.</li>
     </ol>
 
-    <h2>What to do next</h2>
-    <p>Play other speeds too? See <a href="opening-strategy-by-time-control.html">blitz vs. classical opening strategy &rarr;</a> You can also <a href="opening-report.html">see which openings cost you points in your own games &rarr;</a></p>
+    <p>The <a href="opening-report.html">opening report</a> will do that last step for your recent games. If you also play other speeds, there&rsquo;s a guide to <a href="opening-strategy-by-time-control.html">blitz and classical openings</a>.</p>
   `;
 }
 

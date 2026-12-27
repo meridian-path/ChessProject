@@ -43,24 +43,20 @@ function render(ctx) {
 
   return `
     <p>${mainScores.length === 3
-    ? `<strong>By results, there is almost nothing between them.</strong> ${escapeHtml(atBand(mainBand, true))}, the best of the three scores ${formatPct(mainScores[0].score)}% for Black and the lowest ${formatPct(mainScores[2].score)}%. So choose by the kind of game you want.`
-    : 'All three are sound answers to 1.e4, so choose by the kind of game you want.'}</p>
+    ? `<strong>They score almost the same.</strong> ${escapeHtml(atBand(mainBand, true))}, the best of the three gets ${formatPct(mainScores[0].score)}% for Black and the lowest ${formatPct(mainScores[2].score)}%, so you may as well play the one you like.`
+    : 'All three are sound answers to 1.e4, so you may as well play the one you like.'}</p>
 
     <h2>Which one suits you?</h2>
     <ul>
-      <li><strong><a href="sicilian-defense.html">Sicilian (1...c5)</a>:</strong> sharp and unbalanced, with real winning chances. It also has the most theory to learn.</li>
-      <li><strong><a href="french-defense.html">French (1...e6)</a>:</strong> solid, with a clear plan of attacking White&rsquo;s center. Your light-squared bishop can get stuck behind your pawns.</li>
-      <li><strong><a href="caro-kann-defense.html">Caro-Kann (1...c6)</a>:</strong> solid like the French, but the bishop gets out. It asks for the least memorizing of the three.</li>
+      <li><strong><a href="sicilian-defense.html">Sicilian (1...c5)</a>:</strong> the sharpest of the three, and the one where Black wins and loses fastest. You&rsquo;ll have to learn more, because White has so many ways to meet it.</li>
+      <li><strong><a href="french-defense.html">French (1...e6)</a>:</strong> you attack White&rsquo;s center with ...c5 in nearly every line, so you always have something to do. The price is a light-squared bishop that can sit behind its own pawns for twenty moves.</li>
+      <li><strong><a href="caro-kann-defense.html">Caro-Kann (1...c6)</a>:</strong> a bit like the French with that bishop let out. It has the least to memorize and it&rsquo;s hard to knock over.</li>
     </ul>
 
-    <h2>Score for Black, by rating band</h2>
-    ${wrapTable(`<table><caption class="sr-only">Sicilian vs French vs Caro-Kann score by rating band</caption><thead><tr><th scope="col">Rating band</th>${headerCells}</tr></thead><tbody>${rows}</tbody></table>`, 'Sicilian vs French vs Caro-Kann score by rating band')}
+    <h2>Score for Black, by rating</h2>
+    ${wrapTable(`<table><caption class="sr-only">Sicilian vs French vs Caro-Kann score by rating</caption><thead><tr><th scope="col">Rating</th>${headerCells}</tr></thead><tbody>${rows}</tbody></table>`, 'Sicilian vs French vs Caro-Kann score by rating band')}
 
-    <p>The scores come from real games. The style notes are common chess knowledge, not something we measured.</p>
-
-    <h2>What to do next</h2>
-    <p>Try one from the board for a few minutes and see which feels natural: <a href="drill.html#opening=sicilian-defense">Sicilian &rarr;</a> <a href="drill.html#opening=french-defense">French &rarr;</a> <a href="drill.html#opening=caro-kann-defense">Caro-Kann &rarr;</a></p>
-    <p>Down to two? Compare them one against the other: <a href="caro-kann-vs-french-defense.html">Caro-Kann or French</a>, <a href="caro-kann-vs-sicilian-defense.html">Caro-Kann or Sicilian</a>, <a href="french-defense-vs-sicilian-defense.html">French or Sicilian</a>.</p>
+    <p>If you can&rsquo;t tell from a description, play through each for five minutes on the practice board: <a href="drill.html#opening=sicilian-defense">Sicilian</a>, <a href="drill.html#opening=french-defense">French</a>, <a href="drill.html#opening=caro-kann-defense">Caro-Kann</a>. There are also pages that compare two at a time: <a href="caro-kann-vs-french-defense.html">Caro-Kann or French</a>, <a href="caro-kann-vs-sicilian-defense.html">Caro-Kann or Sicilian</a>, <a href="french-defense-vs-sicilian-defense.html">French or Sicilian</a>.</p>
   `;
 }
 

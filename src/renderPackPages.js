@@ -72,18 +72,15 @@ function disclosedLimitations(speeds) {
  * after the pack list that no more than two consecutive sections ever share
  * that layout archetype (design-standards.md).
  */
-const BEFORE_AFTER_HTML = `<p>The site shows you the best-scoring move in any position, free. A pack turns that into
-    something you can sit down with: one PGN cut to the lines worth learning, a study guide to
-    print, and a file that loads into the practice board here. The numbers are the same ones you
-    see on the site.</p>`;
+const BEFORE_AFTER_HTML = `<p>You can look up the best-scoring move in any position on the site for free. A pack has
+    the looking up done already. You get a PGN with only the lines that come up often, a study guide to
+    print, and a file for the practice board here. The numbers are the same as on the site.</p>`;
 
-const FREE_GUARANTEE_HTML = `<p>The game report, the practice board, the repertoire builder and PGN export have no paid
-    version. A pack pays for the work of choosing the lines and laying them out, with the
-    result of every move printed next to it.</p>`;
+const FREE_GUARANTEE_HTML = `<p>The game report, the practice board, the repertoire builder and PGN export are free for
+    everyone, and there&rsquo;s no paid version of them. What you pay for in a pack is having the lines chosen and laid out.</p>`;
 
-const NON_INFLUENCE_HTML = `<p>Buying a pack changes nothing on this site. No opening is ranked higher, recommended or
-    featured because there is a pack for it. The rankings come from the same count of games either way, and the rule that picks a pack&rsquo;s moves is
-    printed in full on its page.</p>`;
+const NON_INFLUENCE_HTML = `<p>An opening doesn&rsquo;t get ranked higher, recommended or featured because I sell a pack for it. The rankings come from
+    counting games, and so do the moves in a pack. The rule that picks them is printed on the pack&rsquo;s page.</p>`;
 
 function packsIndexFilename() {
   return 'repertoire-packs.html';
@@ -365,7 +362,7 @@ function sideAtPly(ply) {
  */
 function contentsTableHtml(rows) {
   if (rows.length === 0) {
-    return '<p class="empty-note">This pack&rsquo;s tree is smaller than expected. Contact us if this looks wrong.</p>';
+    return '<p class="empty-note">This pack&rsquo;s tree is smaller than expected. Email me if this looks wrong.</p>';
   }
 
   const visible = rows.slice(0, ROWS_SHOWN_INITIALLY);
@@ -489,9 +486,9 @@ function packPreviewHtml(pack, count = 3) {
 function packFileListHtml(pack) {
   const items = [
     { name: 'repertoire.pgn', desc: `${pack.lineCount.toLocaleString()} lines, standard PGN with variations and per-move stats.` },
-    { name: 'pack.json', desc: 'The same data as a structured manifest. Imports directly into this site&rsquo;s drill trainer.' },
-    { name: 'study-guide.pdf', desc: 'A printable guide covering the highest-frequency branch points.' },
-    { name: 'README.txt', desc: 'What&rsquo;s in the box, how to use it, and the generation rule in full.' },
+    { name: 'pack.json', desc: 'The same lines in a file for this site&rsquo;s practice board.' },
+    { name: 'study-guide.pdf', desc: 'A guide to print, covering the positions you&rsquo;ll meet most.' },
+    { name: 'README.txt', desc: 'What each file is for, how to use it, and the full rule for picking moves.' },
   ];
   const rows = items
     .map((it) => {
@@ -539,11 +536,11 @@ function packCtaHtml(pack, compact = false) {
 
 function packFaqHtml(pack) {
   const faqs = [
-    { q: 'What do I actually get?', a: `Four files: a full PGN with variations and per-move stats, the same data as a structured drill manifest (pack.json), a printable study guide (PDF), and a README. ${pack.lineCount.toLocaleString()} lines total, chosen by the rule printed below.` },
-    { q: 'What don&rsquo;t I get?', a: 'Nothing that used to be free. The repertoire builder, the practice board and the game report stay as they are.' },
-    { q: 'Does it work with Lichess Study or ChessBase?', a: 'Yes. repertoire.pgn is a standard PGN with ordinary variations. Import it into Lichess Study via Study &gt; Import PGN game, or open it directly in ChessBase or any standard PGN reader. It also loads directly into this site&rsquo;s own importer.' },
-    { q: 'What happens when the underlying data changes?', a: 'This pack was generated from the site&rsquo;s cached Lichess Opening Explorer data as of the retrieval date on this page. The one-time purchase doesn&rsquo;t include an automatic-update subscription.' },
-    { q: 'Refunds?', a: 'Handled by the store this pack sells through, whose refund policy is shown at checkout before you pay.' },
+    { q: 'What&rsquo;s in the download?', a: `Four files. There&rsquo;s a PGN with the variations and the score for each move, a file for the practice board (pack.json), a study guide as a PDF, and a README. It has ${pack.lineCount.toLocaleString()} lines.` },
+    { q: 'Do I need a pack to use the site?', a: 'No. The repertoire builder, the practice board and the game report are free.' },
+    { q: 'Does it work with Lichess Study or ChessBase?', a: 'Yes. repertoire.pgn is a standard PGN with ordinary variations. In Lichess use Study &gt; Import PGN game. ChessBase and other PGN readers open it directly, and so does the repertoire builder here.' },
+    { q: 'Do I get updates?', a: 'No. The pack uses the numbers from the date on this page, and later counts aren&rsquo;t included.' },
+    { q: 'Refunds?', a: 'The store that sells the pack handles refunds. Its policy is shown at checkout before you pay.' },
   ];
   const items = faqs
     .map((f) => `<div class="pack-faq-item"><h3>${f.q}</h3><p>${f.a}</p></div>`)
@@ -553,12 +550,12 @@ function packFaqHtml(pack) {
 
 function disclosedLimitationsHtml(pack) {
   const items = disclosedLimitations(pack.speeds).map((l) => `<li>${l}</li>`).join('');
-  return `<h2>Disclosed limitations</h2><ul>${items}</ul>`;
+  return `<h2>What to know before you buy</h2><ul>${items}</ul>`;
 }
 
 function generationRuleHtml(pack) {
   return `<h2>How this pack was built</h2>
-    <p>Rule version ${pack.ruleVersion}. Data: Lichess Opening Explorer, database &ldquo;lichess,&rdquo; speeds ${pack.speeds.join('/')}, rating band ${pack.band}, retrieved ${longDate(pack.retrieved)}. At each of our own decision points, the pack plays the candidate move (n&nbsp;&ge;&nbsp;300) with the highest confidence-interval lower bound on score (wins plus half of draws, divided by games). At each opponent decision point, the pack includes replies in descending frequency until they cover at least 90% of games at that position, dropping any reply below 1.5% frequency or below 300 games (this run used a ${formatPct(pack.thresholdUsed * 100)}% frequency floor). Full method: <a href="/methodology.html#repertoire-packs">methodology</a>.</p>`;
+    <p>Rule version ${pack.ruleVersion}. Data: Lichess Opening Explorer, database &ldquo;lichess,&rdquo; speeds ${pack.speeds.join('/')}, rating band ${pack.band}, retrieved ${longDate(pack.retrieved)}. At each of your own decision points, the pack plays the candidate move (n&nbsp;&ge;&nbsp;300) with the highest confidence-interval lower bound on score (wins plus half of draws, divided by games). At each opponent decision point, the pack includes replies in descending frequency until they cover at least 90% of games at that position, dropping any reply below 1.5% frequency or below 300 games (this run used a ${formatPct(pack.thresholdUsed * 100)}% frequency floor). Full method: <a href="/methodology.html#repertoire-packs">methodology</a>.</p>`;
 }
 
 /**
@@ -584,7 +581,7 @@ function renderPackDetailPage({ pack, otherPacks = [], nav, legalLinks }) {
     { label: pack.title },
   ];
   const canonical = absoluteUrl(packDetailFilename(pack.id));
-  const description = `A complete ${pack.title.toLowerCase()} repertoire: ${pack.lineCount.toLocaleString()} lines picked from real Lichess games in that band, with sample sizes and score ranges on every move.`.slice(0, 160);
+  const description = `A complete ${pack.title.toLowerCase()} repertoire: ${pack.lineCount.toLocaleString()} lines picked from Lichess games at that rating, with sample sizes and score ranges on every move.`.slice(0, 160);
   const ogImage = absoluteUrl(packOgImageFilename(pack.id));
 
   const jsonLdParts = [breadcrumbJsonLd(breadcrumbItems)];
@@ -645,7 +642,7 @@ ${renderDocumentHead({ title: pageTitle(`${pack.title} repertoire pack`), descri
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: `${escapeHtml(pack.title)}: a finished repertoire${ownFirstMoveNotation(pack) ? ` starting ${escapeHtml(ownFirstMoveNotation(pack))}` : ''}, ${pack.lineCount.toLocaleString()} lines`,
-      subtitle: 'One rule, printed below, picks every move from Lichess games at your rating. You get a PGN, a study guide to print and a practice file for this site, with the games and score behind each move.',
+      subtitle: 'You get a PGN, a study guide to print and a practice file for this site. The moves are picked from Lichess games at your rating by a rule that&rsquo;s explained further down, and each one shows its score and number of games.',
     })}
     </section>
 
@@ -686,7 +683,7 @@ ${renderDocumentHead({ title: pageTitle(`${pack.title} repertoire pack`), descri
 function renderPacksIndexPage({ packs, nav, legalLinks }) {
   const breadcrumbItems = [{ label: 'Home', href: '/' }, { label: 'Repertoire packs' }];
   const canonical = absoluteUrl(packsIndexFilename());
-  const description = 'Finished, pruned opening repertoires built from real Lichess games in your band, with a PGN, a drill file and a study guide. The site itself stays free.';
+  const description = 'Opening repertoires put together from Lichess games at your rating, with a PGN, a practice file and a study guide to print. The site itself is free.';
   const allNoindex = packs.every((p) => p.noindex);
   const jsonLd = breadcrumbJsonLd(breadcrumbItems);
 
@@ -699,7 +696,7 @@ function renderPacksIndexPage({ packs, nav, legalLinks }) {
       </figure>
       <div>
         <h2><a href="${escapeHtml(siteRelativeHref(packDetailFilename(feature.id)))}">${escapeHtml(feature.title)}</a></h2>
-        <p>${feature.lineCount.toLocaleString()} lines, counted on ${longDate(feature.retrieved)}. One published rule picks every move, from real games at this rating.</p>${packPreviewHtml(feature)}
+        <p>${feature.lineCount.toLocaleString()} lines, counted on ${longDate(feature.retrieved)}. The moves are picked by one rule from games at this rating.</p>${packPreviewHtml(feature)}
         <p class="pack-price">$${PRICE_USD} one-time</p>
         ${packCtaHtml(feature)}
         <a class="pack-sample-link" href="${escapeHtml(siteRelativeHref(packSampleFilename(feature.id)))}" download>Download a free sample (first ${feature.sampleLineCount} lines) &rarr;</a>
@@ -729,12 +726,12 @@ ${renderDocumentHead({ title: pageTitle('Repertoire packs'), description, canoni
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Repertoire packs',
-      subtitle: 'A finished opening repertoire for your rating, cut down to what you can learn. $9, once.',
+      subtitle: 'An opening repertoire for your rating, already put together. $9, paid once.',
     })}
     </section>
 
     <section class="pack-statement pack-statement--pitch">
-      <h2>What a pack adds</h2>
+      <h2>What you get</h2>
       ${BEFORE_AFTER_HTML}
     </section>
 

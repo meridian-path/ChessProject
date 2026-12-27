@@ -16,7 +16,7 @@ const SLUG = 'how-to-beat-the-london-system';
 const meta = {
   slug: SLUG,
   title: 'How to beat the London System',
-  description: "How to beat the London System as Black: the replies to 1.d4 d5 2.Bf4 that score best in real club games, with the position to aim for.",
+  description: "How to beat the London System as Black: the replies to 1.d4 d5 2.Bf4 that score best in club games, with the position to aim for.",
   targetQuery: 'how to beat the london system',
   related: ['london-system', 'queens-gambit'],
   hasBoard: true,
@@ -47,6 +47,12 @@ function render(ctx) {
     )
     .join('');
 
+  // 95% margin for a win/draw/loss average, in whole points.
+  const scoreMargin = (m) => {
+    const s = m.blackScore / 100;
+    return Math.round(196 * Math.sqrt((m.winPct / 100 + m.drawPct / 400 - s * s) / m.games));
+  };
+
   const mostCommon = byPopularity[0];
   const topScoring = byScore[0];
 
@@ -59,12 +65,12 @@ function render(ctx) {
   // exact position's own data already supports: a board of the
   // top-scoring reply, with the real numbers behind why it works.
   const hasMistakes = (model.mistakes || []).length > 0;
-  const mistakesHeading = hasMistakes ? 'A mistake the data flags' : 'What it looks like';
+  const mistakesHeading = hasMistakes ? 'A mistake the data flags' : `The position after ${topScoring && topScoring.san ? `2...${topScoring.san}` : 'the best reply'}`;
   const mistakesIntro = hasMistakes
     ? 'Independent of any specific &ldquo;trap,&rdquo; the numbers on this exact position highlight moves that are common but underperform:'
     : (topScoring && topScoring.san === 'c5'
-      ? 'There is no trap that wins on the spot. Hit White&rsquo;s center early, before the setup is finished.'
-      : 'There is no trap that wins on the spot. This is the position to aim for.');
+      ? 'Black attacks d4 before White has finished setting up. The follow-ups to know are ...Nc6, which adds to the pressure, and ...Qb6, which goes for the b2 pawn now that the bishop has left it.'
+      : 'This is the position to get to know.');
   const mistakesHtml = hasMistakes
     ? `<ul>${model.mistakes
         .map(
@@ -80,11 +86,11 @@ function render(ctx) {
       ${renderBoardDiagram(applyUciMoves(londonBoard, [topScoring.uci]), { label: `Position after 1.d4 d5 2.Bf4 ${topScoring.san}` })}
       <figcaption>After 2...${escapeHtml(topScoring.san)}.</figcaption>
     </figure>
-    <p>${formatPct(topScoring.playedPct)}% of players choose it ${escapeHtml(atBand(model.defaultBand))}.${mostCommon && topScoring.san !== mostCommon.san ? ' Learn the next few moves and you will often know the position better than your opponent.' : ''}</p>`
+    <p>${formatPct(topScoring.playedPct)}% of players choose it ${escapeHtml(atBand(model.defaultBand))}.${mostCommon && topScoring.san !== mostCommon.san ? ` White sees it much less often than ${mostCommon.san}, which helps you.` : ''}</p>`
       : '<p class="empty-note">Not enough reply data was available in this build to identify a top-scoring line.</p>';
 
   return `
-    <p>${topScoring ? `<strong>Try 2...${escapeHtml(topScoring.san)}.</strong> Of Black&rsquo;s common replies to the London (1.d4 d5 2.Bf4), it scores best ${escapeHtml(atBand(model.defaultBand))}: ${formatPct(topScoring.blackScore)}% for Black over ${topScoring.games.toLocaleString()} games.${topScoring.games < 1000 ? ' That is a small sample, so call it a good bet, not a proof.' : ''}` : 'The London (1.d4 d5 2.Bf4) is easy for White to play and hard to punish.'}${mainBand.scoreForSide != null ? ` Against everything together, White scores ${formatPct(mainBand.scoreForSide)}%.` : ''}</p>
+    <p>${topScoring ? `<strong>Try 2...${escapeHtml(topScoring.san)}.</strong> Of Black&rsquo;s common replies to the London (1.d4 d5 2.Bf4), it scores best ${escapeHtml(atBand(model.defaultBand))}: ${formatPct(topScoring.blackScore)}% for Black over ${topScoring.games.toLocaleString()} games.${topScoring.games < 1000 ? ` That isn&rsquo;t many games, so it could be ${scoreMargin(topScoring)} points off either way.${topScoring.san === 'c5' ? ' It&rsquo;s also a normal, healthy move, so you don&rsquo;t lose anything by trying it.' : ''}` : ''}` : 'The London (1.d4 d5 2.Bf4) is easy for White to play and hard to punish.'}${mainBand.scoreForSide != null ? ` Against everything together, White scores ${formatPct(mainBand.scoreForSide)}%.` : ''}</p>
 
     ${spriteDefsHtml()}
     <figure class="board-figure">
@@ -93,16 +99,15 @@ function render(ctx) {
     </figure>
 
     <h2>Black&rsquo;s best replies</h2>
-    <p>The three common replies that score highest for Black:</p>
+    <p>Out of the moves people play often enough to count, these three score highest.</p>
     ${bestRows ? wrapTable(`<table><caption class="sr-only">Best-scoring replies for Black against the London System</caption><thead><tr><th scope="col">Move</th><th scope="col">Games</th><th scope="col">Played</th><th scope="col">Score for Black</th></tr></thead><tbody>${bestRows}</tbody></table>`, 'Best-scoring replies for Black against the London System') : '<p class="empty-note">Not enough reply data was available for this build.</p>'}
-    ${mostCommon && topScoring && mostCommon.san !== topScoring.san ? `<p>Most players choose <strong>${escapeHtml(mostCommon.san)}</strong> instead (${mostCommon.games.toLocaleString()} games). It scores ${formatPct(mostCommon.blackScore)}% for Black.</p>` : ''}
+    ${mostCommon && topScoring && mostCommon.san !== topScoring.san ? `<p>The move most people play is <strong>${escapeHtml(mostCommon.san)}</strong>, with ${mostCommon.games.toLocaleString()} games. It scores ${formatPct(mostCommon.blackScore)}% for Black, so there&rsquo;s some room to do better than the crowd here.</p>` : ''}
 
     <h2>${escapeHtml(mistakesHeading)}</h2>
     <p>${mistakesIntro}</p>
     ${mistakesHtml}
 
-    <h2>What to do next</h2>
-    <p>The <a href="london-system.html">London System page &rarr;</a> shows how it scores at every rating. Want to try it from White&rsquo;s side? <a href="drill.html#opening=london-system">Practice the London &rarr;</a></p>
+    <p>The <a href="london-system.html">London System page</a> has the scores at every rating. It can also help to <a href="drill.html#opening=london-system">play the London yourself on the practice board</a>, just to see what White is hoping for.</p>
   `;
 }
 

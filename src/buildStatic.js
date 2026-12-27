@@ -508,7 +508,7 @@ function bandPickerHtml() {
       return `<a class="band-pill" href="${escapeHtml(href)}" data-band="${escapeHtml(band)}" data-color="${escapeHtml(color)}">${escapeHtml(bandLabel(band))} <span class="band-pill-color">as ${escapeHtml(colorLabel)}</span></a>`;
     }))
     .join('\n      ');
-  return `<div class="band-picker" role="group" aria-label="Pick your rating band and color">
+  return `<div class="band-picker" role="group" aria-label="Pick your rating and color">
       ${pills}
     </div>`;
 }
@@ -608,7 +608,7 @@ function writeRepertoirePage(combos) {
     nav: STATIC_NAV,
     legalLinks: LEGAL_LINKS,
     canonical: absoluteUrl('repertoire.html'),
-    description: 'Explore chess opening repertoires by rating band and color: the moves players actually play at each ply, and how each one scores, from real Lichess games.',
+    description: 'Chess opening repertoires by rating and color. See the moves people play at each step and how each one scores in Lichess games.',
   });
   fs.writeFileSync(path.join(OUT_DIR, 'repertoire.html'), html, 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'repertoire.js'), buildRepertoireBundle(), 'utf8');

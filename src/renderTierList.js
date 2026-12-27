@@ -51,7 +51,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
     if (tiers.every((t) => t.rows.length === 0)) return '';
     return `<section class="sheet sheet--${sheet}">
         <h2>Openings for ${sideName(side)} ${escapeHtml(atBand(band))}</h2>
-        ${tiers.map((t) => `<div class="tier-row"><div class="tier-letter">${t.tier}</div><div class="tier-tiles">${t.rows.length > 0 ? t.rows.map((r) => tile(r, band)).join('') : '<p>Nothing here at this rating.</p>'}</div></div>`).join('\n        ')}
+        ${tiers.map((t) => `<div class="tier-row"><div class="tier-letter">${t.tier}</div><div class="tier-tiles">${t.rows.length > 0 ? t.rows.map((r) => tile(r, band)).join('') : '<p>None at this rating.</p>'}</div></div>`).join('\n        ')}
       </section>`;
   };
   const bandHtml = BANDS.map((band) => `<div class="tier-band${band === HEADER_BAND_DEFAULT ? ' is-on' : ''}" id="at-${bandSlug(band)}">
@@ -66,8 +66,8 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
   }).filter(Boolean).join('');
   const [bestWhite, bestBlack] = ['white', 'black'].map((side) => topOf(winRates, HEADER_BAND_DEFAULT, side));
   const answer = bestWhite && bestBlack
-    ? `At ${HEADER_BAND_DEFAULT} ${displayName(withThe(bestWhite.name))} comes out on top for White and ${displayName(withThe(bestBlack.name))} for Black. No opinions here: tiers come from who won.`
-    : 'No opinions here: tiers come from who won.';
+    ? `At ${HEADER_BAND_DEFAULT} ${displayName(withThe(bestWhite.name))} comes out on top for White and ${displayName(withThe(bestBlack.name))} for Black. The tiers are worked out from win rates, so don&rsquo;t blame me for where yours landed.`
+    : 'The tiers are worked out from win rates.';
   const listed = ['white', 'black'].flatMap((side) => tierList(winRates, HEADER_BAND_DEFAULT, side).flatMap((t) => t.rows));
   const answersHtml = answers
     ? `<h2>The best opening at each rating</h2>
@@ -79,7 +79,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate }) {
 <html lang="en">
 ${renderDocumentHead({
     title: 'Chess Opening Tier List by Win Rate, at Every Rating',
-    description: `Chess openings ranked S to D by how they score in real Lichess games, from under 1200 to 2000+. ${listed.length > 0 ? `${listed.length} openings, for White and Black.` : 'For White and Black.'}`,
+    description: `Chess openings ranked S to D by how they score in Lichess games, from under 1200 to 2000+. ${listed.length > 0 ? `${listed.length} openings, for White and Black.` : 'For White and Black.'}`,
     canonical: absoluteUrl(TIER_LIST_FILE),
     jsonLd: [breadcrumbJsonLd(crumbs), ...(listed.length > 0 ? [itemListJsonLd({ name: `Chess opening tier list at ${HEADER_BAND_DEFAULT}`, items: listed.map((r) => ({ name: r.name, url: absoluteUrl(r.href) })) })] : [])].join('\n  '),
     extraCss: TIER_CSS,
@@ -98,10 +98,10 @@ ${renderDocumentHead({
     ${bandHtml}
 
     ${answersHtml}<h2>How the tiers are decided</h2>
-    <p>Every opening is compared with the average result for its color at that rating. White wins more than Black in general, so the two colors are ranked apart.</p>
+    <p>I compare each opening with the average score for its color at that rating. White wins more often than Black, so the two colors have separate lists.</p>
     <dl class="tier-rules">${TIERS.map((t) => `<dt>${t.tier}</dt><dd>${escapeHtml(t.note)}</dd>`).join('')}</dl>
-    <p>Small samples are pulled toward the average before ranking. An opening with ${PRIOR_GAMES.toLocaleString('en-US')} games counts half its own result, one with 9,000 counts nine tenths. That keeps a lucky streak out of S tier. Openings with under 1,000 games at a rating are left out of it.</p>
-    <p>A tier list can&rsquo;t tell you why. Rare openings often score well because the opponent has never seen them, and that fades as you climb. The players who choose an opening differ too. <a href="methodology.html">How the numbers are made &rarr;</a></p>
+    <p>An opening with few games can look great by luck, so small samples get pulled toward the average first. With ${PRIOR_GAMES.toLocaleString('en-US')} games an opening keeps half of its own result, and with 9,000 it keeps nine tenths. Anything under 1,000 games at a rating isn&rsquo;t ranked there.</p>
+    <p>Take the rare ones near the top with a grain of salt. They often score well because the opponent has never seen them before, and that wears off at higher ratings. There&rsquo;s more about the counting on the <a href="methodology.html">methodology page</a>.</p>
     <div class="action-row"><a class="action-link action-link--primary" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)}`, legalLinks)}

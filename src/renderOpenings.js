@@ -90,23 +90,23 @@ function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, da
     const climb = BANDS.map((b) => playable(winRates, b, 'black')[0] && `${displayName(withThe(playable(winRates, b, 'black')[0].name))} ${atBand(b)} (${formatPct(playable(winRates, b, 'black')[0].bands[b].score)}%)`).filter(Boolean);
     const climbWhite = BANDS.map((b) => playable(winRates, b, 'white')[0] && `${displayName(withThe(playable(winRates, b, 'white')[0].name))} ${atBand(b)} (${formatPct(playable(winRates, b, 'white')[0].bands[b].score)}%)`).filter(Boolean);
     questions.push(['Which opening has the highest win rate for White?', `By score, it is ${climbWhite.join(', ')}.`]);
-    questions.push(['Which opening has the highest win rate for Black?', `By score, it is ${climb.join(', ')}. Black scores ${formatPct(winRates.average[band].black)}% on average ${atBand(band)}, so anything near 50% is a good result.`]);
-    questions.push(['Which opening leads to the most draws?', `${displayName(withThe(drawish.name).replace(/^the/, 'The'))} ${atBand(band)}, and even there only ${formatPct(drawish.bands[band].draw)}% of games are drawn. Blitz games at club level almost always have a winner.`]);
-    questions.push(['Should I just play the one at the top?', 'Not for that reason alone. Rare openings score well partly because opponents don’t know them, and the people who choose an opening are not the same players who choose another. Use the ranking to rule out openings that do badly at your rating, then pick the one you enjoy.']);
+    questions.push(['Which opening has the highest win rate for Black?', `By score, it is ${climb.join(', ')}. Black scores ${formatPct(winRates.average[band].black)}% on average ${atBand(band)}, so anything near 50% is good.`]);
+    questions.push(['Which opening leads to the most draws?', `${displayName(withThe(drawish.name).replace(/^the/, 'The'))} ${atBand(band)}, with ${formatPct(drawish.bands[band].draw)}% of games drawn. That&rsquo;s about as high as it gets in club blitz.`]);
+    questions.push(['Should I just play the one at the top?', 'You can, but I wouldn’t pick on score alone. Rare openings do well partly because nobody knows how to answer them. It also matters who plays what, because an opening that attracts stronger or better prepared players will score well for that reason. I’d use the list to avoid the ones that do badly at your rating, and choose from the rest by taste.']);
   }
   const shortHtml = short.length > 0
     ? `\n    <p class="footnote">Not ranked ${escapeHtml(atBand(band))} yet, with under 1,000 games: ${short.map((r) => `<a href="${escapeHtml(r.href)}">${displayName(r.name)}</a>`).join(', ')}.</p>`
     : '';
   const ecoHtml = ecoIndexLink
-    ? `\n\n    <h2>Looking for a rarer line?</h2>
-    <p>The <a href="${escapeHtml(ecoIndexLink.href)}">opening encyclopedia</a> has all ${ecoIndexLink.lineCount.toLocaleString('en-US')} named lines in ${ecoIndexLink.familyCount} families, with their moves and codes.</p>`
+    ? `\n\n    <h2>Rarer openings</h2>
+    <p>The <a href="${escapeHtml(ecoIndexLink.href)}">opening encyclopedia</a> lists ${ecoIndexLink.lineCount.toLocaleString('en-US')} named lines with their moves and ECO codes.</p>`
     : '';
   const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === band}">${escapeHtml(bandLabel(b).replace('-', ' to '))}</button>`).join('');
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
     title: scored.length >= 10 ? `Chess Opening Win Rates: ${scored.length} Openings Ranked by Rating` : 'Chess Opening Win Rates, Ranked by Rating',
-    description: `Chess openings ranked by real win rate at every rating, from under 1200 to 2000+. ${listed.length > 0 ? `${scored.length} openings from Lichess games, for White and Black.` : 'From Lichess games, for White and Black.'} Free table and CSV.`,
+    description: `Chess openings ranked by win rate at every rating, from under 1200 to 2000+. ${listed.length > 0 ? `${scored.length} openings from Lichess games, for White and Black.` : 'From Lichess games, for White and Black.'} Free table and CSV.`,
     canonical: absoluteUrl(OPENINGS_FILE),
     jsonLd: [breadcrumbJsonLd(crumbs), ...(listed.length > 0 ? [itemListJsonLd({ name: `Chess openings by score ${atBand(band)}`, items: listed.map((r) => ({ name: r.name, url: absoluteUrl(r.href) })) }), datasetJsonLd({
       name: 'Chess opening win rates by rating',
@@ -126,7 +126,7 @@ ${renderDocumentHead({
     <section class="sheet sheet--canary">
       ${renderBreadcrumb(crumbs)}
       <h1 class="page-title">Chess opening win rates, ranked</h1>
-      <p class="subtitle">${answer || 'How each opening scores in real Lichess games, for the side that plays it.'}</p>
+      <p class="subtitle">${answer || 'How each opening scores on Lichess, for the side that plays it.'}</p>
       <div class="rank-tools" id="rank-tools">
         <div class="switch switch--ratings switch--wide" role="group" aria-label="Rating">${bandButtons}</div>
         <div class="switch" role="group" aria-label="Color"><button type="button" data-side="" aria-pressed="true">Both</button><button type="button" data-side="white" aria-pressed="false">White</button><button type="button" data-side="black" aria-pressed="false">Black</button></div>

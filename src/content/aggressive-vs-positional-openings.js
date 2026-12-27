@@ -21,7 +21,7 @@ const SLUG = 'aggressive-vs-positional-openings';
 const meta = {
   slug: SLUG,
   title: 'Aggressive vs. positional openings',
-  description: 'Do you like attacking or building slowly? See which chess openings suit each style, and how often each one really ends in a draw.',
+  description: 'Which chess openings are attacking and which are slower, what each one is like to play, and how often each one ends in a draw.',
   targetQuery: 'aggressive chess openings by rating',
   related: ['sicilian-defense', 'caro-kann-defense', 'kings-indian-defense'],
 };
@@ -33,18 +33,18 @@ const meta = {
 // Italian Game supports both the sharp Fried Liver Attack and quiet
 // development), rather than forcing a binary that misrepresents it.
 const STYLE = {
-  'italian-game': { label: 'flexible', blurb: 'an open game that supports both the sharp Fried Liver Attack and quiet, slow development' },
-  'ruy-lopez': { label: 'flexible', blurb: 'the most studied classical opening, home to both sharp Marshall-style lines and slow maneuvering' },
-  'scotch-game': { label: 'aggressive', blurb: 'opens the center immediately and heads toward direct piece play rather than a slow buildup' },
-  'sicilian-defense': { label: 'aggressive', blurb: 'the most combative reply to 1.e4, deliberately unbalancing the position from the first move' },
-  'french-defense': { label: 'positional', blurb: 'locks the center early and plays around a long-term pawn structure rather than early tactics' },
-  'caro-kann-defense': { label: 'positional', blurb: 'a solid pawn structure that avoids early complications' },
-  'scandinavian-defense': { label: 'flexible', blurb: 'straightforward development, though the early queen sortie invites tactics sooner than most solid defenses' },
-  'queens-gambit': { label: 'positional', blurb: 'a classical strategic battle for the center with a long-standing positional reputation' },
-  'london-system': { label: 'positional', blurb: "a system opening: the same setup regardless of Black's reply, trading flexibility for lower theory requirements" },
-  'kings-indian-defense': { label: 'aggressive', blurb: 'a hypermodern setup that concedes the center on purpose, then strikes back with a sharp attack' },
-  'nimzo-indian-defense': { label: 'positional', blurb: 'built around piece pressure and structure rather than early tactical complications' },
-  'slav-defense': { label: 'positional', blurb: 'a solid pawn-structure defense that avoids early complications' },
+  'italian-game': { label: 'flexible', blurb: 'you can go for the Fried Liver or play a slow game with d3. Black gets a say too' },
+  'ruy-lopez': { label: 'flexible', blurb: 'mostly slow maneuvering, until someone plays a Marshall' },
+  'scotch-game': { label: 'aggressive', blurb: 'the center opens on move three and the pieces come out fast' },
+  'sicilian-defense': { label: 'aggressive', blurb: 'the two sides usually attack on different wings, and it’s often a race' },
+  'french-defense': { label: 'positional', blurb: 'the center gets locked, and you spend the game working against White’s d4 pawn' },
+  'caro-kann-defense': { label: 'positional', blurb: 'few weaknesses, and a lot of endgames' },
+  'scandinavian-defense': { label: 'flexible', blurb: 'easy development, with your queen out early enough to get chased around a bit' },
+  'queens-gambit': { label: 'positional', blurb: 'White gets more space and tries to make something of it' },
+  'london-system': { label: 'positional', blurb: 'the same setup every game, and an attack on the king if Black plays passively' },
+  'kings-indian-defense': { label: 'aggressive', blurb: 'Black gives White the center and then goes for the king' },
+  'nimzo-indian-defense': { label: 'positional', blurb: 'Black damages White’s pawns and then plays against them' },
+  'slav-defense': { label: 'positional', blurb: 'sturdy, and the bishop on c8 isn’t shut in. There are wild lines, but you can skip them' },
 };
 
 const STYLE_LABELS = { aggressive: 'Aggressive', positional: 'Positional', flexible: 'Flexible' };
@@ -106,13 +106,13 @@ function render(ctx) {
   const listLinks = (list) => list.map((r) => `<a href="${escapeHtml(r.slug)}.html">${displayName(r.name)}</a>`).join(', ');
 
   return `
-    <p><strong>Pick the opening that gives you positions you enjoy.</strong> You will study it more and play it better. Here is how the ones we follow divide up.</p>
+    <p>Most openings have a reputation as either attacking or slow, and it&rsquo;s a fair guide to what your games will look like. This is how the ${entries.length} main ones are usually sorted.</p>
 
-    ${aggressiveList.length ? `<p><strong>If you like to attack:</strong> ${listLinks(aggressiveList)}.</p>` : ''}
-    ${positionalList.length ? `<p><strong>If you like to build slowly:</strong> ${listLinks(positionalList)}.</p>` : ''}
-    ${flexibleList.length ? `<p><strong>If you want to choose as you go:</strong> ${listLinks(flexibleList)}.</p>` : ''}
+    ${aggressiveList.length ? `<p><strong>Attacking:</strong> ${listLinks(aggressiveList)}.</p>` : ''}
+    ${positionalList.length ? `<p><strong>Slower:</strong> ${listLinks(positionalList)}.</p>` : ''}
+    ${flexibleList.length ? `<p><strong>Could go either way:</strong> ${listLinks(flexibleList)}.</p>` : ''}
 
-    <h2>What each one feels like</h2>
+    <h2>What each one is like to play</h2>
     <ul>
       ${Object.entries(STYLE).map(([slug, s]) => {
         const entry = entries.find((e) => e.openingConfig.slug === slug);
@@ -121,15 +121,13 @@ function render(ctx) {
       }).join('')}
     </ul>
 
-    <h2>Do attacking openings really draw less?</h2>
+    <h2>Do attacking openings draw less?</h2>
     <p>${aggAvg && posAvg
-      ? `${aggAvg.avg < posAvg.avg ? 'Yes' : 'Not in our numbers'}${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? ', though the difference is tiny' : ''}. ${escapeHtml(atBand(defaultBand, true))}, the attacking openings end in a draw ${formatPct(aggAvg.avg)}% of the time and the slower ones ${formatPct(posAvg.avg)}%. ${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? 'Almost every club game has a winner, whatever you open with.' : ''}`
-      : 'There are not enough games to compare the two groups yet.'} From fewest draws to most:</p>
-    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and real draw rate ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
-    <p>The style labels are each opening&rsquo;s usual reputation. The draw rates and scores are from real games.</p>
-
-    <h2>What to do next</h2>
-    <p>Not sure which you are? <a href="drill.html">Practice one of each for five minutes &rarr;</a> You will know. Then see <a href="how-to-build-your-opening-repertoire.html">how to build your opening repertoire &rarr;</a></p>
+      ? `${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? 'Hardly' : (aggAvg.avg < posAvg.avg ? 'Yes' : 'No')}. ${escapeHtml(atBand(defaultBand, true))}, attacking openings end in a draw ${formatPct(aggAvg.avg)}% of the time and the slower ones ${formatPct(posAvg.avg)}%.${Math.abs(aggAvg.avg - posAvg.avg) < 1 ? ' Draws are rare in club blitz whatever you play.' : ''}`
+      : 'There are not enough games to compare the two groups yet.'} The table goes from fewest draws to most.</p>
+    ${tableRows ? wrapTable(`<table><caption class="sr-only">Tracked openings by style reputation and draw rate ${escapeHtml(atBand(defaultBand))}</caption><thead><tr><th scope="col">Opening</th><th scope="col">Side</th><th scope="col">Style</th><th scope="col">Games</th><th scope="col">Draw rate</th><th scope="col">Score</th></tr></thead><tbody>${tableRows}</tbody></table>`, `Tracked openings by style and real draw rate ${atBand(defaultBand)}`) : '<p class="empty-note">Band data was not available for this build.</p>'}
+    <p>The style labels are opinion. The draw rates and scores are counted from games.</p>
+    <p>If you don&rsquo;t know which kind you prefer, try one of each on the <a href="drill.html">practice board</a>, then read <a href="how-to-build-your-opening-repertoire.html">how to build a repertoire</a> around it.</p>
   `;
 }
 

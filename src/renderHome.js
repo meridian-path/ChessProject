@@ -115,7 +115,7 @@ function homeData(entries) {
 function heroHtml(entries, returnPrompt) {
   const head = renderPageHead({
     title: 'Build a chess repertoire from what wins at your rating',
-    subtitle: 'Every opening here is scored on real Lichess games between players like you. Pick your color and rating to see what works.',
+    subtitle: 'The scores come from Lichess blitz games, split by rating. Pick yours and see which openings do best.',
   }).replace('class="page-title"', 'class="page-title hero-title"');
   const rows = ranked(entries, 'white', HEADER_BAND_DEFAULT);
   if (rows.length === 0) return `<section class="sheet sheet--canary hero">${head}${returnPrompt}</section>`;
@@ -131,7 +131,7 @@ function heroHtml(entries, returnPrompt) {
             <div class="switch switch--ratings" role="group" aria-label="Your rating">${bandButtons}</div>
           </div>
           <ol class="hero-list" id="hero-list">${list}</ol>
-          <p class="footnote">Score counts a win as 1 and a draw as half. Above 50% means you take more points than you give.</p>
+          <p class="footnote">A win counts as 1 and a draw as half, so 50% is breaking even.</p>
         </div>
         <div class="hero-board">
           ${renderLineDiagram(first.entry.openingConfig.line, { id: 'hero-diagram', label: `${first.entry.model.name}: ${sanText(first.entry.openingConfig.line)}` })}
@@ -152,7 +152,7 @@ function reportHtml(reportFile) {
   return `<section class="home-split">
       <div>
         <h2>Find the opening moves that cost you points</h2>
-        <p>We read your recent Lichess games in your browser and list the moves worth fixing first. Free, no signup.</p>
+        <p>Type in your Lichess name and you&rsquo;ll get the opening moves that have cost you the most, worst first. It&rsquo;s free and you don&rsquo;t need an account here.</p>
       </div>
       <form class="lookup-form" action="${escapeHtml(reportFile)}" method="get">
         <label for="home-username">Your Lichess username</label>
@@ -201,7 +201,7 @@ function dailyHtml(entries) {
   return `<section class="versus versus--${side}" aria-labelledby="daily-heading">
       ${half(pair[0])}
       ${half(pair[1])}
-      <div class="versus-foot"><div><h2 id="daily-heading">Which one scores higher ${atBand(band)}?</h2><p>Five questions like this every day, the same five for everyone.</p></div>
+      <div class="versus-foot"><div><h2 id="daily-heading">Which one scores higher ${atBand(band)}?</h2><p>There are five of these a day, and everyone gets the same five.</p></div>
         <a class="action-link action-link--primary" href="daily.html">Play today&rsquo;s five</a></div>
     </section>`;
 }
@@ -214,8 +214,8 @@ function posterHtml(entries) {
     return `<a${black ? ' class="is-black"' : ''} href="${escapeHtml(e.openingConfig.slug)}.html">${openingMarkSvg(e.openingConfig.line, { flip: black })}<span><b>${displayName(e.model.name)}</b>${at ? `${formatPct(at.score)}% for ${sideName(e.openingConfig.side)}` : `For ${sideName(e.openingConfig.side)}`}</span></a>`;
   }).join('');
   return `<section class="home-openings">
-      <h2>Every opening, drawn by its own moves</h2>
-      <p>Open lines are White&rsquo;s moves, solid lines are Black&rsquo;s. Yellow openings are for White, pink for Black, each seen from its own side of the board. <a href="openings.html">All openings ranked by win rate &rarr;</a></p>
+      <h2>The 12 main openings</h2>
+      <p>Each drawing shows the opening&rsquo;s first moves, with White&rsquo;s as open lines and Black&rsquo;s as solid ones. Yellow is for White and pink is for Black. There&rsquo;s also a <a href="openings.html">longer list ranked by win rate</a>.</p>
       <div class="poster">${cells}</div>
     </section>`;
 }
@@ -236,7 +236,7 @@ function ratingsHtml(entries, repertoireHref) {
   }).join('\n        ');
   return `<section class="home-ratings" id="rating-band">
       <h2>The best openings change with your rating</h2>
-      <p>These are the best of the ${entries.length} main openings above. Rarer ones sometimes score higher: see <a href="openings.html">the full ranking</a>.</p>
+      <p>These are picked from the ${entries.length} openings above. Some rarer ones score higher, and they&rsquo;re in <a href="openings.html">the full ranking</a>.</p>
       <div class="rating-grid">
         ${cols}
       </div>
@@ -245,20 +245,20 @@ function ratingsHtml(entries, repertoireHref) {
 
 function workHtml(drillFile, builderFile) {
   const items = [
-    ...(drillFile ? [[drillFile, 'Practice an opening', 'Play it from the board, one position at a time. The ones you miss come back for review.']] : []),
-    [builderFile, 'Build your repertoire', 'Choose your moves, see how each one scores at your rating, and export it as a PGN.'],
-    ['chess-opening-tier-list.html', 'Check the tier list', 'Every opening from S to D, ranked by results and nothing else.'],
-    ['compare-openings.html', 'Compare two openings', 'Put any two side by side at any rating.'],
+    ...(drillFile ? [[drillFile, 'Practice an opening', 'You get a position, you play the move. The ones you get wrong come back later.']] : []),
+    [builderFile, 'Build your repertoire', 'Pick your moves on the board with the scores next to them, then export them as a PGN.'],
+    ['chess-opening-tier-list.html', 'Check the tier list', 'Every opening in a tier from S to D, for each rating.'],
+    ['compare-openings.html', 'Compare two openings', 'Any two openings side by side, at any rating.'],
     [packsIndexFilename(), 'Get it printed', `A finished repertoire for your rating with a study guide and practice file, $${PRICE_USD}.`],
   ];
   return `<section class="home-work">
-      <h2>Then put it to work</h2>
+      <h2>Other things to try</h2>
       <ul class="work-list">${items.map(([href, name, text]) => `<li><a href="${escapeHtml(href)}"><b>${name}</b><span>${text}</span></a></li>`).join('')}</ul>
     </section>`;
 }
 
 function renderHomePage({ entries = [], drillFile = null, returnPrompt = '', nav, legalLinks, reportFile, builderFile, repertoireHref }) {
-  const description = 'Build a chess opening repertoire from what players at your rating actually play. Real win rates from Lichess games, from under 1200 to 2000+. Free.';
+  const description = 'Build a chess opening repertoire from what players at your rating play. Win rates from Lichess games, from under 1200 to 2000+. Free to use.';
   const sections = [
     heroHtml(entries, returnPrompt),
     reportHtml(reportFile),
