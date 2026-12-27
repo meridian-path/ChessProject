@@ -120,7 +120,49 @@ test('the homepage switches color and rating, and the choice carries to the tier
   await page.locator('.hero-row').first().click();
   assert.equal(await page.locator('#hero-open').getAttribute('href'), 'scandinavian-defense.html');
   await page.goto(`${base}/chess-opening-tier-list.html`);
-  assert.equal(await page.locator('.tier-switch [aria-current="true"]').textContent(), '2000+');
+  assert.equal(await page.locator('.tl-controls [data-band][aria-pressed="true"]').textContent(), '2000+');
+  await done();
+});
+
+test('the tier list moves openings between tiers, opens one in a panel, and asks YouTube for nothing until play', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list.html');
+  const asked = [];
+  page.on('request', (req) => { if (/youtu/.test(req.url())) asked.push(req.url()); });
+  const names = (tier, side) => page.locator(`[data-tier="${tier}"] [data-side="${side}"] b`).allTextContents();
+  const visible = () => page.locator('.tl-tile:visible').count();
+  assert.deepEqual(await names('S', 'white'), ['Scotch Game', 'Ruy Lopez']);
+  assert.equal(await visible(), 8);
+  await page.locator('.tl-controls [data-band="2000+"]').click();
+  assert.equal((await names('S', 'white'))[0], 'London System');
+  assert.equal(await page.locator('.tl-at').first().textContent(), 'at 2000+');
+
+  await page.locator('[data-slug="london-system"] a').click();
+  const panel = page.locator('#tl-dialog');
+  assert.equal(await panel.locator('h2').textContent(), 'London System');
+  assert.equal(await panel.locator('.tl-ladder li').count(), 6);
+  assert.equal(await panel.locator('.tl-ladder .is-on b').textContent(), 'S');
+  assert.match(page.url(), /#london-system$/);
+  assert.ok(await panel.locator('.tl-credit a').count() === 2, 'the creator and the video are both linked');
+  assert.deepEqual(asked, []);
+  await panel.locator('.tl-watch').click();
+  assert.match(await panel.locator('iframe').getAttribute('src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?/);
+  await page.locator('#tl-next').click();
+  assert.notEqual(await panel.locator('h2').textContent(), 'London System');
+  assert.equal(await panel.locator('iframe').count(), 0, 'moving on stops the video');
+  await page.keyboard.press('Escape');
+  assert.equal(await panel.isVisible(), false);
+  assert.doesNotMatch(page.url(), /#london-system/);
+  await done();
+});
+
+test('a link to an opening opens it, and a phone shows one color at a time', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list.html#french-defense', { viewport: { width: 375, height: 800 } });
+  assert.equal(await page.locator('#tl-dialog h2').textContent(), 'French Defense');
+  await page.locator('#tl-close').click();
+  assert.equal(await page.locator('.tl-tile:visible').count(), 4);
+  assert.equal(await page.locator('[data-slug="french-defense"]').isVisible(), true);
+  await page.locator('.tl-controls [data-side="white"]').click();
+  assert.equal(await page.locator('[data-slug="french-defense"]').isVisible(), false);
   await done();
 });
 

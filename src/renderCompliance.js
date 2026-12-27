@@ -26,7 +26,7 @@ const { escapeHtml, renderDocumentHead, renderHeader, renderFooter, KOFI_URL, PA
 const { SITE_NAME, absoluteUrl, longDate } = require('./site');
 
 // The day the policy itself last changed. Bump it with any change to its text.
-const PRIVACY_EFFECTIVE = '2026-12-22';
+const PRIVACY_EFFECTIVE = '2026-12-27';
 
 /**
  * @param {{nav: object, legalLinks: {privacy:string, about:string, contact:string}}} opts
@@ -87,6 +87,9 @@ ${renderDocumentHead({ title, description, canonical })}
       Each is run by its own company under its own privacy policy. Payments happen on their
       sites, and this site never sees your payment details. See the disclosure note in this
       site&rsquo;s footer for more on the support links.</p>
+    <p>The <a href="chess-opening-tier-list.html">tier list</a> has video lessons from YouTube. Nothing loads from
+      YouTube until you press play on one. After that, YouTube can see your visit and may set cookies under
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&rsquo;s privacy policy</a>.</p>
 
     <h2>Cookies</h2>
     <p>This site&rsquo;s own code does not set any cookies. GoatCounter&rsquo;s default configuration
