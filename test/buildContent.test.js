@@ -47,8 +47,8 @@ test('buildContentPages writes one page per configured opening plus the openings
     const { fetchImpl } = makeSmartExplorerFetch();
     const { written } = await buildContentPages({ fetchImpl, outDir });
 
-    // openings, the ranking, tier list and daily five, the head-to-heads, guides, guides hub, FAQ
-    assert.equal(written.length, OPENINGS.length + 3 + MATCHUPS.length + GUIDES.length + 2);
+    // openings, the ranking, tier list, tier list maker and daily five, the head-to-heads, guides, guides hub, FAQ
+    assert.equal(written.length, OPENINGS.length + 4 + MATCHUPS.length + GUIDES.length + 2);
 
     const titles = new Set();
     const descriptions = new Set();
@@ -270,6 +270,8 @@ test('buildOpeningModel + renderOpeningPage handle a realistic full-shape fixtur
   // game and "Caruana, F." in another, so the full "Caruana, Fabiano" no
   // longer reaches the page, only "Caruana" does (still, verifiably, real).
   assert.match(html, /Caruana \(/);
+  assert.match(html, /<h2>Watch a lesson<\/h2>[\s\S]*Video by <a href="https:\/\/www\.youtube\.com\/@/, 'the lesson names its creator');
+  assert.doesNotMatch(html, /<iframe/, 'and loads nothing until it is pressed');
   assert.doesNotMatch(html, /Caruana, Fabiano/);
   assert.match(html, /Italian Game: Giuoco Piano/);
   // Site-audit fix (item 7b): with real recentGames present, the "Recent

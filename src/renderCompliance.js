@@ -87,7 +87,7 @@ ${renderDocumentHead({ title, description, canonical })}
       Each is run by its own company under its own privacy policy. Payments happen on their
       sites, and this site never sees your payment details. See the disclosure note in this
       site&rsquo;s footer for more on the support links.</p>
-    <p>The <a href="chess-opening-tier-list.html">tier list</a> has video lessons from YouTube. Nothing loads from
+    <p>The <a href="chess-opening-tier-list.html">tier list</a> and the opening pages have video lessons from YouTube. Nothing loads from
       YouTube until you press play on one. After that, YouTube can see your visit and may set cookies under
       <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&rsquo;s privacy policy</a>.</p>
 
@@ -98,7 +98,7 @@ ${renderDocumentHead({ title, description, canonical })}
       See the Advertising section above for how to control that.</p>
     <p>Some pages remember things for you in your own browser, using local storage: the
       positions you have practiced and when they are due for review, the rating and color you
-      last chose, the last position you explored, your last opening report, and your answers and
+      last chose, the last position you explored, your last opening report, your own tier list, and your answers and
       streak in the daily five. That data never
       leaves your device, is not a cookie, is not sent to us or anyone else, and clearing your
       browser data removes it.</p>

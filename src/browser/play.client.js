@@ -1,8 +1,11 @@
 'use strict';
 
-/** Opening pages: turns on the "Play the moves" button under the diagram. */
+/** Opening pages: turns on the "Play the moves" button and the video lesson. */
 
 const { createPlayer } = require('./playLine');
+const { playInPlace } = require('./videoLessons');
+
+playInPlace(document);
 
 document.querySelectorAll('[data-play]').forEach((button) => {
   const svg = document.getElementById(button.getAttribute('data-play'));

@@ -19,6 +19,8 @@ const { SITE_NAME, absoluteUrl, dataSourceHtml, pageTitle } = require('./site');
 const { breadcrumbJsonLd, itemListJsonLd, definedTermSetJsonLd } = require('./structuredData');
 const { pieceAttributionHtml, spriteDefsHtml } = require('./boardSvg');
 const { OPENING_HERO_CSS, renderOpeningHero } = require('./renderOpeningHero');
+const { OPENING_VIDEOS } = require('./openingVideos');
+const { VIDEO_CSS, lessonHtml } = require('./videoLesson');
 const {
   renderBreadcrumb,
   renderRelated,
@@ -169,6 +171,8 @@ function renderVariationTree(familyEntry) {
  */
 function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0CrossLink = null, drillCrossLink = null, relatedFamilies = [], mainLineSide = familyEntry.mainLineSide, noindex = false, strategy = '' }) {
   const { family, mainLine, ecoCodes, lineCount, volumes } = familyEntry;
+  // An opening with a full page has its lesson there.
+  const video = t0CrossLink ? null : OPENING_VIDEOS[familyEntry.slug];
   const filename = familyHubFilename(familyEntry.slug);
   const primaryVolume = mainLine.eco[0];
   const sanLine = formatSanLine(mainLine.plies);
@@ -231,7 +235,7 @@ function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0C
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex, extraCss: OPENING_HERO_CSS })}
+${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex, extraCss: video ? OPENING_HERO_CSS + VIDEO_CSS : OPENING_HERO_CSS })}
 <body>
 <div class="page">
   ${renderHeader(nav, 'eco', { sheet: mainLineSide === 'white' ? 'canary' : 'pink' })}
@@ -250,7 +254,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd,
     })}
 
     <h2>The idea</h2>
-    <p>${displayName(strategy)}</p>
+    <p>${displayName(strategy)}</p>${lessonHtml(video)}
 
     <h2>Main line results by rating</h2>
     <p>Results after ${escapeHtml(sanLine)}, for ${sideName(mainLineSide)}. The other variations are listed below with their moves, but there are no results for those.</p>

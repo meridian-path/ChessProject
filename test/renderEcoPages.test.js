@@ -109,6 +109,14 @@ test('renderFamilyHubPage: a t0CrossLink renders as a visible related-page link'
     t0CrossLink: { label: 'Italian Game', href: 'italian-game.html' },
   });
   assert.match(html, /href="italian-game\.html"/);
+  assert.doesNotMatch(html, /Watch a lesson/, 'the full page has the lesson');
+});
+
+test('renderFamilyHubPage: an opening without a full page gets its video lesson here', () => {
+  const entry = makeFamilyEntry({ lines: [makeLine({ eco: 'B07', name: 'Pirc Defense', family: 'Pirc Defense' })] });
+  entry.slug = 'pirc-defense';
+  const html = renderFamilyHubPage({ familyEntry: entry, bandStats: buildFamilyBandStats({ side: entry.mainLineSide, bandResponses: {} }), nav: NAV });
+  assert.match(html, /Watch a lesson[\s\S]*Video by <a href="https:\/\/www\.youtube\.com\/@/);
 });
 
 test('renderFamilyHubPage: a drillCrossLink renders as a visible related-page link alongside the t0CrossLink (site-audit item 5)', () => {

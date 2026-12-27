@@ -142,9 +142,9 @@ test('the tier list moves openings between tiers, opens one in a panel, and asks
   assert.equal(await panel.locator('.tl-ladder li').count(), 6);
   assert.equal(await panel.locator('.tl-ladder .is-on b').textContent(), 'S');
   assert.match(page.url(), /#london-system$/);
-  assert.ok(await panel.locator('.tl-credit a').count() === 2, 'the creator and the video are both linked');
+  assert.ok(await panel.locator('.video-credit a').count() === 2, 'the creator and the video are both linked');
   assert.deepEqual(asked, []);
-  await panel.locator('.tl-watch').click();
+  await panel.locator('.video-play').click();
   assert.match(await panel.locator('iframe').getAttribute('src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?/);
   await page.locator('#tl-next').click();
   assert.notEqual(await panel.locator('h2').textContent(), 'London System');
@@ -169,12 +169,88 @@ test('a link to an opening opens it, and a phone shows one color at a time', { t
   await done();
 });
 
+test('a visitor can make a tier list, keep it, move openings around and start over', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list-maker.html');
+  const tier = (t) => page.locator(`[data-tier="${t}"] li`).evaluateAll((all) => all.map((li) => li.dataset.slug));
+  const total = await page.locator('#tm-rest li').count();
+  assert.equal(total, 8);
+  assert.equal(await page.locator('#tm-save').isDisabled(), true);
+  const first = await page.locator('#tm-name').textContent();
+  await page.locator('[data-put="S"]').click();
+  assert.notEqual(await page.locator('#tm-name').textContent(), first, 'the next opening comes up');
+  await page.keyboard.press('b');
+  assert.equal((await tier('S')).length, 1);
+  assert.equal((await tier('B')).length, 1);
+  assert.match(await page.locator('#tm-verdict').textContent(), /^You agree with the win rates on \d of 2 at 1600-1800\.$/);
+
+  const [mover] = await tier('B');
+  await page.locator(`[data-slug="${mover}"] button`).click();
+  await page.locator('[data-put="S"]').click();
+  assert.equal((await tier('S'))[1], mover);
+  await page.locator('#tm-left').click();
+  assert.equal((await tier('S'))[0], mover);
+
+  await page.reload();
+  assert.equal((await tier('S'))[0], mover, 'the list is still there after a reload');
+  await page.locator('#tm-clear').click();
+  assert.equal(await page.locator('#tm-rest li').count(), total);
+  await page.locator('#tm-undo').click();
+  assert.equal((await tier('S')).length, 2);
+
+  await page.locator('#tm-fill').click();
+  assert.match(await page.locator('#tm-verdict').textContent(), /on 8 of 8 /);
+  assert.equal(await page.locator('#tm-name').textContent(), 'That’s all of them');
+  await done();
+});
+
+test('openings can be dragged with a mouse, into a tier and out again', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list-maker.html', { viewport: { width: 1280, height: 1400 } });
+  const drag = async (from, to) => {
+    const [a, b] = [await from.boundingBox(), await to.boundingBox()];
+    await page.mouse.move(a.x + a.width / 2, a.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 20, b.y + 20, { steps: 5 });
+    await page.mouse.up();
+  };
+  const italian = page.locator('[data-slug="italian-game"]');
+  await drag(italian, page.locator('[data-tier="C"]'));
+  assert.equal(await page.locator('[data-tier="C"] [data-slug="italian-game"]').count(), 1);
+  await drag(italian, page.locator('#tm-rest'));
+  assert.equal(await page.locator('#tm-rest [data-slug="italian-game"]').count(), 1);
+  assert.equal(await page.locator('.tm-ghost').count(), 0);
+  await done();
+});
+
+test('a list someone sent is read-only and leaves the visitor’s own alone, and the picture is a real one', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list-maker.html', { acceptDownloads: true });
+  await page.locator('[data-put="A"]').click();
+  const own = await page.evaluate(() => window.localStorage.getItem('rb.tierlist'));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#tm-save').click()]);
+  const png = require('fs').readFileSync(await download.path());
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  assert.equal(png.readUInt32BE(16), 1080);
+  assert.ok(png.length > 20000, 'something is drawn on it');
+
+  await page.evaluate(() => { window.location.hash = 'list=bc..g..n'; });
+  await page.locator('#tm-shared').waitFor();
+  assert.deepEqual(await page.locator('[data-tier="S"] li').evaluateAll((all) => all.map((li) => li.dataset.slug)), ['scotch-game', 'ruy-lopez']);
+  assert.equal(await page.locator('#tm-deal').isVisible(), false);
+  assert.match(await page.locator('#tm-verdict').textContent(), /^This list agrees/);
+  await page.locator('#maker [data-band="2000+"]').click();
+  assert.match(page.url(), /#list=bc\.\.g\.\.n$/, 'the list stays in the address');
+  assert.equal(await page.evaluate(() => window.localStorage.getItem('rb.tierlist')), own);
+  await page.locator('#tm-own').click();
+  assert.equal(await page.locator('[data-tier="A"] li').count(), 1);
+  assert.equal(await page.locator('#tm-deal').isVisible(), true);
+  await done();
+});
+
 // The last case is a device without the condensed headline face, where every
 // heading is set about a third wider.
 for (const [width, face] of [[320, null], [1280, null], [320, 'Verdana, sans-serif']]) {
   test(`nothing runs off the side of the screen at ${width} pixels${face ? ' in a wide fallback font' : ''}`, { timeout: 60000 }, async () => {
     const { page, done } = await open('/', { viewport: { width, height: 800 } });
-    for (const path of ['/', '/openings.html', '/chess-opening-tier-list.html', '/daily.html', '/caro-kann-vs-french-defense.html']) {
+    for (const path of ['/', '/openings.html', '/chess-opening-tier-list.html', '/chess-opening-tier-list-maker.html', '/daily.html', '/caro-kann-vs-french-defense.html']) {
       await page.goto(base + path);
       if (face) await page.addStyleTag({ content: `:root { --font-display: ${face} !important; }` });
       const over = await page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);

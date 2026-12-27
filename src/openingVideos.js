@@ -38,6 +38,7 @@ const OPENING_VIDEOS = {
   'slav-defense': { id: 'OnK3kuFs5Oc', minutes: 12, title: 'Chess Openings - How to Play the Slav Defense', channel: 'Chess.com', channelUrl: 'https://www.youtube.com/@chess' },
   'kings-gambit-accepted': { id: 'viCjnlf6ots', minutes: 10, title: "The King's Gambit Accepted explained by GM Ian", channel: 'Chessable', channelUrl: 'https://www.youtube.com/@Chessable' },
   'dutch-defense': { id: 'hVNzZi0EBfo', minutes: 18, title: 'Introduction to the Dutch Defense · Chess Openings', channel: 'Hanging Pawns', channelUrl: 'https://www.youtube.com/@HangingPawns' },
+  'nimzo-indian-defense': { id: 'ZHzl8RpUyRo', minutes: 22, title: 'How to Play The Nimzo Indian | Step by Step!!', channel: 'Miodrag Perunovic', channelUrl: 'https://www.youtube.com/@MiodragPerunovicOfficial' },
   'kings-indian-defense': { id: 'bCmsHfrcBBc', minutes: 33, title: 'The King’s Indian Defense: Step by Step | Chess Lesson # 85', channel: 'NM Robert Ramirez', channelUrl: 'https://www.youtube.com/@NMRobertRamirez' },
 };
 
