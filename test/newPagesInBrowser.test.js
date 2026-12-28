@@ -222,6 +222,31 @@ test('openings can be dragged with a mouse, into a tier and out again', { timeou
   await done();
 });
 
+test('dragging an opening to the edge of a small window scrolls the page to the tiers', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list-maker.html', { viewport: { width: 1280, height: 600 } });
+  const italian = page.locator('[data-slug="italian-game"]');
+  await italian.scrollIntoViewIfNeeded();
+  const from = await italian.boundingBox();
+  const top = page.locator('[data-tier="S"]');
+  assert.ok((await top.boundingBox()).y < 0, 'the top tier starts out of sight');
+  await page.mouse.move(from.x + 40, from.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(700, 300, { steps: 4 });
+  const still = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.scrollY), still, 'nothing scrolls away from the edges');
+  await page.mouse.move(700, 10, { steps: 4 });
+  await page.waitForFunction(() => document.querySelector('[data-tier="S"]').getBoundingClientRect().top > 100);
+  const to = await top.boundingBox();
+  await page.mouse.move(to.x + 30, to.y + 40, { steps: 3 });
+  await page.mouse.up();
+  assert.equal(await page.locator('[data-tier="S"] [data-slug="italian-game"]').count(), 1);
+  const after = await page.evaluate(() => window.scrollY);
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.scrollY), after, 'letting go stops it');
+  await done();
+});
+
 test('a list someone sent is read-only and leaves the visitor’s own alone, and the picture is a real one', { timeout: 30000 }, async () => {
   const { page, done } = await open('/chess-opening-tier-list-maker.html', { acceptDownloads: true });
   await page.locator('[data-put="A"]').click();
