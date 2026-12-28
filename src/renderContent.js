@@ -25,6 +25,8 @@ const { breadcrumbJsonLd, articleJsonLd, faqPageJsonLd, datasetJsonLd } = requir
 const { spriteDefsHtml, renderBoardDiagram, pieceAttributionHtml } = require('./boardSvg');
 const { formatInterval } = require('./stats');
 const { OPENING_HERO_CSS, renderOpeningHero } = require('./renderOpeningHero');
+const { OPENING_VIDEOS } = require('./openingVideos');
+const { VIDEO_CSS, lessonHtml } = require('./videoLesson');
 const { embedSnippet } = require('./renderEmbed');
 const { MATCHUPS, matchupFile, matchupsFor } = require('./matchups');
 const { socialImageUrl } = require('./socialImages');
@@ -554,7 +556,7 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd: breadcrumbJsonLd(breadcrumbItems), extraCss: OPENING_HERO_CSS, ogImage: socialImageUrl(openingConfig.slug) })}
+${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd: breadcrumbJsonLd(breadcrumbItems), extraCss: OPENING_VIDEOS[openingConfig.slug] ? OPENING_HERO_CSS + VIDEO_CSS : OPENING_HERO_CSS, ogImage: socialImageUrl(openingConfig.slug) })}
 <body>
 <div class="page">
   ${renderHeader(nav, 'openings', { sheet: model.side === 'white' ? 'canary' : 'pink' })}
@@ -577,7 +579,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
         <h2>The idea</h2>
         <p>${displayName(openingConfig.strategy)}</p>
       </section>${popularityHtml(model, bandTotals)}
-    </div>
+    </div>${lessonHtml(OPENING_VIDEOS[openingConfig.slug])}
 
     <h2>Wins, draws and losses by rating</h2>
     <div class="table-fits">${renderBandsTable(model)}</div>

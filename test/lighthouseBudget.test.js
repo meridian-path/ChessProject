@@ -28,10 +28,11 @@ function pageNameOf(entry) {
 
 test('GATED_PAGES includes the homepage, the tier list and three representative inner pages', () => {
   const names = GATED_PAGES.map(pageNameOf);
-  assert.equal(GATED_PAGES.length, 5);
+  assert.equal(GATED_PAGES.length, 6);
   assert.ok(names.includes('index.html'));
   assert.ok(names.includes('methodology.html'));
   assert.ok(names.includes('chess-opening-tier-list.html'));
+  assert.ok(names.includes('chess-opening-tier-list-maker.html'));
 });
 
 test('every GATED_PAGES entry is a plain string with no category exemption', () => {

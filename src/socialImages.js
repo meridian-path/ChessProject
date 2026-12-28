@@ -14,6 +14,7 @@ const SOCIAL_IMAGE_SLUGS = [
   ...OPENINGS.map((o) => o.slug),
   ...MATCHUPS.map((m) => m.slug),
   'chess-opening-tier-list',
+  'chess-opening-tier-list-maker',
   'daily',
   'openings',
 ];

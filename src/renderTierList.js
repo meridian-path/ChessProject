@@ -20,14 +20,15 @@ const { SWITCH_CSS } = require('./ratingSwitch');
 const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
 const { OPENINGS } = require('./openings');
 const { OPENING_VIDEOS } = require('./openingVideos');
+const { VIDEO_CSS } = require('./videoLesson');
 const { socialImageUrl } = require('./socialImages');
 
 const TIER_LIST_FILE = 'chess-opening-tier-list.html';
+const TIER_MAKER_FILE = 'chess-opening-tier-list-maker.html';
 const SIDES = ['white', 'black'];
 
 const TIER_CSS = `
-${SWITCH_CSS}
-.tl-head .subtitle { margin-bottom: 0; }
+${SWITCH_CSS}${VIDEO_CSS}.tl-head .subtitle { margin-bottom: 0; }
 .tl-controls { --sheet: var(--color-bg); --on-sheet: var(--color-text); display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-5) 0 var(--space-6); }
 .tl-hint { margin: 0 0 var(--space-4); }
 .tl-controls + .tl-hint { margin-top: calc(-1 * var(--space-3)); }
@@ -94,13 +95,9 @@ html:not(.js) :is(.tl-controls, .tl-hint) { display: none; }
 .tl-ladder li:first-child { border-left: 0; }
 .tl-ladder b { display: block; font: var(--weight-bold) condensed 1.875rem/1 var(--font-display); }
 .tl-ladder .is-on { background: var(--on-sheet); color: var(--sheet); border-color: var(--on-sheet); }
-.tl-video { margin-top: var(--space-5); }
-.tl-watch { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; width: 100%; padding: var(--space-3); border: 0; background: var(--color-ink-9); color: var(--color-ink-0); font: var(--weight-medium) var(--text-base)/1.35 var(--font-sans); text-align: left; cursor: pointer; }
-.tl-watch svg { width: 56px; height: 56px; }
-.tl-watch:hover span { text-decoration: underline; }
-.tl-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: var(--color-ink-9); }
-.tl-card .tl-credit { margin-top: var(--space-2); font-size: var(--text-sm); }
-.tl-card a:not(.action-link) { color: inherit; }
+.tl-card .video { margin-top: var(--space-5); }
+.tl-card .video-credit { margin-top: var(--space-2); }
+.tl-card a:not(.action-link, .video-play) { color: inherit; }
 @media (min-width: 760px) {
   .tl-dialog { max-height: min(94dvh, 900px); }
   .tl-card { grid-template-columns: 340px minmax(0, 1fr); }
@@ -132,8 +129,6 @@ html:not(.js) :is(.tl-controls, .tl-hint) { display: none; }
 .tier-rules dd { margin: 0; }
 `;
 
-const PLAY_ICON = '<svg viewBox="0 0 56 56" aria-hidden="true" focusable="false"><path fill="#FFEAB0" d="M0 0h56v56H0z"/><path fill="#141310" d="M20 14v28l24-14z"/></svg>';
-
 function strategyFor(slug) {
   const own = OPENINGS.find((o) => o.slug === slug);
   return FAMILY_STRATEGY[slug] || (own && own.strategy) || '';
@@ -142,6 +137,15 @@ function strategyFor(slug) {
 /** A tier's openings as shown: highest score first. */
 function byScore(rows, band) {
   return [...rows].sort((a, b) => b.bands[band].score - a.bands[band].score || b.bands[band].games - a.bands[band].games);
+}
+
+/** Every opening that has a tier at some rating, the default rating's order first. */
+function tieredRows(winRates) {
+  return SIDES.flatMap((side) => {
+    const seen = new Set();
+    [HEADER_BAND_DEFAULT, ...BANDS].forEach((band) => tierList(winRates, band, side).forEach((t) => t.rows.forEach((r) => seen.add(r))));
+    return [...seen];
+  });
 }
 
 function topOf(winRates, band, side) {
@@ -160,6 +164,11 @@ function thumbSvg(row) {
   const ucis = row.line.map((p) => p.uci);
   const pieces = diagramPieces(applyUciMoves(START_BOARD, ucis), { flip }).replace(/ data-sq="[^"]*"/g, '');
   return `<svg class="diagram" viewBox="-1.5 -1.5 323 323" aria-hidden="true" focusable="false"><use href="#tl-empty"/><g class="diagram-lines">${diagramLines(ucis, { flip }).replace(/ pathLength="1"/g, '')}</g>${pieces}<path class="diagram-frame" d="M0 0h320v320H0z"/></svg>`;
+}
+
+/** The empty board that every thumbnail draws its pieces over. */
+function emptyBoardHtml() {
+  return `<svg class="sprite-defs-hidden" aria-hidden="true" focusable="false"><defs><g id="tl-empty">${renderLineDiagram([], {}).match(/<path class="diagram-paper"[^>]*><path class="diagram-dark"[^>]*>/)[0]}</g></defs></svg>`;
 }
 
 /** Everything the page's script needs to lay out another rating and fill the panel. */
@@ -205,12 +214,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
   const crumbs = [{ label: 'Home', href: nav.home }, { label: 'Openings', href: nav.openings }, { label: 'Tier list', href: TIER_LIST_FILE }];
   const lists = Object.fromEntries(SIDES.map((side) => [side, tierList(winRates, HEADER_BAND_DEFAULT, side)]));
   const listed = SIDES.flatMap((side) => lists[side].flatMap((t) => t.rows));
-  // Every opening that has a tier at some rating, the default rating's order first.
-  const everyone = SIDES.flatMap((side) => {
-    const seen = new Set(lists[side].flatMap((t) => t.rows));
-    BANDS.forEach((band) => tierList(winRates, band, side).forEach((t) => t.rows.forEach((r) => seen.add(r))));
-    return [...seen];
-  });
+  const everyone = tieredRows(winRates);
   const tile = (r) => {
     const c = r.bands[HEADER_BAND_DEFAULT];
     return `<li data-slug="${escapeHtml(r.slug)}"><a class="tl-tile" href="${escapeHtml(r.href)}">${thumbSvg(r)}<b>${displayName(r.name)}</b><span>${c.score == null ? '' : `${formatPct(c.score)}%`}</span></a></li>`;
@@ -246,7 +250,6 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
       <div class="tl-board">${renderLineDiagram(first.line, { id: 'tl-diagram', label: first.name })}<button type="button" class="action-link" id="tl-replay">Play the moves</button></div>
       <div id="tl-details"></div>
     </div>
-    <template id="tl-play-icon">${PLAY_ICON}</template>
   </dialog>
   <script type="application/json" id="tl-data">${JSON.stringify(tierData(everyone, drillPages)).replace(/</g, '\\u003c')}</script>`
     : '';
@@ -282,7 +285,7 @@ ${renderDocumentHead({
         <div class="switch switch--ratings switch--wide" role="group" aria-label="Your rating">${BANDS.map((band) => `<button type="button" data-band="${escapeHtml(band)}" aria-pressed="${band === HEADER_BAND_DEFAULT}">${escapeHtml(bandLabel(band).replace('-', ' to '))}</button>`).join('')}</div>
         <div class="switch tl-color" role="group" aria-label="Your color">${SIDES.map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 'white'}">${sideName(side)}</button>`).join('')}</div>
       </div>
-      <p class="tl-hint">Pick an opening to see its moves, its tier at your rating and a video lesson.</p>
+      <p class="tl-hint">Pick an opening to see its moves, its tier at your rating and a video lesson.${first ? ` Think I&rsquo;ve got one wrong? <a href="${TIER_MAKER_FILE}">Make your own tier list</a>.` : ''}</p>
     </section>
     ${listHtml}
     ${tablesHtml}<h2>How the tiers are decided</h2>
@@ -291,11 +294,11 @@ ${renderDocumentHead({
     <p>An opening with few games can look great by luck, so small samples get pulled toward the average first. With ${PRIOR_GAMES.toLocaleString('en-US')} games an opening keeps half of its own result, and with 9,000 it keeps nine tenths. Anything under 1,000 games at a rating isn&rsquo;t ranked there.</p>
     <p>Take the rare ones near the top with a grain of salt. They often score well because the opponent has never seen them before, and that wears off at higher ratings. There&rsquo;s more about the counting on the <a href="methodology.html">methodology page</a>.</p>
     <p>The videos belong to the people who made them. Nobody paid for a spot, and they don&rsquo;t affect the tiers.</p>
-    <div class="action-row"><a class="action-link action-link--primary" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
+    <div class="action-row"><a class="action-link action-link--primary" href="${TIER_MAKER_FILE}">Make your own tier list</a><a class="action-link" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}
   ${spriteDefsHtml()}
-  <svg class="sprite-defs-hidden" aria-hidden="true" focusable="false"><defs><g id="tl-empty">${renderLineDiagram([], {}).match(/<path class="diagram-paper"[^>]*><path class="diagram-dark"[^>]*>/)[0]}</g></defs></svg>
+  ${emptyBoardHtml()}
   ${dialogHtml}
   <script src="tiers.js" defer></script>
 </div>
@@ -304,4 +307,4 @@ ${renderDocumentHead({
 `;
 }
 
-module.exports = { TIER_LIST_FILE, TIER_CSS, renderTierListPage };
+module.exports = { TIER_LIST_FILE, TIER_MAKER_FILE, TIER_CSS, renderTierListPage, tieredRows, thumbSvg, emptyBoardHtml, shortBand };

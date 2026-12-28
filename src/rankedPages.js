@@ -11,7 +11,8 @@ const { buildWinRates, winRatesCsv, FIRST_MOVES, BANDS } = require('./winRates')
 const { buildDailyPool } = require('./daily');
 const { MATCHUPS, matchupFile } = require('./matchups');
 const { OPENINGS_FILE, CSV_FILE, renderOpeningsPage } = require('./renderOpenings');
-const { TIER_LIST_FILE, renderTierListPage } = require('./renderTierList');
+const { TIER_LIST_FILE, TIER_MAKER_FILE, renderTierListPage } = require('./renderTierList');
+const { renderTierMakerPage } = require('./renderTierMaker');
 const { DAILY_FILE, DAILY_DATA_FILE, renderDailyPage } = require('./renderDaily');
 const { renderMatchupPage } = require('./renderMatchup');
 const { embedFile, renderEmbedPage } = require('./renderEmbed');
@@ -48,6 +49,7 @@ function buildRankedPages({ entries, families = [], totals = {}, nav, legalLinks
   const pages = [
     { file: OPENINGS_FILE, slug: 'openings-hub', html: renderOpeningsPage({ ...shared, winRates, ecoIndexLink }) },
     { file: TIER_LIST_FILE, slug: 'chess-opening-tier-list', html: renderTierListPage({ ...shared, winRates, drillPages }) },
+    { file: TIER_MAKER_FILE, slug: 'chess-opening-tier-list-maker', html: renderTierMakerPage({ ...shared, winRates }) },
     { file: DAILY_FILE, slug: 'daily', html: renderDailyPage(shared) },
     ...MATCHUPS.filter((m) => bySlug.has(m.a) && bySlug.has(m.b)).map((m) => ({
       file: matchupFile(m), slug: m.slug, html: renderMatchupPage({ ...shared, matchup: m, a: bySlug.get(m.a), b: bySlug.get(m.b) }),

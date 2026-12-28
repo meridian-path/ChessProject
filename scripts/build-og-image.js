@@ -56,6 +56,11 @@ h1 { font: bold condensed 128px/0.92 var(--font-display); }
 .grid > .pink { background: var(--sheet-pink); color: var(--on-pink); }
 .band { display: flex; align-items: center; justify-content: space-between; padding: 0 44px; }
 .letters { display: flex; justify-content: space-between; padding: 24px 60px 0; font: bold condensed 330px/0.9 var(--font-display); }
+.maker { display: grid; grid-template-columns: 150px 1fr; height: 450px; background: #fff; }
+.maker > b { display: grid; place-items: center; background: var(--on-canary); color: #fff; font: bold condensed 104px/1 var(--font-display); }
+.maker > div { display: flex; gap: 10px; padding: 8px 10px; border-bottom: 3px solid var(--on-canary); }
+.maker > div > div { height: 131px; width: 131px; padding: 8px; background: var(--sheet-canary); color: var(--on-canary); }
+.maker > div > .pink { background: var(--sheet-pink); color: var(--on-pink); }
 .boxes { display: flex; gap: 26px; padding: 70px 60px 50px; }
 .boxes i { width: 128px; height: 128px; border: 9px solid; }
 .boxes i.on { background: currentColor; }
@@ -102,6 +107,15 @@ function tierListHtml() {
   return page(`<div class="letters"><span>S</span><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="foot" style="position:absolute;bottom:0;width:100%;height:230px"><h1 style="font-size:84px">Chess opening<br>tier list</h1>${brand}</div>`);
 }
 
+function tierMakerHtml() {
+  const rows = [['S', 0, 5, 8], ['A', 1, 6, 3, 10, 7], ['B', 2, 9, 4, 11]];
+  const cards = (picks) => picks.map((i) => {
+    const o = OPENINGS[i];
+    return `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`;
+  }).join('');
+  return page(`<div class="maker">${rows.map(([tier, ...picks]) => `<b>${tier}</b><div>${cards(picks)}</div>`).join('')}</div><div class="foot" style="position:absolute;bottom:0;width:100%;height:180px"><h1 style="font-size:76px">Make your own<br>opening tier list</h1>${brand}</div>`);
+}
+
 function dailyHtml() {
   return page(`<div class="boxes"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i></div><h1 style="padding:0 60px;font-size:150px">The daily five</h1><div class="foot" style="position:absolute;bottom:0;width:100%"><span style="font:bold condensed 46px/1 var(--font-display)">Which opening scores higher?</span>${brand}</div>`);
 }
@@ -122,6 +136,7 @@ function pictures() {
     ...MATCHUPS.map((m) => [socialImageFile(m.slug), matchupHtml(m)]),
     [socialImageFile('openings'), allMarksHtml('Chess opening win rates, ranked')],
     [socialImageFile('chess-opening-tier-list'), tierListHtml()],
+    [socialImageFile('chess-opening-tier-list-maker'), tierMakerHtml()],
     [socialImageFile('daily'), dailyHtml()],
     ...PACK_CATALOGUE.map((def) => [packOgImageFilename(def.id), packHtml(def)]),
   ];
@@ -132,7 +147,9 @@ async function main() {
   const browser = await chromium.launch(process.env.BROWSER_CHANNEL ? { channel: process.env.BROWSER_CHANNEL } : {});
   try {
     const tab = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
-    for (const [file, html] of pictures()) {
+    // Name files on the command line to redraw only those.
+    const only = process.argv.slice(2);
+    for (const [file, html] of pictures().filter(([name]) => only.length === 0 || only.includes(name))) {
       await tab.setContent(html);
       await tab.screenshot({ path: path.join(ASSETS_DIR, file) });
     }
@@ -142,7 +159,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`Wrote ${pictures().length + 1} pictures. Commit them with the change that needed them.`);
+  console.log('Pictures written. Commit them with the change that needed them.');
 }
 
 if (require.main === module) {

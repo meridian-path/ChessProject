@@ -466,6 +466,7 @@ const PAGE_SCRIPTS = {
   'home.js': 'home.client.js',
   'openings.js': 'openings.client.js',
   'tiers.js': 'tiers.client.js',
+  'tier-maker.js': 'tierMaker.client.js',
   'daily.js': 'daily.client.js',
   'play.js': 'play.client.js',
 };

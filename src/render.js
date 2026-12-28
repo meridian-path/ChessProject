@@ -2330,7 +2330,7 @@ const FOOTER_OPENINGS = [
   ['kings-indian-defense', "King's Indian Defense"], ['nimzo-indian-defense', 'Nimzo-Indian Defense'], ['slav-defense', 'Slav Defense'],
 ];
 const FOOTER_TOOLS = [
-  ['openings', 'Opening win rates'], ['chess-opening-tier-list', 'Opening tier list'], ['compare-openings', 'Compare two openings'],
+  ['openings', 'Opening win rates'], ['chess-opening-tier-list', 'Opening tier list'], ['chess-opening-tier-list-maker', 'Make your own tier list'], ['compare-openings', 'Compare two openings'],
   ['daily', 'The daily five'], ['drill', 'Practice'], ['opening-report', 'Report on your games'],
   ['repertoire-builder', 'Repertoire builder'], ['repertoire', 'Moves by rating'],
 ];
