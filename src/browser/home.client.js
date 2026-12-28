@@ -36,7 +36,7 @@ function start() {
   const header = document.querySelector('.site-header');
   const player = createPlayer(document.getElementById('hero-diagram'));
   const saved = readBandState() || {};
-  const state = { side: 'white', band: data.bands.includes(saved.band) ? saved.band : '1600-1800', name: null };
+  const state = { side: saved.color === 'black' ? 'black' : 'white', band: data.bands.includes(saved.band) ? saved.band : '1600-1800', name: null };
 
   function rows() {
     return data.openings
@@ -86,6 +86,7 @@ function start() {
   hero.querySelectorAll('[data-side]').forEach((b) => b.addEventListener('click', () => {
     if (state.side === b.dataset.side) return;
     state.side = b.dataset.side;
+    writeBandState({ ...readBandState(), color: state.side });
     render({ animate: true });
   }));
   hero.querySelectorAll('[data-band]').forEach((b) => b.addEventListener('click', () => {

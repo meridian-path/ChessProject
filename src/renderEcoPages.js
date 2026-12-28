@@ -249,7 +249,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd,
       side: mainLineSide,
       bands: noindex ? [] : bandStats.bands,
       introHtml: `<p>${lineCount} named lines, ECO ${escapeHtml(ecoRangeLabel(ecoCodes))}.${noindex ? '' : ' The scores are for the main line shown here.'}</p>`,
-      actionsHtml: t0CrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(t0CrossLink.href)}">Its replies and common mistakes</a>` : '',
+      actionsHtml: t0CrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(t0CrossLink.href)}">Its replies and common mistakes</a>` : (drillCrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(drillCrossLink.href)}">Practice this opening</a>` : ''),
       captionHtml: `<a href="${lichessAnalysisUrl(mainLine.plies)}" rel="noopener noreferrer">Open on Lichess</a>`,
     })}
 

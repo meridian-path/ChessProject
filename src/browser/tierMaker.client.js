@@ -41,7 +41,7 @@ function start() {
   let queue = [...slugs];
   let current = null;
   let viewing = false;
-  let before = null;
+  const history = []; // the list and the opening being ranked, before each change
 
   function load() {
     try { return decodeList(window.localStorage.getItem(SAVED), slugs); } catch (err) { return null; }
@@ -91,7 +91,7 @@ function start() {
     }
     const any = countList(list) > 0;
     ['tm-save', 'tm-share', 'tm-copy', 'tm-clear'].forEach((id) => { byId(id).disabled = !any; });
-    byId('tm-undo').hidden = !before;
+    byId('tm-undo').hidden = history.length === 0;
     verdict();
   }
 
@@ -111,8 +111,8 @@ function start() {
   }
 
   /** Every change to the list goes through here. */
-  function change(next, { then, undoable = false } = {}) {
-    before = undoable ? list : null;
+  function change(next, { then } = {}) {
+    history.push({ list, current });
     flip([...tiles.values()], () => {
       list = next;
       if (then !== undefined) deals(then);
@@ -165,18 +165,21 @@ function start() {
   }));
   byId('tm-fill').addEventListener('click', () => {
     const tiers = actual();
-    change(Object.fromEntries(TIER_NAMES.map((t) => [t, slugs.filter((s) => tiers[s] === t)])), { undoable: true, then: slugs.find((s) => !tiers[s]) || null });
+    change(Object.fromEntries(TIER_NAMES.map((t) => [t, slugs.filter((s) => tiers[s] === t)])), { then: slugs.find((s) => !tiers[s]) || null });
   });
   byId('tm-clear').addEventListener('click', () => {
     queue = [...slugs];
-    change(emptyList(), { undoable: true, then: show === 'both' ? slugs[0] : slugs.find((s) => openings.get(s).side === show) });
+    change(emptyList(), { then: show === 'both' ? slugs[0] : slugs.find((s) => openings.get(s).side === show) });
   });
   byId('tm-undo').addEventListener('click', () => {
-    const back = before;
-    change(back);
-    deals(waiting()[0], { play: false });
-    draw();
-    byId('tm-fill').focus();
+    const back = history.pop();
+    flip([...tiles.values()], () => {
+      list = back.list;
+      deals(back.current, { play: false });
+      draw();
+    });
+    save();
+    if (history.length === 0) puts[0].focus();
   });
 
   // Dragging, for a mouse or a pen. A finger scrolls the page as usual and taps instead.
@@ -336,7 +339,7 @@ function start() {
     viewing = Boolean(sent);
     app.classList.toggle('is-viewing', viewing);
     byId('tm-shared').hidden = !viewing;
-    before = null;
+    history.length = 0;
     list = sent || load() || emptyList();
     deals(waiting()[0], { play: false });
     draw();

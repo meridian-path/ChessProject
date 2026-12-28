@@ -5,10 +5,8 @@
  * full chain a single individual feature's own tests can't see end to end:
  *   1. Opening report: enter a Lichess username, fetch, view leaks, and
  *      confirm the leak report is saved for the drill page to pick up.
- *   2. Drill: seed cards from the saved leak report, start a session,
- *      verify no spoiler pre-attempt (no candidate table, no data-uci
- *      anywhere in the DOM), answer/reveal, verify the candidate table
- *      DOES appear after that.
+ *   2. Practice: offered from the saved report; play an opening, take a
+ *      wrong move back, and see nothing of the answer before a try.
  *   3. Repertoire builder: create a repertoire and export a real PGN file.
  *   4. Band persistence: change the band on one page, confirm it carries
  *      over on navigation to the other band-aware pages.
@@ -70,7 +68,7 @@ function serveDist(dir) {
 function buildSyntheticGamesNdjson(username, count) {
   const lines = [];
   // Two real opening lines this codebase treats as flagship-covered
-  // (Italian Game, used throughout render.js/renderDrill.js's own
+  // (Italian Game, used throughout render.js's own
   // fixtures/comments) so band-coverage lookups have real data to match
   // against. The user loses the majority of the Sicilian-flavoured games
   // on purpose, to exercise real leak detection (a below-band win rate at
@@ -179,76 +177,25 @@ async function main() {
   console.log('  leak count in saved report:', leakCount, '(0 is a valid outcome for a strong/low-game-count account)');
 
   // ---------------------------------------------------------------------
-  // 2. Drill: seed from the saved report, verify spoiler-safety, answer
+  // 2. Practice: the saved report, spoiler-safety, taking a move back
   // ---------------------------------------------------------------------
   await page.goto(`${base}/drill.html`, { waitUntil: 'networkidle' });
-  const seedBtn = await page.$('#drill-seed-report-btn');
-  check('drill hub: "add leak cards to deck" button appears after a saved report', !!seedBtn);
-  if (seedBtn) {
-    await seedBtn.click();
-    await page.waitForTimeout(300);
+  if (leakCount > 0) {
+    check('practice: the saved report is offered', await page.locator('#practice-report a').isVisible());
   }
-  // Also seed from band metadata directly (works even if the leak report
-  // seeding produced zero cards, e.g. a strong player / small sample).
-  const seedFormPresent = await page.$('#drill-seed-form');
-  if (seedFormPresent) {
-    const optionCount = await page.$$eval('#drill-seed-opening option', (opts) => opts.length);
-    if (optionCount > 1) {
-      await page.selectOption('#drill-seed-opening', { index: 1 });
-      await page.click('#drill-seed-form button[type="submit"]');
-      await page.waitForTimeout(1500);
-    }
-  }
-  const dueCount = await page.$eval('#drill-due-count', (el) => el.textContent).catch(() => null);
-  console.log('  due count after seeding:', dueCount);
-
-  const startBtn = await page.$('#drill-start-session');
-  const startBtnEnabled = startBtn ? await startBtn.isEnabled() : false;
-  check('drill hub: start-session button present and enabled after seeding', startBtnEnabled);
-
-  if (startBtnEnabled) {
-    await page.click('#drill-start-session');
-    await page.waitForTimeout(500);
-
-    // SPOILER CHECK: before any attempt, the candidate table must contain
-    // no real move data -- only the placeholder empty-note, no <table>.
-    const candidateHtmlPre = await page.$eval('#drill-candidate-table', (el) => el.innerHTML).catch(() => '');
-    const hasTablePre = /<table/i.test(candidateHtmlPre);
-    check('drill session: candidate table has NO <table> markup before any attempt (spoiler rule)', !hasTablePre, hasTablePre ? 'FOUND A TABLE PRE-ATTEMPT' : 'placeholder only');
-
-    // Also check the full page HTML (view-source equivalent) for a leaked
-    // answer: no data-uci attribute values should be present pre-attempt
-    // anywhere in the DOM (candidate rows carry data-uci).
-    const fullHtmlPre = await page.content();
-    const hasDataUciPre = /data-uci="[^"]+"/.test(fullHtmlPre);
-    check('drill session: no data-uci (answer) attributes anywhere in the DOM before an attempt', !hasDataUciPre, hasDataUciPre ? 'data-uci found pre-attempt' : 'none found');
-
-    // Make an attempt: type a plausible move and submit. Any move is fine
-    // for this check -- we're verifying reveal-after-attempt, not correctness.
-    const moveInput = await page.$('#drill-move-text');
-    if (moveInput) {
-      await moveInput.fill('e4');
-      const moveForm = await page.$('#drill-move-form');
-      if (moveForm) {
-        await page.click('#drill-move-form button[type="submit"]').catch(() => {});
-        await page.waitForTimeout(500);
-      }
-    }
-    // If the move field didn't exist or grading didn't fire, force a reveal
-    // via the explicit "show answer" affordance -- both are legitimate
-    // reveal triggers per the spoiler rule.
-    const showAnswerBtn = await page.$('#drill-show-answer');
-    if (showAnswerBtn) {
-      const disabled = await showAnswerBtn.isDisabled().catch(() => false);
-      if (!disabled) {
-        await showAnswerBtn.click().catch(() => {});
-        await page.waitForTimeout(300);
-      }
-    }
-    const candidateHtmlPost = await page.$eval('#drill-candidate-table', (el) => el.innerHTML).catch(() => '');
-    const hasTablePost = /<table/i.test(candidateHtmlPost);
-    check('drill session: candidate table DOES reveal (has <table>) after an attempt/explicit reveal', hasTablePost, hasTablePost ? 'table present' : 'still no table -- check selectors');
-  }
+  await page.goto(`${base}/drill.html#opening=italian-game`, { waitUntil: 'networkidle' });
+  await page.locator('.practice-ask h2', { hasText: 'Your first move?' }).waitFor();
+  const session = await page.locator('#practice-session').innerHTML();
+  check('practice: nothing about the answer is in the page before a try (spoiler rule)', !/<table|e2e4/.test(session));
+  await page.fill('#practice-typed', 'a3');
+  await page.press('#practice-typed', 'Enter');
+  const takeBack = page.locator('.practice-tools button', { hasText: 'Take it back' });
+  await takeBack.waitFor();
+  check('practice: a wrong move can be taken back', await takeBack.isEnabled());
+  await takeBack.click();
+  await page.locator('.practice-tools button', { hasText: 'Show me' }).click();
+  await page.locator('.practice-moves table').waitFor();
+  check('practice: the numbers show once the answer is asked for', true);
 
   // ---------------------------------------------------------------------
   // 3. Repertoire builder: create, add a move, export PGN

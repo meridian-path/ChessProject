@@ -104,6 +104,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd: breadcrumbJsonLd(b
         <span>Opening B</span>
         <select id="compare-opening-b" data-compare-select-b>${optionsHtml(defaultB.slug)}</select>
       </label>
+      <button type="button" class="action-link" id="compare-swap">Swap them</button>
     </div>
     </section>
 

@@ -110,7 +110,7 @@ function renderTierMakerPage({ winRates, nav, legalLinks, dataDate }) {
           ${renderLineDiagram(first.line, { id: 'tm-diagram', flip: first.side === 'black', label: first.name })}
           <div><h2 id="tm-name">${displayName(first.name)}</h2><p id="tm-moves"></p></div>
           <div class="tm-letters" role="group" aria-label="Which tier?">${TIER_NAMES.map((t) => `<button type="button" data-put="${t}" aria-pressed="false">${t}</button>`).join('')}</div>
-          <div class="tm-small"><button type="button" id="tm-skip">Skip it</button><button type="button" id="tm-off" hidden>Take it off</button><button type="button" id="tm-left" hidden>Move left</button><button type="button" id="tm-right" hidden>Move right</button></div>
+          <div class="tm-small"><button type="button" id="tm-skip">Skip it</button><button type="button" id="tm-off" hidden>Take it off</button><button type="button" id="tm-left" hidden>Move left</button><button type="button" id="tm-right" hidden>Move right</button><button type="button" id="tm-undo" hidden>Undo</button></div>
         </div>
         <div>
           <div class="tm-list" id="tm-list">${TIER_NAMES.map((t) => `<div class="tm-row"><h3><span class="sr-only">Tier </span>${t}</h3><ul class="tm-tiles" data-tier="${t}" aria-label="Tier ${t}"></ul></div>`).join('')}</div>
@@ -118,7 +118,7 @@ function renderTierMakerPage({ winRates, nav, legalLinks, dataDate }) {
           <ul class="tm-gaps" id="tm-gaps"></ul>
           <div class="tm-compare"><span id="tm-band-label">Your rating</span><div class="switch switch--ratings" role="group" aria-labelledby="tm-band-label">${BANDS.map((band) => `<button type="button" data-band="${escapeHtml(band)}" aria-pressed="${band === HEADER_BAND_DEFAULT}">${escapeHtml(bandLabel(band).replace('-', ' to '))}</button>`).join('')}</div></div>
           <div class="action-row"><button type="button" class="action-link action-link--primary" id="tm-save">Save the picture</button><button type="button" class="action-link" id="tm-share" hidden>Share it</button><button type="button" class="action-link" id="tm-copy">Copy the link</button></div>
-          <div class="tm-small"><button type="button" id="tm-fill">Fill it from the win rates</button><button type="button" id="tm-clear">Start over</button><button type="button" id="tm-undo" hidden>Undo</button></div>
+          <div class="tm-small"><button type="button" id="tm-fill">Fill it from the win rates</button><button type="button" id="tm-clear">Start over</button></div>
         </div>
       </section>
       <div class="tm-tray"><h2>Not ranked yet</h2>

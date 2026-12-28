@@ -6,7 +6,7 @@ const { Chess } = require('chess.js');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
 
 /**
- * The adapter that lets buildRepertoire.js, buildContent.js, buildDrill.js
+ * The adapter that lets buildRepertoire.js, buildContent.js, buildDrillDecks.js
  * and buildEcoPages.js switch their data source from the live Opening
  * Explorer API to this project's own dump-backed aggregates with a
  * one-line change, because it returns THE SAME shape

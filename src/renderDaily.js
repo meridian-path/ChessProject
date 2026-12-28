@@ -4,23 +4,14 @@ const { renderDocumentHead, renderHeader, renderFooter } = require('./render');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { absoluteUrl } = require('./site');
 const { renderPositionDiagram } = require('./lineDiagram');
+const { MOVE_BOARD_CSS } = require('./moveBoardCss');
 const { QUESTIONS_PER_DAY } = require('./daily');
 const { breadcrumbJsonLd } = require('./structuredData');
 const { socialImageUrl } = require('./socialImages');
 
 const DAILY_FILE = 'daily.html';
 const DAILY_CSS = `
-.move-board { position: relative; }
-.move-squares { position: absolute; inset: calc(100% * 1.5 / 323); }
-.move-squares button { position: absolute; width: 12.5%; height: 12.5%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
-.move-from { touch-action: none; }
-.move-squares .move-from:hover { box-shadow: inset 0 0 0 2px var(--diagram-ink); }
-.move-squares .move-from[aria-pressed="true"] { box-shadow: inset 0 0 0 4px var(--color-accent-5); }
-.move-squares .move-from.is-held { cursor: grabbing; }
-.move-to::before { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: var(--color-accent-5); }
-.move-to.is-capture::before { inset: 4%; background: none; border: 4px solid var(--color-accent-5); }
-.move-squares .move-to:hover { box-shadow: inset 0 0 0 4px var(--color-accent-5); }
-.daily-top { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); align-items: end; justify-content: space-between; }
+${MOVE_BOARD_CSS}.daily-top { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); align-items: end; justify-content: space-between; }
 .daily-marks { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .daily-marks li { width: 30px; height: 30px; border: 2px solid currentColor; }
 .daily-marks li.is-right { background: currentColor; }

@@ -1113,7 +1113,7 @@ ${designTokensCss(THEME_ROLES.dark)}
       gap: var(--grid-gutter);
       align-items: start;
     }
-    .repertoire-board-col { grid-column: 1 / 6; margin: 0; }
+    .repertoire-board-col { grid-column: 1 / 6; margin: 0; align-self: stretch; }
     .repertoire-tree-col { grid-column: 7 / 13; }
   }
   main .repertoire-explorer-layout { max-width: none; }
@@ -1139,6 +1139,9 @@ ${designTokensCss(THEME_ROLES.dark)}
      scrolling at 360x800"). */
   @media (max-width: 1023px) {
     .repertoire-board-mount { width: min(100%, var(--board-sticky-max)); margin: 0 auto; }
+    /* The column's box goes away so the board can stay on screen for the whole list. */
+    .repertoire-board-col { display: contents; }
+    .repertoire-board-panel { top: 0; z-index: 1; background: var(--color-bg); padding-block: var(--space-2); }
   }
 
   ul.repertoire-tree, ul.repertoire-tree ul {
@@ -1598,7 +1601,15 @@ ${designTokensCss(THEME_ROLES.dark)}
   }
   main .explorer-layout, main .explorer-top-families { max-width: none; }
 
+  /* The visitor's own rating (src/browser/play.client.js). */
+  tr.is-yours { background: var(--color-hover); }
+  tr.is-yours td:first-child { font-weight: var(--weight-bold); }
+
   .explorer-board-mount { min-height: 320px; }
+  @media (max-width: 1023px) {
+    .explorer-layout { display: flex; flex-direction: column; }
+    .explorer-search-panel { order: -1; margin-bottom: var(--space-6); }
+  }
   .explorer-current-line { font-weight: var(--weight-bold); margin: var(--space-3) 0 0; min-height: 1.4em; }
   .explorer-identify-status { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-1) 0 var(--space-3); min-height: 1.2em; }
 
@@ -1629,7 +1640,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   .explorer-result-count { color: var(--color-muted); font-size: var(--text-sm); min-height: 1.2em; margin: 0 0 var(--space-2); }
   .explorer-result-name {
     font: inherit; font-weight: var(--weight-bold); color: var(--color-accent-dark); background: none;
-    border: none; padding: 0; min-height: 24px; cursor: pointer; text-decoration: underline;
+    border: none; padding: 0; min-height: 24px; cursor: pointer; text-decoration: underline; text-align: left;
   }
   .explorer-result-name:hover { color: var(--color-accent); }
   .explorer-moves-cell { font-size: var(--text-sm); color: var(--color-muted); }
@@ -1764,7 +1775,7 @@ ${designTokensCss(THEME_ROLES.dark)}
      purpose: it's not a CSS transition at all, and is already gated at the
      JS level in src/boardWidget.js's prefersReducedMotion() (sets
      animationDuration to 0, calls board.setPosition() with animate=false)
-     -- duplicating that control here would do nothing. renderDrill.js's
+     -- duplicating that control here would do nothing. the old drill page's
      .drill-feedback already had its own scoped override; this block
      subsumes it going forward but that file's own rule is left alone
      (redundant, not wrong). !important is deliberate: every rule above
@@ -1947,7 +1958,7 @@ const THEME_TOGGLE_SCRIPT = `<script>
  *   emits a page-specific <style> block after the shared SITE_CSS
  *   `<link rel="stylesheet">` (see SITE_CSS_FILE's own comment above for why
  *   that shared CSS is now a link, not an inline block) -- only the drill
- *   page (src/renderDrill.js) passes it, so every other page's output is
+ *   page (the old drill page) passes it, so every other page's output is
  *   unaffected. `ogImage` overrides the sitewide
  *   OG_DEFAULT_IMAGE with a page-specific absolute image URL (only the
  *   Repertoire Pack pages pass this today -- src/renderPackPages.js -- every
@@ -2076,7 +2087,7 @@ const HEADER_BAND_DEFAULT = DEFAULT_BAND;
 // WS-3.2 predecessor) shows band-dependent numbers on. 'builder'/'player'/
 // 'drill' are currently placeholders (W1a/W2/W3, not yet real) but already
 // pass these exact `active` values (see src/renderRepertoireBuilder.js,
-// src/renderOpeningReport.js, src/renderDrillHub.js/renderDrill.js) --
+// src/renderOpeningReport.js, src/renderDrillHub.js) --
 // this set doesn't need to change again when those land for real, keeping
 // W4 file-disjoint from that follow-on work. 'repertoire' is the existing
 // WS-3.2 page, which already has its own richer in-page band+color picker

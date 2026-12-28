@@ -23,7 +23,7 @@
  * render.js itself must never require() this file or boardSvg.js.
  */
 
-const { bandLabel } = require('./ratingBands');
+const { atBand } = require('./ratingBands');
 const { escapeHtml, displayName, renderDocumentHead, renderHeader, renderFooter, renderPageHead, renderBreadcrumb, renderRepertoireTree } = require('./render');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 
@@ -59,7 +59,7 @@ function renderRepertoireExplorerPage({ combos, defaultBand, defaultColor, bandP
     ? `<p id="repertoire-totals" class="summary-line">${totalGames.toLocaleString()} games played from the starting position at this rating
         (${defaultCombo.totals.white.toLocaleString()}W / ${defaultCombo.totals.draws.toLocaleString()}D / ${defaultCombo.totals.black.toLocaleString()}L).</p>`
     : '<p id="repertoire-totals" class="summary-line" hidden></p>';
-  const title = 'Opening repertoire explorer, by rating band | Repertoire Builder';
+  const title = 'What People Play in the Opening, by Rating | Repertoire Builder';
 
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
@@ -78,7 +78,7 @@ ${renderDocumentHead({ title, description, canonical })}
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       title: 'Opening repertoire explorer',
-      subtitle: `<span id="repertoire-subtitle-text">Rating band ${escapeHtml(bandLabel(defaultCombo.ratingBand))}, playing as ${escapeHtml(defaultCombo.color)}${openingNote}</span>`,
+      subtitle: `<span id="repertoire-subtitle-text">Games ${escapeHtml(atBand(defaultCombo.ratingBand))}, playing ${defaultCombo.color === 'white' ? 'White' : 'Black'}${openingNote}</span>`,
       meta: totalsNote,
     })}
     ${bandPickerHtml}

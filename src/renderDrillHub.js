@@ -1,55 +1,113 @@
 'use strict';
 
 /**
- * /drill.html (the hub + session, one page) and /drill-reference.html (the
- * full-line reference the SPOILER RULE requires living on its own page --
- * WS-1 spec section 3.3). W0 shipped these as placeholders (this file's
- * previous revision); this is the real Drill Engine v2 implementation.
- *
- * WHY ONE PAGE FOR HUB + SESSION rather than two: the session is entirely
- * personal, localStorage-driven state (due cards, in-progress grading) --
- * there is nothing to route to or deep-link, and splitting it into a
- * second page would mean re-fetching/re-rendering the same nav/head/footer
- * for no benefit. The hub section and the session section are both
- * server-rendered (real, readable, no-JS content in both -- see each
- * section's own comment below); src/browser/drill.client.js toggles which
- * one is visible and populates the session with the real current card.
- *
- * `renderDrillHubPage`/`renderDrillReferencePage` are called from
- * src/buildStatic.js with ONLY `{nav, legalLinks}` (that call site is a
- * FROZEN, shared-file signature per WS-1 spec section 6.2's mitigation --
- * this task does not touch buildStatic.js). The reference page's content
- * is therefore computed INSIDE renderDrillReferencePage itself, via
- * src/buildDrill.js's buildDrillReferenceData() (a build-time read of the
- * committed data/rep/ shards), not passed in as a parameter.
+ * The practice pages: /drill.html, where you pick an opening and play it
+ * (src/browser/drill.client.js runs it), and /drill-reference.html, the same
+ * lines written out. Every opening is in the HTML, so the list works before
+ * the script loads and the script only fills in progress.
  */
 
 const { bandLabel } = require('./ratingBands');
-const { escapeHtml, displayName, sideName, formatPct, renderDocumentHead, renderHeader, renderFooter, renderPageHead } = require('./render');
+const { escapeHtml, displayName, renderDocumentHead, renderHeader, renderFooter, renderPageHead, HEADER_BAND_DEFAULT } = require('./render');
 const { renderBreadcrumb } = require('./renderContent');
-const { DRILL_CSS, CANDIDATE_TABLE_PLACEHOLDER } = require('./renderDrill');
-const { START_BOARD } = require('./chessPosition');
-const { renderBoardDiagram, spriteDefsHtml } = require('./boardSvg');
+const { thumbSvg, emptyBoardHtml } = require('./renderTierList');
+const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
+const { MOVE_BOARD_CSS } = require('./moveBoardCss');
+const { SWITCH_CSS } = require('./ratingSwitch');
 const { absoluteUrl, pageTitle } = require('./site');
 const { breadcrumbJsonLd, jsonLdScript } = require('./structuredData');
-const { OPENINGS } = require('./openings');
-const { buildDrillReferenceData, readManifest } = require('./buildDrill');
+const { nearestBand } = require('./drillDeck');
+const { moveText } = require('./drillLogic');
+const { Chess } = require('chess.js');
 
-const IS_PLACEHOLDER = false;
+const PRACTICE_CSS = `${SWITCH_CSS}
+${MOVE_BOARD_CSS}
+[hidden] { display: none !important; }
+.practice-find { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: end; margin: var(--space-5) 0; --sheet: var(--color-bg); --on-sheet: var(--color-text); }
+.practice-find label { display: grid; gap: var(--space-1); flex: 0 1 20rem; font-size: var(--text-sm); }
+:is(.practice-find, .practice-type) input { min-height: 44px; padding: 0 var(--space-3); border: 1.5px solid currentColor; border-radius: 0; background: var(--color-bg); color: var(--color-text); font: inherit; font-size: 1rem; }
+.practice-find input { width: 100%; }
+html:not(.js) .practice-find { display: none; }
+.practice-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(44%, 150px), 1fr)); gap: var(--space-5) var(--space-4); margin: var(--space-4) 0 var(--space-6); padding: 0; list-style: none; }
+.practice-list li { min-width: 0; margin: 0; }
+.practice-pick { display: block; color: inherit; text-decoration: none; overflow-wrap: break-word; }
+.practice-pick .diagram { transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.practice-pick .diagram-lines path { stroke-width: 11; }
+.practice-pick:hover .diagram { transform: translateY(-4px); }
+.practice-pick:hover b { text-decoration: underline; text-decoration-thickness: 2px; }
+.practice-pick b { display: block; margin-top: var(--space-2); font: var(--weight-bold) condensed 1.375rem/1.05 var(--font-display); }
+.practice-pick span { font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .practice-pick .diagram { transition: none; } }
+.practice-due { margin: var(--space-4) 0 0; display: grid; gap: var(--space-3); }
+.practice-due p { margin: 0; }
+.practice-top { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); align-items: baseline; justify-content: space-between; margin: 0 0 var(--space-3); }
+.practice-top p { margin: 0; }
+.practice-name { margin: 0; font: var(--type-body); font-weight: var(--weight-bold); letter-spacing: normal; }
+.practice-bar { height: 6px; border: 1.5px solid currentColor; margin: 0 0 var(--space-4); }
+.practice-bar i { display: block; height: 100%; background: currentColor; transition: width 200ms; }
+.practice-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.practice-table { width: 100%; max-width: 560px; }
+.practice-board { aspect-ratio: 1; }
+.practice-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5px; margin-top: var(--space-3); border: 1.5px solid currentColor; background: currentColor; }
+.practice-tools button { min-height: 48px; margin: 0; padding: 0 var(--space-1); border: 0; border-radius: 0; background: var(--sheet); color: var(--on-sheet); font: var(--weight-medium) var(--text-sm)/1.1 var(--font-sans); cursor: pointer; }
+.practice-tools button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 0.3em; }
+.practice-tools button:disabled { color: color-mix(in srgb, var(--on-sheet) 55%, var(--sheet)); cursor: default; }
+.practice-side { display: contents; }
+.practice-side > * { margin: 0; }
+.practice-ask { order: -1; }
+.practice-ask h2 { margin: 0 0 var(--space-1); font: var(--type-section-lead); font-size: clamp(1.75rem, 1.3rem + 2vw, 3rem); line-height: 1; }
+.practice-ask h2:focus { outline: none; }
+.practice-ask p { margin: 0; min-height: 3.2em; }
+@media (min-width: 900px) { .practice-ask p { min-height: 0; } }
+.practice-said { min-height: 7rem; }
+.practice-said p { margin: 0 0 var(--space-3); }
+.practice-said b:first-child { display: block; font: var(--weight-bold) condensed 2rem/1 var(--font-display); margin-bottom: var(--space-1); }
+.practice-type { display: flex; gap: var(--space-2); align-items: end; }
+.practice-type label { font-size: var(--text-sm); display: grid; gap: var(--space-1); }
+.practice-type input { width: 9rem; }
+.practice-moves table { width: 100%; min-width: 0; border-collapse: collapse; }
+.practice-moves caption { text-align: left; font-weight: var(--weight-bold); padding-bottom: var(--space-2); }
+.practice-moves :is(th, td) { padding: var(--space-1) var(--space-3) var(--space-1) 0; text-align: left; border-bottom: 1px solid currentColor; font-variant-numeric: tabular-nums; background: none; color: inherit; }
+.practice-moves tr.is-answer > * { font-weight: var(--weight-bold); }
+@media (min-width: 800px) {
+  .practice-play { grid-template-columns: minmax(0, min(560px, calc(100vh - 220px))) minmax(0, 1fr); gap: var(--space-8); }
+  .practice-side { display: grid; gap: var(--space-5); }
+}
+.practice-score { font: var(--weight-bold) condensed clamp(5rem, 3rem + 12vw, 11rem)/0.85 var(--font-display); margin: var(--space-4) 0; }
+.practice-missed { list-style: none; margin: var(--space-5) 0 0; padding: 0; border-top: 2px solid currentColor; }
+main .practice-missed li { max-width: none; display: flex; flex-wrap: wrap; gap: 0 var(--space-4); justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid currentColor; }
+.practice-link { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 0; }
+`;
 
-/**
- * @param {{nav: object, legalLinks: object}} opts
- * @returns {string} a full, standalone HTML document.
- */
-function renderDrillHubPage({ nav, legalLinks, deckSlugs = [] }) {
-  const title = pageTitle('Chess Opening Practice, by Rating');
-  const description = 'Practice a chess opening one position at a time. Play the move, see how it scores at your rating, and go over the ones you miss. Free, with no account.';
+const SIDES = [
+  { side: 'white', other: 'Black', heading: 'Play as White' },
+  { side: 'black', other: 'White', heading: 'Play as Black' },
+];
+
+function countAt(deck, band) {
+  const cards = deck.bands[nearestBand(deck.bands, band)];
+  return cards ? cards.length : 0;
+}
+
+function tile(deck) {
+  const line = deck.line.map((uci) => ({ uci }));
+  return `<li data-slug="${escapeHtml(deck.slug)}"><a class="practice-pick" href="#opening=${escapeHtml(deck.slug)}">${thumbSvg({ side: deck.side, line })}<b>${displayName(deck.name)}</b> <span>${countAt(deck, HEADER_BAND_DEFAULT)} positions</span></a></li>`;
+}
+
+function sideHtml({ side, other, heading }, decks) {
+  const list = (against) => `<ul class="practice-list">${decks.filter((d) => d.side === side && d.against === against).map(tile).join('')}</ul>`;
+  return `<section data-side="${side}">
+        <h2>${heading}</h2>
+        ${list(false)}
+        <h3>When ${other} picks the opening</h3>
+        ${list(true)}
+      </section>`;
+}
+
+function renderDrillHubPage({ nav, legalLinks, decks = [] }) {
   const canonical = absoluteUrl('drill.html');
-  const breadcrumbItems = [
-    { label: 'Home', href: nav.home },
-    { label: 'Practice' },
-  ];
-  const softwareAppJsonLd = jsonLdScript({
+  const crumbs = [{ label: 'Home', href: nav.home }, { label: 'Practice' }];
+  const jsonLd = [breadcrumbJsonLd(crumbs), jsonLdScript({
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'Chess Opening Practice',
@@ -58,207 +116,113 @@ function renderDrillHubPage({ nav, legalLinks, deckSlugs = [] }) {
     url: canonical,
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  });
-  const jsonLd = [breadcrumbJsonLd(breadcrumbItems), softwareAppJsonLd].join('\n  ');
-
-  // Only openings with a built deck, so no choice in the list can come up
-  // empty. A build without the monthly dataset has none, and lists them all.
-  const openingOptions = OPENINGS
-    .filter((o) => deckSlugs.length === 0 || deckSlugs.includes(o.slug))
-    .map((o) => `<option value="${escapeHtml(o.slug)}">${displayName(o.name)} (${sideName(o.side)})</option>`)
-    .join('');
-
-  // The session board starts painted at the ordinary starting position --
-  // never a specific card's position, so there is nothing card-specific
-  // (and therefore nothing spoiler-relevant) in this server-rendered
-  // markup. Real Cburnett SVG piece artwork (src/boardSvg.js), same
-  // component already used for every other board on this site -- this
-  // stays a genuinely readable
-  // no-JS diagram (matching this page's own "server-rendered, real,
-  // readable, no-JS content" header comment above), never an empty mount
-  // div: src/browser/drill.client.js clears this container's markup itself,
-  // only once a session actually starts and mounts the real interactive
-  // cm-chessboard component in its place (see that file's
-  // ensureBoardMounted()).
-  const startingBoardHtml = renderBoardDiagram(START_BOARD, { flip: false, label: 'Starting position' });
+  })].join('\n  ');
+  const data = Object.fromEntries(decks.map((d) => [d.slug, Object.fromEntries(Object.entries(d.bands).map(([band, cards]) => [band, cards.length]))]));
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: DRILL_CSS })}
+${renderDocumentHead({
+    title: pageTitle('Chess Opening Practice, by Rating'),
+    description: 'Play a chess opening against the moves people use at your rating. Take back a wrong move, get a hint or start over. Free, with no account.',
+    canonical,
+    ogType: 'website',
+    jsonLd,
+    extraCss: PRACTICE_CSS,
+  })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'drill', { sheet: 'canary' })}
   ${spriteDefsHtml()}
   <main id="main-content">
-    <section class="sheet sheet--canary">
-    ${renderPageHead({
-      breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'Practice an opening',
-      subtitle: 'Pick an opening and play its moves on the board. After that you get the replies people use at your rating, and anything you miss comes back sooner.',
-    })}
+    <section class="sheet sheet--canary" id="practice">
+      <div id="practice-intro">
+        ${renderPageHead({
+    breadcrumb: renderBreadcrumb(crumbs),
+    title: 'Practice an opening',
+    subtitle: 'Pick one and I&rsquo;ll play the other side, with the moves people use at your rating. If you get one wrong, take it back and try again.',
+  })}
+        <div class="practice-due" id="practice-due" hidden></div>
+      </div>
+      <div id="practice-session" hidden></div>
     </section>
 
-    <noscript>
-      <p class="empty-note">This drill needs JavaScript: your deck is saved only in your own browser, so there is nothing to fetch or personalize without it. Every opening&rsquo;s full lines are still readable, no script required, at <a href="drill-reference.html">the drill reference page</a>.</p>
-    </noscript>
-
-    <section id="drill-hub" aria-labelledby="drill-hub-heading">
-      <h2 id="drill-hub-heading" class="sr-only">Your deck</h2>
-
-      <p class="drill-summary" id="drill-summary" role="status" hidden></p>
-
-      <div class="drill-verdict" id="drill-verdict" hidden>
-        <p class="drill-verdict-count"><span class="n" id="drill-due-count">0</span> to review</p>
-        <p class="drill-verdict-note" id="drill-fresh-note" hidden></p>
-        <p class="drill-verdict-note" id="drill-next-review" hidden></p>
-        <button type="button" class="drill-primary-action" id="drill-start-session" disabled>Start review</button>
-        <div class="drill-session-length" role="group" aria-label="Review length" id="drill-session-length">
-          <button type="button" data-length="10" aria-pressed="true">10 positions</button>
-          <button type="button" data-length="25" aria-pressed="false">25 positions</button>
-          <button type="button" data-length="all-due" aria-pressed="false">All due</button>
+    <div id="practice-hub">
+      <noscript><p>You need JavaScript to play these. You can still <a href="drill-reference.html">read every line</a>.</p></noscript>
+      <div class="practice-find">
+        <label>Find an opening<input type="search" id="practice-search" autocomplete="off"></label>
+        <div class="switch" role="group" aria-label="Color" id="practice-color">
+          <button type="button" data-color="all" aria-pressed="true">Both colors</button><button type="button" data-color="white" aria-pressed="false">White</button><button type="button" data-color="black" aria-pressed="false">Black</button>
         </div>
       </div>
+      <p id="practice-none" role="status" hidden></p>
+      ${emptyBoardHtml()}
+      ${SIDES.map((s) => sideHtml(s, decks)).join('\n      ')}
 
-      <div class="drill-seed-card drill-seed-card--main">
-        <h3>Pick an opening</h3>
-        <form class="drill-seed-form" id="drill-seed-form">
-          <label>Opening
-            <select id="drill-seed-opening">${openingOptions}</select>
-          </label>
-          <button type="submit" class="drill-primary-action">Start practicing</button>
-        </form>
-        <p class="drill-seed-note">Up to 8 short positions, at the rating set at the top of the page. Your progress is only saved in this browser.</p>
-        <p class="drill-seed-note" id="drill-seed-status" role="status" aria-live="polite"></p>
-      </div>
+      <section id="practice-own">
+        <h2>Practice your own openings</h2>
+        <div id="practice-mine"><p>Build a set of moves in the <a href="repertoire-builder.html">repertoire builder</a> and it shows up here to practice.</p></div>
+        <div id="practice-report"><p>Get a <a href="opening-report.html">report on your Lichess games</a> and you can practice the moves that cost you the most.</p></div>
+      </section>
 
-      <div id="drill-deck-panel" hidden>
-        <h3>Your openings</h3>
-        <ul class="drill-deck-list" id="drill-decks-list">
-          <li class="empty-note">Nothing here yet. Pick an opening above to start.</li>
-        </ul>
-
-        <h3 id="drill-stuck-heading">Positions you keep missing</h3>
-        <ul class="drill-stuck-list" id="drill-stuck-list" aria-labelledby="drill-stuck-heading">
-          <li class="empty-note">None yet.</li>
-        </ul>
-      </div>
-
-      <div class="drill-seed-card" id="drill-seed-from-report">
-        <h3>Practice your own weak spots</h3>
-        <p id="drill-seed-report-empty">Run the <a href="opening-report.html">opening report</a> on your Lichess games first. The moves it flags can then be added to your deck.</p>
-      </div>
-    </section>
-
-    <section id="drill-session" class="drill-layout" hidden aria-labelledby="drill-session-heading">
-      <div class="drill-column-play">
-        <h2 id="drill-session-heading">Play the move</h2>
-        <p class="drill-progress" id="drill-progress"></p>
-        <p id="drill-announce" role="status" aria-live="polite">Loading your session&hellip;</p>
-        <form class="drill-move-input" id="drill-move-form">
-          <label class="sr-only" for="drill-move-text">Type your move (SAN or UCI)</label>
-          <input type="text" id="drill-move-text" name="move" placeholder="e.g. Bc4 or f1c4" autocomplete="off">
-          <button type="submit" id="drill-submit">Play</button>
-        </form>
-        <figure class="board-figure">
-          <div id="drill-board">${startingBoardHtml}</div>
-          <figcaption>Tap or drag a piece, or type the move above.</figcaption>
-        </figure>
-        <button type="button" class="drill-show-answer" id="drill-show-answer">Show me the answer</button>
-        <p class="drill-feedback" id="drill-feedback" role="status" aria-live="polite"></p>
-        <button type="button" class="drill-primary-action" id="drill-next" hidden>Next position</button>
-        <p><button type="button" id="drill-end-session">End session</button></p>
-      </div>
-      <div class="drill-column-candidates">
-        <h2 id="drill-candidates-heading">What players choose here</h2>
-        <p class="table-hint">Scroll to see more &rarr;</p>
-        <section id="drill-candidate-table" class="table-scroll" tabindex="0" aria-label="Candidate moves at this position">${CANDIDATE_TABLE_PLACEHOLDER}</section>
-      </div>
-    </section>
-
-    <section>
-      <h2>All the lines</h2>
-      <p>If you&rsquo;d rather read than play, <a href="drill-reference.html">every line in here is written out by rating</a>.</p>
-    </section>
-
+      <h2>Where the moves come from</h2>
+      <p>I counted a month of Lichess blitz games at each rating. The other side plays the most common replies. Your answer is the move that scored best out of the ones people play often, and if another common move does just as well, that counts too.</p>
+      <p>You see a position again the next day if you missed it. If you knew it, the wait gets longer each time. All of this is only saved in this browser. <span id="practice-clear"></span></p>
+      <div class="action-row"><a class="action-link" href="drill-reference.html">Read every line</a><a class="action-link" href="daily.html">Play the daily five</a></div>
+    </div>
+    <script type="application/json" id="practice-data">${JSON.stringify(data)}</script>
     <script src="drill-hub.js" defer></script>
   </main>
-  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your progress is saved only in your own browser.', legalLinks)}
+  ${renderFooter(`Counted from the <a href="https://database.lichess.org/" rel="noopener noreferrer">Lichess game database</a>. ${pieceAttributionHtml()}`, legalLinks)}
 </div>
 </body>
 </html>
 `;
 }
 
-/**
- * The reference page's own real content, built once at build time from the
- * committed shards (src/buildDrill.js's buildDrillReferenceData()) -- no
- * request-time computation, no client script needed at all: every line and
- * every number is server-rendered plain text, matching this site's no-JS
- * invariant (src/renderDrill.js's own header comment on why this page
- * exists in the first place).
- */
-function renderReferenceBandSection(bandEntry) {
-  if (bandEntry.openings.length === 0) return '';
-  const openingBlocks = bandEntry.openings
-    .map((opening) => {
-      const lineItems = opening.lines
-        .map((line) => {
-          const text = line.plies.map((p) => `${escapeHtml(p.san)} (${formatPct(p.score * 100)}%, n=${p.games.toLocaleString()})`).join(', ');
-          return `<li class="drill-reference-line">${text}</li>`;
-        })
-        .join('');
-      return `<h4>${displayName(opening.name)} (${escapeHtml(opening.eco)})</h4><ol>${lineItems}</ol>`;
-    })
-    .join('');
-  return `<h3>${escapeHtml(bandLabel(bandEntry.band))}</h3>${openingBlocks}`;
+/** "3. Bc4 h6", from the start of the game. */
+function playText(play) {
+  const chess = new Chess();
+  return moveText(play.map((uci) => chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san));
 }
 
-/**
- * @param {{nav: object, legalLinks: object}} opts
- * @returns {string} a full, standalone HTML document.
- */
-function renderDrillReferencePage({ nav, legalLinks }) {
-  const title = pageTitle('Drill reference');
-  const description = 'Full opening lines by rating, with Lichess win rates on every move. These are the answers to the opening practice, kept on their own page so they don’t spoil it.';
-  const canonical = absoluteUrl('drill-reference.html');
-  const breadcrumbItems = [
-    { label: 'Home', href: nav.home },
-    { label: 'Practice', href: 'drill.html' },
-    { label: 'Reference' },
-  ];
-  const jsonLd = breadcrumbJsonLd(breadcrumbItems);
+function referenceSection(deck) {
+  const band = nearestBand(deck.bands, HEADER_BAND_DEFAULT);
+  const rows = deck.bands[band].filter((c) => c.kind === 'reply').map((c) => {
+    const best = c.moves.find((m) => m.uci === c.answerUci);
+    return `<tr><td>${escapeHtml(playText(c.play))}</td><td><b>${escapeHtml(c.answerSan)}</b></td><td>${(best.score * 100).toFixed(1)}%</td><td>${best.games.toLocaleString('en-US')}</td></tr>`;
+  }).join('');
+  return `<h2 id="${escapeHtml(deck.slug)}">${displayName(deck.name)}</h2>
+    <p>You play ${deck.side === 'white' ? 'White' : 'Black'}. Games from ${escapeHtml(bandLabel(band))}. <a href="drill.html#opening=${escapeHtml(deck.slug)}">Practice it</a></p>
+    <section class="table-scroll" tabindex="0" aria-label="${escapeHtml(deck.name)}"><table><thead><tr><th scope="col">Moves so far</th><th scope="col">Play</th><th scope="col">Score</th><th scope="col">Games</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+}
 
-  const referenceData = buildDrillReferenceData();
-  const bandSections = referenceData.map(renderReferenceBandSection).filter(Boolean).join('');
-  const manifest = readManifest();
-  const provenance = manifest
-    ? `<p>Source: Lichess ${escapeHtml(manifest.pool)} games, retrieved ${escapeHtml(manifest.retrieved)}.</p>`
-    : '';
-  const body = bandSections || '<p class="empty-note">No band data has been crawled yet for these openings. Check back soon.</p>';
-
+function renderDrillReferencePage({ nav, legalLinks, decks = [] }) {
+  const crumbs = [{ label: 'Home', href: nav.home }, { label: 'Practice', href: 'drill.html' }, { label: 'Every line' }];
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd })}
+${renderDocumentHead({
+    title: pageTitle('Every Practice Line, Written Out'),
+    description: 'Every line from the opening practice, written out: the moves so far, what to play next, how it scores and how many games it comes from.',
+    canonical: absoluteUrl('drill-reference.html'),
+    ogType: 'website',
+    jsonLd: breadcrumbJsonLd(crumbs),
+  })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'drill')}
   <main id="main-content">
     ${renderPageHead({
-      breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'Drill reference: full opening lines by rating band',
-      subtitle: 'These are the moves the practice board checks you against. Each one has the score for the side playing it and the number of games (n).',
-    })}
-    ${provenance}
-    ${body}
-    <section>
-      <p><a href="drill.html">Back to the practice board</a></p>
-    </section>
+    breadcrumb: renderBreadcrumb(crumbs),
+    title: 'Every practice line',
+    subtitle: `These are the answers, so <a href="drill.html">practice first</a> if you don&rsquo;t want them given away. They come from games at ${HEADER_BAND_DEFAULT}, or the nearest rating with enough games. The practice page has the other ratings too.`,
+  })}
+    ${decks.length > 0 ? decks.map(referenceSection).join('\n    ') : '<p>There aren&rsquo;t any lines to show yet.</p>'}
   </main>
-  ${renderFooter('Band data from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>. Your level and progress in the drill are saved only in your own browser (local storage). See the privacy policy.', legalLinks)}
+  ${renderFooter('Counted from the <a href="https://database.lichess.org/" rel="noopener noreferrer">Lichess game database</a>.', legalLinks)}
 </div>
 </body>
 </html>
 `;
 }
 
-module.exports = { renderDrillHubPage, renderDrillReferencePage, IS_PLACEHOLDER };
+module.exports = { renderDrillHubPage, renderDrillReferencePage };

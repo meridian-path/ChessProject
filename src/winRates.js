@@ -8,6 +8,7 @@
 
 const { RATING_BANDS } = require('./processRepertoire');
 const { bandLabel } = require('./ratingBands');
+const { withThe } = require('./withThe');
 
 const BANDS = Object.keys(RATING_BANDS);
 
@@ -124,11 +125,6 @@ function tierList(winRates, band, side) {
     .filter((r) => !FIRST_MOVES[r.name])
     .sort((a, b) => b.bands[band].edge - a.bands[band].edge);
   return TIERS.map((t) => ({ ...t, rows: rows.filter((r) => tierFor(r.bands[band].edge) === t.tier) }));
-}
-
-/** "the Queen's Gambit", but plain "Petrov's Defense": a person's name takes no article. */
-function withThe(name) {
-  return /^(?!King|Queen|Bishop|Knight|Rook)[A-Z]\w*'s /.test(name) ? name : `the ${name}`;
 }
 
 function sanText(line) {

@@ -486,7 +486,7 @@ async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, usern
       links: {
         opening: null, // filled in by the caller once it has resolved a real guide/ECO-volume URL (spec 3.6)
         drill: `drill.html#seed=leak&posKey=${encodeURIComponent(c.posKey)}`,
-        builder: `repertoire-builder.html#band=${encodeURIComponent(band)}&pool=${encodeURIComponent(pool)}&color=${encodeURIComponent(c.color)}`,
+        builder: `repertoire-builder.html#moves=${c.play.join(',')}&color=${encodeURIComponent(c.color)}&name=${encodeURIComponent(opening.eco ? opening.name : 'My repertoire')}`,
       },
     });
   }

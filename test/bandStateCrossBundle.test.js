@@ -122,7 +122,7 @@ test('cross-bundle regression: picking a different band in the site-wide HEADER 
     // is live) before touching the control.
     await page.locator('#site-band-select').waitFor({ state: 'visible' });
     const initialSubtitle = await page.locator('#repertoire-subtitle-text').textContent();
-    assert.equal(initialSubtitle, 'Rating band 1600-1800, playing as white');
+    assert.equal(initialSubtitle, 'Games at 1600-1800, playing White');
 
     await page.selectOption('#site-band-select', '1800-2000');
 
@@ -141,7 +141,7 @@ test('cross-bundle regression: picking a different band in the site-wide HEADER 
     );
 
     const subtitle = await page.locator('#repertoire-subtitle-text').textContent();
-    assert.equal(subtitle, 'Rating band 1800-2000, playing as white');
+    assert.equal(subtitle, 'Games at 1800-2000, playing White');
 
     const totals = await page.locator('#repertoire-totals').textContent();
     assert.match(totals, /18,000 games played/, 'totals must repaint to the newly-selected band\'s numbers');
@@ -174,7 +174,7 @@ test('cross-bundle regression: a browser back navigation after a header-control 
       { timeout: 5000 }
     );
     const subtitle = await page.locator('#repertoire-subtitle-text').textContent();
-    assert.equal(subtitle, 'Rating band 1800-2000, playing as white');
+    assert.equal(subtitle, 'Games at 1800-2000, playing White');
 
     // The header <select> (a DIFFERENT bundle's own hashchange listener)
     // must also have re-synced to the same state.

@@ -15,7 +15,7 @@
  *   line (not an object -- object keys repeated 3,810 times cost real
  *   bytes gzip can't fully undo). Craft-audit item 5 (2026-08-28): used to
  *   be inlined directly into the page's own HTML at build time (the same
- *   pattern src/renderDrill.js still uses for its much smaller baked drill
+ *   pattern the old drill page still uses for its much smaller baked drill
  *   tree) -- at ~562 KB raw / ~53 KB gzip, that meant re-downloading the
  *   whole index, uncacheable, on every visit. src/buildEcoExplorer.js now
  *   writes it to its own static asset (dist/eco-explorer-lines.json,

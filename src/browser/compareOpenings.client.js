@@ -78,21 +78,56 @@ const { renderComparisonTable } = require('../compareOpeningsShared');
     return readBandState().band;
   }
 
+  let shown = [selectA.value, selectB.value];
   function rerender() {
     const openingA = bySlug[selectA.value];
     const openingB = bySlug[selectB.value];
     if (!openingA || !openingB) return; // defensive -- every <option> value is server-rendered from this same openings list
+    shown = [selectA.value, selectB.value];
     resultsEl.innerHTML = renderComparisonTable(openingA, openingB, currentBand());
   }
 
-  selectA.addEventListener('change', rerender);
-  selectB.addEventListener('change', rerender);
-  onBandStateChange(rerender);
+  // The choice is kept in the address, so Back, a reload and a shared link all
+  // show the same two openings.
+  function saveChoice() {
+    window.history.replaceState(null, '', `#a=${selectA.value}&b=${selectB.value}&band=${encodeURIComponent(currentBand())}`);
+  }
+
+  function readChoice() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    if (bySlug[params.get('a')] && bySlug[params.get('b')]) {
+      selectA.value = params.get('a');
+      selectB.value = params.get('b');
+    }
+    rerender();
+  }
+
+  function choose() {
+    // Picking the one that is already on the other side swaps them.
+    if (selectA.value === selectB.value) {
+      if (selectA.value === shown[0]) selectA.value = shown[1];
+      else selectB.value = shown[0];
+    }
+    rerender();
+    saveChoice();
+  }
+  selectA.addEventListener('change', choose);
+  selectB.addEventListener('change', choose);
+  const swap = document.getElementById('compare-swap');
+  if (swap) {
+    swap.addEventListener('click', () => {
+      [selectA.value, selectB.value] = [selectB.value, selectA.value];
+      choose();
+    });
+  }
+  onBandStateChange(() => { rerender(); if (window.location.hash) saveChoice(); });
+  window.addEventListener('hashchange', readChoice);
+  window.addEventListener('pageshow', readChoice);
 
   // Re-render once on load too: the shared header band control's own
   // server-rendered default (HEADER_BAND_DEFAULT) might not match whatever
   // band this visitor actually has stored (URL fragment/localStorage), the
   // same "hydrate to the real client state" step
   // bandHeaderControl.client.js's own init() does for its own <select>.
-  rerender();
+  readChoice();
 })();
