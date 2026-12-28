@@ -68,6 +68,7 @@ const GATED_PAGES = [
   'index.html', // homepage
   'chess-opening-tier-list.html', // the most visited page, and the one with the most boards on it
   'chess-opening-tier-list-maker.html', // the page people share links to
+  'daily.html', // the playable board
   'italian-game.html', // representative main opening page
   'italian-game-variations.html', // representative family/variations hub
   'methodology.html', // methodology page -- shipped and passing since 2026-08-16 (see MAX_ATTEMPTS comment for one flaky exception)

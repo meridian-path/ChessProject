@@ -264,7 +264,7 @@ test('buildStatic also writes one page per configured opening plus the openings 
     assert.match(homeHtml, /href="openings\.html"/);
 
     // Everything the new pages load is really there.
-    for (const file of ['llms.txt', 'data/chess-opening-win-rates.csv', 'data/daily.json', 'home.js', 'openings.js', 'tiers.js', 'tier-maker.js', 'daily.js', 'play.js', 'social/openings.png', 'embed/italian-game.html']) {
+    for (const file of ['llms.txt', 'data/chess-opening-win-rates.csv', 'data/daily/1.json', 'home.js', 'openings.js', 'tiers.js', 'tier-maker.js', 'daily.js', 'play.js', 'social/openings.png', 'embed/italian-game.html']) {
       assert.ok(fs.existsSync(path.join(outDir, file)), `expected ${file} to exist on disk`);
     }
     const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8');

@@ -28,7 +28,7 @@ function pageNameOf(entry) {
 
 test('GATED_PAGES includes the homepage, the tier list and three representative inner pages', () => {
   const names = GATED_PAGES.map(pageNameOf);
-  assert.equal(GATED_PAGES.length, 6);
+  assert.equal(GATED_PAGES.length, 7);
   assert.ok(names.includes('index.html'));
   assert.ok(names.includes('methodology.html'));
   assert.ok(names.includes('chess-opening-tier-list.html'));

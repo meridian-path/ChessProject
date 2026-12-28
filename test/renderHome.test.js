@@ -28,26 +28,13 @@ test('an opening short of games is still shown, without a made-up score', () => 
   assert.doesNotMatch(cell, /%/);
 });
 
-test('the teaser only asks about two openings with a clear winner, in name order, and says at which rating', () => {
-  const teaser = (scores, change = () => {}) => {
-    const entries = sampleEntries(scores);
-    change(entries);
-    const html = indexPage(entries);
-    return {
-      names: [...html.matchAll(/<div class="versus-half">[\s\S]*?<b>([^<]*)<\/b>/g)].map((m) => m[1]),
-      band: (html.match(/Which one scores higher at ([^?]*)\?/) || [])[1],
-    };
-  };
-  // 49.5 and 49.0 are too close at 5,000 games each; 49.0 and 46.0 are not.
-  assert.deepEqual(
-    teaser({ 'caro-kann-defense': [49.5, 5000], 'slav-defense': [49, 5000], 'french-defense': [46, 5000] }),
-    { names: ['French Defense', 'Slav Defense'], band: '1600-1800' }
-  );
-  const close = { 'caro-kann-defense': [49.5, 5000], 'slav-defense': [49, 5000] };
-  assert.deepEqual(teaser(close), { names: [], band: undefined });
-  // Nothing to ask at the default rating, but plenty of games settle it at 2000+.
-  const settled = (entries) => entries.forEach((e) => { e.model.bands.find((b) => b.band === '2000+').games = 500000; });
-  assert.deepEqual(teaser(close, settled), { names: ['Caro-Kann Defense', 'Slav Defense'], band: '2000+' });
+test('the homepage shows a daily position with whose move it is, and links to the page that plays it', () => {
+  const html = indexPage(sampleEntries());
+  const section = html.match(/<section class="home-daily[\s\S]*?<\/section>/)[0];
+  assert.match(section, /data-days="\d+"/);
+  assert.match(section, /What should (White|Black) play\?/);
+  assert.match(section, /<svg class="diagram"/);
+  assert.match(section, /href="daily\.html">Play today/);
 });
 
 test('every tool is reachable from the homepage', () => {

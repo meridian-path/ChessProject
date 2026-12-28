@@ -6,6 +6,8 @@
  * The rating is the one every other page remembers (bandState.client.js).
  */
 
+const { dayNumber, placeOfDay } = require('../daily');
+const { dailyTeaser } = require('../dailyTeaser');
 const { atBand } = require('../ratingBands');
 const { createPlayer } = require('./playLine');
 const { openingMarkSvg } = require('../openingMark');
@@ -103,3 +105,25 @@ function start() {
 }
 
 start();
+
+/** Swaps today's first position in when the visitor gets near it, so the page itself loads nothing extra. */
+function watchDaily() {
+  const section = document.getElementById('home-daily');
+  if (!section || !window.IntersectionObserver) return;
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    const { file, at } = placeOfDay(dayNumber(new Date()), Number(section.dataset.days));
+    fetch(`/${file}`).then((r) => r.json()).then((days) => {
+      const [first] = days[at];
+      const { svg, text: now } = dailyTeaser(first);
+      section.querySelector('.home-daily-board').innerHTML = svg;
+      document.getElementById('home-daily-now').textContent = now;
+      section.classList.toggle('home-daily--white', first.side === 'white');
+      section.classList.toggle('home-daily--black', first.side === 'black');
+    }).catch(() => { /* the board from the build stays */ });
+  }, { rootMargin: '600px' });
+  seen.observe(section);
+}
+
+watchDaily();

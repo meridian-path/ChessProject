@@ -26,9 +26,9 @@ function diagramPieces(board, { flip = false } = {}) {
   }).join('');
 }
 
-/** `lastOnly` draws just the newest move, for a position reached by many. */
-function diagramLines(ucis, { flip = false, lastOnly = false } = {}) {
-  return ucis.map((uci, i) => (lastOnly && i < ucis.length - 1 ? '' : `<g class="${i % 2 === 0 ? 'mk-w' : 'mk-b'}"><path pathLength="1" d="${movePath(uci, { unit: UNIT, flip })}"/></g>`)).join('');
+/** `lastOnly` draws just the newest move, for a position reached by many; `blackFirst` is for lines Black starts. */
+function diagramLines(ucis, { flip = false, lastOnly = false, blackFirst = false } = {}) {
+  return ucis.map((uci, i) => (lastOnly && i < ucis.length - 1 ? '' : `<g class="${(i % 2 === 0) !== blackFirst ? 'mk-w' : 'mk-b'}"><path pathLength="1" d="${movePath(uci, { unit: UNIT, flip })}"/></g>`)).join('');
 }
 
 function darkSquares() {
@@ -48,7 +48,24 @@ function darkSquares() {
 function renderLineDiagram(line, { flip = false, label = '', id = '', lastOnly = false } = {}) {
   const ucis = toUcis(line);
   const board = applyUciMoves(START_BOARD, ucis);
-  return `<svg class="diagram"${id ? ` id="${escapeAttr(id)}"` : ''} viewBox="-1.5 -1.5 323 323" role="img" aria-label="${escapeAttr(label)}" data-line="${ucis.join(' ')}"${flip ? ' data-flip="1"' : ''}><path class="diagram-paper" d="M0 0h320v320H0z"/><path class="diagram-dark" d="${darkSquares()}"/><g class="diagram-lines">${diagramLines(ucis, { flip, lastOnly })}</g><g class="diagram-pieces">${diagramPieces(board, { flip })}</g><path class="diagram-frame" d="M0 0h320v320H0z"/></svg>`;
+  const attrs = `${id ? ` id="${escapeAttr(id)}"` : ''} data-line="${ucis.join(' ')}"${flip ? ' data-flip="1"' : ''}`;
+  return diagramSvg({ attrs, label, lines: diagramLines(ucis, { flip, lastOnly }), pieces: diagramPieces(board, { flip }) });
 }
 
-module.exports = { UNIT, diagramPieces, diagramLines, renderLineDiagram };
+function diagramSvg({ attrs = '', label = '', lines = '', pieces = '', extra = '' }) {
+  return `<svg class="diagram"${attrs} viewBox="-1.5 -1.5 323 323" role="img" aria-label="${escapeAttr(label)}"><path class="diagram-paper" d="M0 0h320v320H0z"/><path class="diagram-dark" d="${darkSquares()}"/>${extra}<g class="diagram-lines">${lines}</g><g class="diagram-pieces">${pieces}</g><path class="diagram-frame" d="M0 0h320v320H0z"/></svg>`;
+}
+
+/** The letters and numbers along the bottom and left edges. */
+function coordinates(flip) {
+  const files = [...'abcdefgh'];
+  const at = (i) => (flip ? 7 - i : i);
+  return `<g class="diagram-coords" aria-hidden="true">${files.map((f, i) => `<text x="${at(i) * UNIT + UNIT - 2.5}" y="317.5" text-anchor="end">${f}</text>`).join('')}${files.map((_, i) => `<text x="2.5" y="${(flip ? i : 7 - i) * UNIT + 8.5}">${i + 1}</text>`).join('')}</g>`;
+}
+
+/** Any position, with the moves in `ucis` drawn over it. `board` is the position after them. */
+function renderPositionDiagram(board, { ucis = [], flip = false, label = '', blackFirst = false } = {}) {
+  return diagramSvg({ label, extra: coordinates(flip), lines: diagramLines(ucis, { flip, blackFirst }), pieces: diagramPieces(board, { flip }) });
+}
+
+module.exports = { UNIT, diagramPieces, diagramLines, renderLineDiagram, renderPositionDiagram };
