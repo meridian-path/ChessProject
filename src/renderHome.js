@@ -18,8 +18,9 @@ const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { renderLineDiagram } = require('./lineDiagram');
 const { openingMarkSvg } = require('./openingMark');
 const { RATING_BANDS } = require('./processRepertoire');
-const { sanText, scoreHalfWidth } = require('./winRates');
-const { clearlyDifferent } = require('./daily');
+const { sanText } = require('./winRates');
+const { dailySummary } = require('./dailyPuzzles');
+const { dailyTeaser } = require('./dailyTeaser');
 const { homeJsonLd } = require('./structuredData');
 const { absoluteUrl } = require('./site');
 const { SWITCH_CSS } = require('./ratingSwitch');
@@ -53,16 +54,14 @@ main .hero-list li { max-width: none; border-bottom: 1px solid currentColor; }
 .home-split { display: grid; gap: var(--space-5) var(--space-7); align-items: end; margin-top: var(--space-8); }
 .home-split h2, .home-openings h2, .home-ratings h2, .home-work h2 { font: var(--type-section-lead); font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); line-height: 0.98; margin: 0; }
 .home-split .lookup-form { margin: 0; }
-.versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: break-word; margin: var(--space-8) calc(50% - 50vw) 0; }
-.versus h2 { font: var(--type-section-lead); font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); line-height: 0.98; margin: 0 0 var(--space-3); }
-.versus-half { background: var(--sheet-pink); color: var(--on-pink); padding: var(--space-6) var(--space-3); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; text-align: center; }
-.versus--white .versus-half { background: var(--sheet-canary); color: var(--on-canary); }
-.versus-half + .versus-half { border-left: 2px solid currentColor; }
-.versus-half .opening-mark { width: min(100%, 260px); }
-.versus-half b { max-width: 100%; font: var(--weight-bold) condensed clamp(1.375rem, 1rem + 2vw, 2.25rem)/1.05 var(--font-display); }
-.versus-foot { grid-column: 1 / -1; background: var(--color-ink-9); color: var(--color-ink-0); padding: var(--space-6) calc(50vw - min(50vw - var(--gutter), var(--width-page) / 2)); display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-7); align-items: center; justify-content: space-between; }
-.versus-foot p { margin: 0; }
-.versus-foot .action-link--primary { background: var(--sheet-canary); border-color: var(--sheet-canary); color: var(--on-canary); }
+.home-daily { display: grid; grid-template-columns: minmax(0, 1fr); margin: var(--space-8) calc(50% - 50vw) 0; overflow-wrap: break-word; }
+.home-daily-board { display: grid; justify-items: center; padding: var(--space-6) var(--gutter); background: var(--sheet-pink); color: var(--on-pink); }
+.home-daily--white .home-daily-board { background: var(--sheet-canary); color: var(--on-canary); }
+.home-daily-board .diagram { width: min(100%, 420px); }
+.home-daily-text { padding: var(--space-6) var(--gutter); background: var(--color-ink-9); color: var(--color-ink-0); align-content: center; }
+.home-daily h2 { font: var(--type-section-lead); font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); line-height: 0.98; margin: 0 0 var(--space-3); }
+.home-daily .action-link--primary { margin-top: var(--space-3); background: var(--sheet-canary); border-color: var(--sheet-canary); color: var(--on-canary); }
+@media (min-width: 800px) { .home-daily { grid-template-columns: repeat(2, minmax(0, 1fr)); } .home-daily-text { display: grid; justify-items: start; padding-left: var(--space-8); } }
 .home-openings { margin-top: var(--space-8); }
 .poster { overflow-wrap: break-word; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); margin: var(--space-5) calc(50% - 50vw) 0; }
 .poster a > * { min-width: 0; max-width: 100%; }
@@ -163,44 +162,13 @@ function reportHtml(reportFile) {
     </section>`;
 }
 
-/** The closest two openings of one color at one rating whose gap is still bigger than chance, or null. */
-function closestClearPair(entries, side, band) {
-  const rows = ranked(entries, side, band).filter((r) => r.at).map(({ entry }) => {
-    const b = entry.model.bands.find((x) => x.band === band);
-    const win = side === 'white' ? b.whitePct : b.blackPct;
-    return { entry, score: b.scoreForSide, half: scoreHalfWidth(win, b.drawPct, b.games) };
-  });
-  const pairs = rows.flatMap((a, i) => rows.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => clearlyDifferent(a, b));
-  if (pairs.length === 0) return null;
-  const [closest] = pairs.sort((x, y) => (x[0].score - x[1].score) - (y[0].score - y[1].score));
-  // By name, so the order on the page doesn't give the answer away.
-  return { side, band, pair: closest.map((r) => r.entry).sort((a, b) => a.model.name.localeCompare(b.model.name)) };
-}
-
-/**
- * The teaser has to have an answer, so it asks about the first rating where
- * two openings really differ. Black first, because the list at the top of the
- * page already shows White's scores; White at the default rating comes last.
- */
-function teaser(entries) {
-  const others = Object.keys(RATING_BANDS).filter((band) => band !== HEADER_BAND_DEFAULT);
-  const order = [...[HEADER_BAND_DEFAULT, ...others].map((band) => ['black', band]), ...[...others, HEADER_BAND_DEFAULT].map((band) => ['white', band])];
-  for (const [side, band] of order) {
-    const found = closestClearPair(entries, side, band);
-    if (found) return found;
-  }
-  return null;
-}
-
-function dailyHtml(entries) {
-  const found = teaser(entries);
-  if (!found) return '';
-  const { side, band, pair } = found;
-  const half = (e) => `<div class="versus-half">${openingMarkSvg(e.openingConfig.line, { flip: side === 'black' })}<b>${displayName(e.model.name)}</b></div>`;
-  return `<section class="versus versus--${side}" aria-labelledby="daily-heading">
-      ${half(pair[0])}
-      ${half(pair[1])}
-      <div class="versus-foot"><div><h2 id="daily-heading">Which one scores higher ${atBand(band)}?</h2><p>There are five of these a day, and everyone gets the same five.</p></div>
+/** Today's first position, loaded by home.client.js; the build puts day one's there so there's always a board. */
+function dailyHtml() {
+  const { totalDays, first } = dailySummary();
+  const { svg, text } = dailyTeaser(first);
+  return `<section class="home-daily home-daily--${first.side}" id="home-daily" data-days="${totalDays}" aria-labelledby="daily-heading">
+      <a class="home-daily-board" href="daily.html" tabindex="-1" aria-hidden="true">${svg}</a>
+      <div class="home-daily-text"><h2 id="daily-heading">Find the best move</h2><p id="home-daily-now">${text}</p><p>You get five positions a day, from easy to hard, and everyone gets the same five.</p>
         <a class="action-link action-link--primary" href="daily.html">Play today&rsquo;s five</a></div>
     </section>`;
 }
@@ -260,7 +228,7 @@ function renderHomePage({ entries = [], drillFile = null, returnPrompt = '', nav
   const sections = [
     heroHtml(entries, returnPrompt),
     reportHtml(reportFile),
-    dailyHtml(entries),
+    dailyHtml(),
     posterHtml(entries),
     entries.length > 0 ? ratingsHtml(entries, repertoireHref) : '',
     workHtml(drillFile, builderFile),

@@ -1254,6 +1254,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   .diagram-lines path { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
   .diagram-lines .mk-w path { stroke: var(--color-accent-5); }
   .diagram-lines .mk-b path { stroke: var(--color-loss-5); }
+  .diagram-coords { fill: var(--diagram-ink); font-size: 8.5px; font-weight: 600; paint-order: stroke; stroke: var(--color-board-light); stroke-width: 3px; }
   .hatch-line { stroke: var(--diagram-ink); stroke-width: 1.6; }
 
   /* The back cover: everything on the site, one click from any page. */

@@ -1,14 +1,16 @@
 'use strict';
 
 /**
- * The daily five, played. Picks the day's questions from the list the build
- * published (src/daily.js), remembers an unfinished round for the rest of the
- * day, and keeps results and the streak in this browser only.
+ * The daily five, played: five positions, one try at the best move in each.
+ * Loads the day's positions (src/dailyPuzzles.js), remembers an unfinished
+ * round for the rest of the day, and keeps results and the streak in this
+ * browser only.
  */
 
-const { atBand } = require('../ratingBands');
-const { dayNumber, dailyQuestions, shareText, nextRecord } = require('../daily');
-const { renderLineDiagram } = require('../lineDiagram');
+const { boardFromFen } = require('../chessPosition');
+const { IDEAS, dayNumber, placeOfDay, isRight, shareText, nextRecord } = require('../daily');
+const { createMoveBoard, wait } = require('./moveBoard');
+const { reducedMotion } = require('./playLine');
 
 const STORE = 'rb.daily.v1';
 
@@ -27,10 +29,6 @@ function typographic(name) {
   return name.replace(/(\w)'/g, '$1’');
 }
 
-function movesText(san) {
-  return san.map((move, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${move}` : move)).join(' ');
-}
-
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (err) { return {}; }
 }
@@ -43,17 +41,24 @@ function sideName(side) {
   return side === 'white' ? 'White' : 'Black';
 }
 
-function start(root, pool) {
+/** "9. Nxe5 Qe7 10. Qh5", from the move the position asks for. */
+function lineText(q) {
+  return q.sans.map((san, i) => {
+    const whiteMoves = (i % 2 === 0) === (q.side === 'white');
+    const number = q.number + Math.floor((i + (q.side === 'white' ? 0 : 1)) / 2);
+    if (whiteMoves) return `${number}. ${san}`;
+    return i === 0 ? `${number}... ${san}` : san;
+  }).join(' ');
+}
+
+function start(root, questions, day) {
   const box = document.getElementById('daily-play');
   const marks = document.getElementById('daily-marks');
   const header = document.querySelector('.site-header');
-  const day = dayNumber(new Date());
-  const questions = dailyQuestions(pool, day);
-  if (questions.length === 0) return;
   const saved = load();
-  const picks = saved.open && saved.open.day === day ? saved.open.picks : [];
-  const rightAnswer = (q) => (q.options[0].score > q.options[1].score ? 0 : 1);
-  const results = () => picks.map((pick, i) => pick === rightAnswer(questions[i]));
+  const open = saved.open && saved.open.day === day && Array.isArray(saved.open.moves) ? saved.open.moves : [];
+  const picks = open.filter((uci, i) => questions[i] && questions[i].moves[uci]);
+  const results = () => picks.map((uci, i) => isRight(questions[i], uci));
 
   function paint(side) {
     const white = side === 'white';
@@ -68,60 +73,86 @@ function start(root, pool) {
     marks.replaceChildren(...questions.map((q, i) => {
       const state = i < done.length ? (done[i] ? 'is-right' : 'is-wrong') : (i === now ? 'is-now' : '');
       const label = i < done.length ? (done[i] ? 'right' : 'wrong') : 'not answered';
-      return el('li', { className: state }, el('span', { className: 'sr-only' }, `Question ${i + 1}: ${label}`));
+      return el('li', { className: state }, el('span', { className: 'sr-only' }, `Position ${i + 1}: ${label}`));
     }));
   }
 
-  function ask(index, moveFocus) {
+  /** Shows one position. `again` is a look back after the round: already answered, straight to the solution. */
+  async function show(index, { moveFocus = false, again = false } = {}) {
     const q = questions[index];
-    const winner = rightAnswer(q);
+    const best = q.line[0];
+    const mover = sideName(q.side);
+    const other = sideName(q.side === 'white' ? 'black' : 'white');
+    const lastNumber = q.side === 'white' ? `${q.number - 1}...` : `${q.number}.`;
     paint(q.side);
-    drawMarks(index);
-    const heading = el('h2', { className: 'daily-question', tabindex: '-1' }, q.kind === 'opening'
-      ? `Which scores higher for ${sideName(q.side)} ${atBand(q.band)}?`
-      : `${typographic(q.opening)}, ${sideName(q.side)} to move. Which scores higher ${atBand(q.band)}?`);
-    const after = el('div', { className: 'daily-after', 'aria-live': 'polite' }, el('p', {}, index === 0 ? 'Pick the board you think does better. A win counts as 1 point, a draw as half.' : 'Pick one.'));
-    const buttons = q.options.map((option, i) => {
-      const button = el('button', { type: 'button', className: 'daily-option', onclick: () => answer(i) });
-      const flip = q.side === 'black';
-      button.innerHTML = renderLineDiagram(option.line, { flip, label: `Board after ${movesText(option.san)}`, lastOnly: q.kind === 'move' });
-      button.append(
-        el('b', {}, q.kind === 'opening' ? typographic(option.name) : option.name),
-        el('span', { className: 'daily-line' }, movesText(option.san)),
-        el('span', { className: 'daily-number' }, el('span', { 'aria-hidden': 'true' }, '?'))
-      );
-      return button;
-    });
-
-    function answer(i) {
-      if (picks.length > index) return;
-      picks.push(i);
-      save({ ...load(), open: { day, picks } });
-      const [best, other] = [q.options[winner], q.options[1 - winner]];
-      buttons.forEach((button, k) => {
-        button.disabled = true;
-        button.querySelector('.daily-number').textContent = `${q.options[k].score.toFixed(1)}%`;
-        button.classList.toggle('is-lower', k !== winner);
-      });
-      drawMarks(index);
-      const last = index === questions.length - 1;
-      const next = el('button', { type: 'button', className: 'action-link action-link--primary', onclick: () => (last ? finish(true) : ask(index + 1, true)) }, last ? 'See your score' : 'Next question');
-      after.replaceChildren(
-        el('p', {}, `${i === winner ? 'Right.' : 'Not this time.'} ${typographic(best.name)} scores ${(best.score - other.score).toFixed(1)} points more, over ${best.games.toLocaleString('en-US')} games. `,
-          el('a', { href: `/${best.href}` }, q.kind === 'opening' ? 'See why' : `More on the ${typographic(q.opening)}`)),
-        next
-      );
-      next.focus({ preventScroll: true });
-    }
-
-    box.replaceChildren(heading, el('div', { className: 'daily-pair' }, ...buttons), after);
+    drawMarks(again ? -1 : index);
+    const heading = el('h2', { className: 'daily-question', tabindex: '-1' }, `${mover} to move. What’s the best move?`);
+    const boardBox = el('div', { className: 'daily-board' });
+    const opening = q.href ? el('a', { href: `/${q.href}` }, typographic(q.opening)) : typographic(q.opening);
+    const intro = el('p', {}, opening, `. ${other} just played ${lastNumber} ${q.last[1]}.`);
+    const after = el('div', { className: 'daily-after', 'aria-live': 'polite' });
+    const how = el('p', { className: 'daily-how' }, 'Click a piece to see where it can go, or drag it. You get one try.');
+    if (!again) after.append(how);
+    box.replaceChildren(el('div', { className: 'daily-position' }, boardBox, el('div', { className: 'daily-side' }, heading, intro, after)));
     if (moveFocus) heading.focus({ preventScroll: true });
+    if (moveFocus && box.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+
+    const board = createMoveBoard(boardBox, {
+      board: boardFromFen(q.board), flip: q.side === 'black', blackFirst: q.side === 'white',
+      label: `The board in the ${q.opening} after ${other} played ${q.last[1]}, ${mover} to move`,
+    });
+    await board.play(q.last[0]);
+
+    let uci = picks[index];
+    if (!again) {
+      uci = await board.ask(q.moves);
+      picks[index] = uci;
+      save({ ...load(), open: { day, moves: picks } });
+      drawMarks(index);
+    }
+    const right = isRight(q, uci);
+    if (!right && !again) {
+      if (!reducedMotion()) await wait(500);
+      board.undo();
+    }
+    if (again || !right) await board.play(best);
+    board.setLabel(`The board after the best move, ${q.sans[0]}`);
+
+    const answer = right ? q.moves[uci] : q.sans[0];
+    const verdict = again
+      ? el('p', {}, el('b', {}, `${q.sans[0]} is the best move.`), ` ${IDEAS[q.idea] || ''}`)
+      : el('p', {}, el('b', { className: 'daily-verdict' }, right ? 'Right.' : 'Not this time.'), ' ',
+        right ? `${answer} is the best move. ${IDEAS[q.idea] || ''}` : `You played ${q.moves[uci]}. The best move is ${q.sans[0]}. ${IDEAS[q.idea] || ''}`);
+    const last = index === questions.length - 1;
+    const next = again
+      ? el('button', { type: 'button', className: 'action-link action-link--primary', onclick: () => finish(true) }, 'Back to your score')
+      : el('button', { type: 'button', className: 'action-link action-link--primary', onclick: () => (last ? finish(true) : show(index + 1, { moveFocus: true })) }, last ? 'See your score' : 'Next position');
+    const buttons = el('div', { className: 'action-row' }, next);
+    after.replaceChildren(verdict, buttons);
+    // Another mate than the one in the answer ends the game there, so there's nothing to play on.
+    if (q.line.length > 1 && (right ? uci === best : true)) {
+      const onward = el('button', { type: 'button', className: 'action-link', onclick: async () => {
+        next.focus({ preventScroll: true });
+        onward.remove();
+        const moves = el('p', { className: 'daily-line' }, lineText(q));
+        buttons.before(moves);
+        for (const move of q.line.slice(1)) {
+          if (!reducedMotion()) await wait(450);
+          await board.play(move);
+        }
+        board.setLabel(`The board after ${lineText(q)}`);
+      } }, 'Show what comes next');
+      buttons.append(onward);
+    }
+    after.append(el('p', { className: 'daily-source' }, el('a', { href: `https://lichess.org/training/${q.id}`, rel: 'noopener noreferrer' }, 'Study it on Lichess'), `, where it’s rated ${q.rating}.`));
+    if (document.activeElement === document.body || again) next.focus({ preventScroll: true });
+    if (after.getBoundingClientRect().bottom > window.innerHeight) after.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   function finish(moveFocus) {
     const done = results();
     const right = done.filter(Boolean).length;
-    const record = { ...nextRecord(load(), day, done), open: { day, picks } };
+    const record = { ...nextRecord(load(), day, done), open: { day, moves: picks } };
     save(record);
     paint('white');
     drawMarks(-1);
@@ -136,31 +167,33 @@ function start(root, pool) {
       } catch (err) { /* closed the share sheet */ }
     } }, 'Share your score');
     const total = el('h2', { className: 'daily-result', tabindex: '-1', 'aria-label': `${right} out of ${done.length}` }, `${right}/${done.length}`);
-    const review = questions.map((q, i) => {
-      const best = q.options[rightAnswer(q)];
-      const other = q.options[1 - rightAnswer(q)];
-      const name = q.kind === 'opening' ? typographic(best.name) : `${best.name} in the ${typographic(q.opening)}`;
-      return el('li', {}, el('span', {}, `${done[i] ? 'Right' : 'Missed'}: `, el('a', { href: `/${best.href}` }, name), ` over ${typographic(other.name)}`), el('span', {}, `${best.score.toFixed(1)}% to ${other.score.toFixed(1)}%`));
-    });
+    const review = questions.map((q, i) => el('li', {},
+      el('span', {}, `${done[i] ? 'Right' : 'Missed'}: `, el('b', {}, q.sans[0]), ` in the ${typographic(q.opening)}`),
+      el('button', { type: 'button', className: 'daily-again', onclick: () => show(i, { moveFocus: true, again: true }) }, 'Look again', el('span', { className: 'sr-only' }, ` at position ${i + 1}`))));
     box.replaceChildren(
       total,
       el('p', { className: 'subtitle' }, `${record.streak === 1 ? 'Day one of a new streak.' : `${record.streak} days in a row.`} ${record.best > record.streak ? `Your best is ${record.best}. ` : ''}Five new ones tomorrow.`),
       el('div', { className: 'action-row' }, share, el('a', { className: 'action-link', href: '/drill.html' }, 'Practice an opening')),
       el('ul', { className: 'daily-review' }, ...review)
     );
-    if (moveFocus) total.focus({ preventScroll: true });
+    if (moveFocus) {
+      total.focus({ preventScroll: true });
+      if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+    }
   }
 
   if (picks.length >= questions.length) finish(false);
-  else ask(picks.length, false);
+  else show(picks.length);
 }
 
 const root = document.getElementById('daily');
 if (root) {
-  fetch(root.dataset.src)
+  const day = dayNumber(new Date());
+  const { file, at } = placeOfDay(day, Number(root.dataset.days));
+  fetch(`/${file}`)
     .then((response) => { if (!response.ok) throw new Error(String(response.status)); return response.json(); })
-    .then((pool) => start(root, pool))
+    .then((days) => start(root, days[at], day))
     .catch(() => {
-      document.getElementById('daily-play').append(el('p', { role: 'alert' }, 'Today’s questions didn’t load. Check your connection and refresh the page.'));
+      document.getElementById('daily-play').append(el('p', { role: 'alert' }, 'Today’s positions didn’t load. Check your connection and refresh the page.'));
     });
 }

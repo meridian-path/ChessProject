@@ -117,7 +117,7 @@ function tierMakerHtml() {
 }
 
 function dailyHtml() {
-  return page(`<div class="boxes"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i></div><h1 style="padding:0 60px;font-size:150px">The daily five</h1><div class="foot" style="position:absolute;bottom:0;width:100%"><span style="font:bold condensed 46px/1 var(--font-display)">Which opening scores higher?</span>${brand}</div>`);
+  return page(`<div class="boxes"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i></div><h1 style="padding:0 60px;font-size:150px">The daily five</h1><div class="foot" style="position:absolute;bottom:0;width:100%"><span style="font:bold condensed 46px/1 var(--font-display)">Find the best move</span>${brand}</div>`);
 }
 
 function packHtml(def) {

@@ -18,6 +18,22 @@ function reducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
+/** Slides one piece along its newly drawn path; `linesHtml` is every path, that one last. */
+async function slideMove(svg, uci, linesHtml, flip) {
+  const lines = svg.querySelector('.diagram-lines');
+  const pieces = svg.querySelector('.diagram-pieces');
+  const piece = pieces.querySelector(`[data-sq="${uci.slice(0, 2)}"]`);
+  const from = squareCentre(uci.slice(0, 2), { unit: UNIT, flip });
+  const to = squareCentre(uci.slice(2, 4), { unit: UNIT, flip });
+  lines.innerHTML = linesHtml;
+  const path = lines.lastElementChild.firstElementChild;
+  const timing = { duration: MOVE_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' };
+  path.animate([{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], timing);
+  pieces.appendChild(piece);
+  const slide = piece.animate([{ transform: 'none' }, { transform: `translate(${to[0] - from[0]}px, ${to[1] - from[1]}px)` }], timing);
+  await slide.finished;
+}
+
 function createPlayer(svg) {
   const lines = svg.querySelector('.diagram-lines');
   const pieces = svg.querySelector('.diagram-pieces');
@@ -55,16 +71,7 @@ function createPlayer(svg) {
       const uci = ucis[i];
       await new Promise((resolve) => { setTimeout(resolve, i === 0 ? 260 : PAUSE_MS); });
       if (mine !== run) return;
-      const piece = pieces.querySelector(`[data-sq="${uci.slice(0, 2)}"]`);
-      const from = squareCentre(uci.slice(0, 2), { unit: UNIT, flip });
-      const to = squareCentre(uci.slice(2, 4), { unit: UNIT, flip });
-      lines.innerHTML = diagramLines(ucis.slice(0, i + 1), { flip });
-      const path = lines.lastElementChild.firstElementChild;
-      const timing = { duration: MOVE_MS, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' };
-      path.animate([{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], timing);
-      pieces.appendChild(piece);
-      const slide = piece.animate([{ transform: 'none' }, { transform: `translate(${to[0] - from[0]}px, ${to[1] - from[1]}px)` }], timing);
-      try { await slide.finished; } catch (err) { return; }
+      try { await slideMove(svg, uci, diagramLines(ucis.slice(0, i + 1), { flip }), flip); } catch (err) { return; }
       if (mine !== run) return;
       board = applyUciMove(board, uci);
       pieces.innerHTML = diagramPieces(board, { flip });
@@ -74,4 +81,4 @@ function createPlayer(svg) {
   return { play, set };
 }
 
-module.exports = { createPlayer, reducedMotion };
+module.exports = { createPlayer, slideMove, reducedMotion };

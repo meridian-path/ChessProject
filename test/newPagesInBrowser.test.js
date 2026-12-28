@@ -12,6 +12,8 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 const { indexPage, buildPageScript, PAGE_SCRIPTS, STATIC_NAV } = require('../src/buildStatic');
 const { buildRankedPages } = require('../src/rankedPages');
+const { dayNumber, placeOfDay } = require('../src/daily');
+const { dailySummary, buildDailyPuzzles } = require('../src/dailyPuzzles');
 const { SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('../src/render');
 const { BANDS, sampleEntries } = require('./helpers/sampleWinRates');
 
@@ -71,30 +73,93 @@ async function open(path, options = {}) {
   return { page, errors, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
 }
 
-test('the daily five plays through, remembers the round after a reload, and counts the streak', { timeout: 60000 }, async () => {
+/** Today's five, as the page itself would load them. */
+function todaysFive() {
+  const { file, at } = placeOfDay(dayNumber(new Date()), dailySummary().totalDays);
+  return JSON.parse(buildDailyPuzzles().files.find((f) => f.file === file).text)[at];
+}
+
+async function clickMove(page, uci) {
+  await page.locator(`.move-from[data-square="${uci.slice(0, 2)}"]`).click();
+  await page.locator(`.move-to[data-square="${uci.slice(2, 4)}"]`).click();
+}
+
+test('the daily five plays through, right and wrong, and remembers the round and the streak', { timeout: 60000 }, async () => {
+  const five = todaysFive();
   const { page, done } = await open('/daily.html');
   for (let i = 0; i < 5; i += 1) {
-    await page.locator('.daily-option').first().click();
-    await page.locator('.daily-after button').waitFor();
-    const numbers = await page.locator('.daily-number').allTextContents();
-    assert.equal(numbers.length, 2);
-    for (const n of numbers) assert.match(n, /^\d+\.\d%$/);
-    assert.equal(await page.locator('.daily-option.is-lower').count(), 1);
+    const q = five[i];
+    await page.locator('.move-from').first().waitFor();
+    const wrong = Object.keys(q.moves).find((m) => m !== q.line[0] && !q.moves[m].endsWith('#'));
+    await clickMove(page, i === 1 ? wrong : q.line[0]);
+    const verdict = await page.locator('.daily-after').textContent();
+    if (i === 1) {
+      assert.match(verdict, /^Not this time\./);
+      assert.ok(verdict.includes(`You played ${q.moves[wrong]}. The best move is ${q.sans[0]}.`), verdict);
+    } else {
+      assert.ok(verdict.startsWith(`Right. ${q.sans[0]} is the best move.`), verdict);
+    }
+    assert.equal(await page.locator('.move-squares button').count(), 0, 'one try');
     if (i === 2) {
       await page.reload();
-      await page.locator('.daily-option').first().waitFor();
+      await page.locator('.move-from').first().waitFor();
       assert.equal(await page.locator('.daily-marks .is-right, .daily-marks .is-wrong').count(), 3, 'three answers survive the reload');
     } else {
-      await page.locator('.daily-after button').click();
+      await page.locator('.daily-after .action-link--primary').click();
     }
   }
-  const total = await page.locator('.daily-result').textContent();
-  assert.match(total, /^[0-5]\/5$/);
-  const right = await page.locator('.daily-marks .is-right').count();
-  assert.equal(total, `${right}/5`);
+  assert.equal(await page.locator('.daily-result').textContent(), '4/5');
   assert.match(await page.locator('#daily-play .subtitle').textContent(), /Day one of a new streak/);
   await page.reload();
-  assert.equal(await page.locator('.daily-result').textContent(), total, 'a finished day stays finished');
+  assert.equal(await page.locator('.daily-result').textContent(), '4/5', 'a finished day stays finished');
+  await page.locator('.daily-again').nth(1).click();
+  assert.ok((await page.locator('.daily-after').textContent()).startsWith(`${five[1].sans[0]} is the best move.`));
+  await page.getByRole('button', { name: 'Back to your score' }).click();
+  assert.equal(await page.locator('.daily-result').textContent(), '4/5', 'looking again changes nothing');
+  await done();
+});
+
+test('a daily position can be played by dragging or from the keyboard, and shows what comes next', { timeout: 60000 }, async () => {
+  const [first, second] = todaysFive();
+  // Tall enough that the whole board is in the window in any font.
+  const { page, done } = await open('/daily.html', { viewport: { width: 1280, height: 1400 } });
+  const from = page.locator(`.move-from[data-square="${first.line[0].slice(0, 2)}"]`);
+  const box = await from.boundingBox();
+  const middle = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(...middle);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await page.locator('.daily-marks .is-right, .daily-marks .is-wrong').count(), 0, 'dropped off the board: no move');
+  await page.mouse.move(...middle);
+  await page.mouse.down();
+  await page.mouse.move(middle[0] + 10, middle[1] + 10);
+  const to = await page.locator(`.move-to[data-square="${first.line[0].slice(2, 4)}"]`).boundingBox();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await page.locator('.daily-verdict', { hasText: 'Right.' }).waitFor();
+  await page.keyboard.press('Enter'); // the next button has the focus
+  await page.locator(`.move-from[data-square="${second.line[0].slice(0, 2)}"]`).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.move-to').count(), 0, 'Escape puts the piece back');
+  await page.keyboard.press('Enter');
+  await page.locator(`.move-to[data-square="${second.line[0].slice(2, 4)}"]`).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.daily-verdict', { hasText: 'Right.' }).waitFor();
+  if (second.line.length > 1) {
+    await page.getByRole('button', { name: 'Show what comes next' }).click();
+    const line = await page.locator('.daily-line').textContent();
+    for (const san of second.sans) assert.ok(line.includes(san), `${san} is missing from ${line}`);
+  }
+  await done();
+});
+
+test('the homepage loads today’s first position when it comes into view', { timeout: 30000 }, async () => {
+  const [first] = todaysFive();
+  const { page, done } = await open('/');
+  await page.locator('#home-daily').scrollIntoViewIfNeeded();
+  await page.waitForFunction((san) => document.getElementById('home-daily-now').textContent.includes(` just played ${san}.`), first.last[1]);
   await done();
 });
 

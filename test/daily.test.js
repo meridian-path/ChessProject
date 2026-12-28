@@ -2,20 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dayNumber, shuffled, clearlyDifferent, buildDailyPool, dailyQuestions, shareText, nextRecord } = require('../src/daily');
+const { Chess } = require('chess.js');
+const { SLOTS, IDEAS, DAYS_PER_FILE, QUESTIONS_PER_DAY, dayNumber, placeOfDay, isRight, shareText, nextRecord } = require('../src/daily');
+const { questionFrom, dailySummary, buildDailyPuzzles } = require('../src/dailyPuzzles');
+const { dailyTeaser } = require('../src/dailyTeaser');
+const { tagFor, playable } = require('../scripts/pickDailyPuzzles');
 
-const BANDS = ['1400-1600', '1600-1800'];
-const opening = (i, side) => ({
-  name: `${side} ${i}`, href: `${side}-${i}.html`, side, line: [{ uci: 'e2e4', san: 'e4' }],
-  bands: Object.fromEntries(BANDS.map((b) => [b, { score: 44 + i * 2, half: 1, games: 5000 }])),
-});
-const position = (i) => ({
-  name: `Position ${i}`, href: `p${i}.html`, line: ['e2e4'], san: ['e4'], side: 'black', band: BANDS[0],
-  replies: [{ uci: 'e7e5', san: 'e5', score: 45, half: 1, games: 900 }, { uci: 'c7c5', san: 'c5', score: 50, half: 1, games: 900 }],
-});
-const POOL = buildDailyPool({
-  openings: [...Array(5).keys()].flatMap((i) => [opening(i, 'white'), opening(i, 'black')]), bands: BANDS, positions: [...Array(6).keys()].map(position),
-});
+const BUILT = buildDailyPuzzles({ hrefs: new Map([['Italian Game', 'italian-game.html']]) });
+const DAYS = BUILT.files.flatMap((f) => JSON.parse(f.text));
 
 test('day 1 is December 22, 2026 wherever the visitor is, whatever the hour', () => {
   assert.equal(dayNumber(new Date(2026, 11, 22, 0, 1)), 1);
@@ -24,41 +18,72 @@ test('day 1 is December 22, 2026 wherever the visitor is, whatever the hour', ()
   assert.equal(dayNumber(new Date(2027, 6, 1, 12)), 192); // across the clock change
 });
 
-test('shuffled keeps every item, and the same seed gives the same order', () => {
-  const list = [...Array(50).keys()];
-  assert.deepEqual(shuffled(list, 7), shuffled(list, 7));
-  assert.notDeepEqual(shuffled(list, 7), list);
-  assert.deepEqual([...shuffled(list, 7)].sort((a, b) => a - b), list);
+test('every day has five positions, easy to hard, with no opening or position used twice', () => {
+  assert.ok(DAYS.length >= 365, `${DAYS.length} days`);
+  assert.equal(DAYS.length, BUILT.totalDays);
+  const seen = new Set();
+  DAYS.forEach((questions, i) => {
+    assert.equal(questions.length, QUESTIONS_PER_DAY);
+    questions.forEach((q, slot) => {
+      assert.ok(q.rating >= SLOTS[slot][0] && q.rating < SLOTS[slot][1], `day ${i + 1}, position ${slot + 1} is rated ${q.rating}`);
+      assert.ok(!seen.has(q.id), `${q.id} is used twice`);
+      seen.add(q.id);
+      assert.ok(q.idea === '' || IDEAS[q.idea], q.idea);
+    });
+    assert.equal(new Set(questions.map((q) => q.opening)).size, QUESTIONS_PER_DAY, `day ${i + 1} repeats an opening`);
+    assert.ok(new Set(questions.map((q) => q.side)).size === 2, `day ${i + 1} is all one color`);
+  });
 });
 
-test('a pair is only asked when the gap is bigger than both margins together, and never across colors', () => {
-  assert.equal(clearlyDifferent({ score: 50, half: 1 }, { score: 51.4, half: 1 }), false);
-  assert.equal(clearlyDifferent({ score: 50, half: 1 }, { score: 51.5, half: 1 }), true);
-  for (const [, i, j] of POOL.openingPairs) assert.equal(POOL.openings[i].side, POOL.openings[j].side);
-  const level = buildDailyPool({ openings: [{ ...opening(0, 'white') }, { ...opening(0, 'white') }], bands: BANDS, positions: [] });
-  assert.equal(level.openingPairs.length, 0);
-});
-
-test('every day has five questions, the same for everyone, each with one right answer and no opening twice', () => {
-  for (let day = 1; day <= 400; day += 1) {
-    const questions = dailyQuestions(POOL, day);
-    assert.equal(questions.length, 5);
-    assert.deepEqual(questions, dailyQuestions(POOL, day));
-    for (const q of questions) assert.notEqual(q.options[0].score, q.options[1].score);
-    const asked = questions.filter((q) => q.kind === 'opening').flatMap((q) => q.options.map((o) => o.name));
-    assert.equal(new Set(asked).size, asked.length, `day ${day} repeats an opening`);
+test('the answer is among the legal moves, and a mate in one really is mate', () => {
+  for (const q of DAYS.flat()) {
+    assert.equal(q.moves[q.line[0]], q.sans[0]);
+    assert.ok(Object.keys(q.moves).every((uci) => uci.length === 4), `${q.id} asks for a promotion`);
+    if (q.idea === 'mateIn1') assert.match(q.sans[0], /#$/);
   }
-  assert.notDeepEqual(dailyQuestions(POOL, 1), dailyQuestions(POOL, 2));
 });
 
-test('the right answer is not always on the same side', () => {
-  const left = [...Array(100).keys()].flatMap((d) => dailyQuestions(POOL, d + 1)).filter((q) => q.options[0].score > q.options[1].score).length;
-  assert.ok(left > 150 && left < 350, `right answer on the left ${left} times out of 500`);
+test('questionFrom gives the position before the last move, whose turn it is, and the moves that follow', () => {
+  const fen = new Chess().fen();
+  const q = questionFrom(['x1', fen, 'e2e4 e7e5 g1f3', '900', 'fork', 'Italian Game'], new Map([['Italian Game', 'italian-game.html']]));
+  assert.deepEqual([q.side, q.number, q.last, q.line, q.sans, q.href], ['black', 1, ['e2e4', 'e4'], ['e7e5', 'g1f3'], ['e5', 'Nf3'], 'italian-game.html']);
+  assert.equal(Object.keys(q.moves).length, 20);
+  assert.throws(() => questionFrom(['x2', fen, 'e2e4 e2e4', '900', '', 'Italian Game'], new Map()), /x2/);
 });
 
-test('a day before the first one, from a wrong clock, still gets questions; an empty pool gets none', () => {
-  assert.equal(dailyQuestions(POOL, -30).length, 5);
-  assert.deepEqual(dailyQuestions(buildDailyPool({ openings: [], bands: BANDS, positions: [] }), 1), []);
+test('only the best move counts, except that any checkmate beats a mating answer', () => {
+  const mate = { line: ['d8h4'], moves: { d8h4: 'Qh4#', d8g5: 'Qg5#', a7a6: 'a6' } };
+  assert.deepEqual(['d8h4', 'd8g5', 'a7a6', 'zzzz'].map((m) => isRight(mate, m)), [true, true, false, false]);
+  const quiet = { line: ['g1f3'], moves: { g1f3: 'Nf3', d1h5: 'Qh5#' } };
+  assert.equal(isRight(quiet, 'd1h5'), false);
+});
+
+test('each day has its own place, and the list starts again when it runs out, even from a wrong clock', () => {
+  assert.deepEqual(placeOfDay(1, 730), { file: 'data/daily/1.json', at: 0 });
+  assert.deepEqual(placeOfDay(DAYS_PER_FILE + 1, 730), { file: 'data/daily/2.json', at: 0 });
+  assert.deepEqual(placeOfDay(731, 730), placeOfDay(1, 730));
+  assert.deepEqual(placeOfDay(0, 730), placeOfDay(730, 730));
+  const names = new Set(BUILT.files.map((f) => f.file));
+  for (let day = -5; day <= BUILT.totalDays + 5; day += 1) {
+    const { file, at } = placeOfDay(day, BUILT.totalDays);
+    assert.ok(names.has(file) && JSON.parse(BUILT.files.find((f) => f.file === file).text)[at], `day ${day}`);
+  }
+});
+
+test('the homepage picture shows the position and never the answer', () => {
+  const { first, totalDays } = dailySummary();
+  assert.equal(totalDays, BUILT.totalDays);
+  const { svg, text } = dailyTeaser(first);
+  assert.match(text, /^(White|Black) just played \S+\. What should (White|Black) play\?$/);
+  assert.ok(!svg.includes(first.sans[0]) && !text.includes(first.sans[0]));
+});
+
+test('openings are matched to their Lichess tag, and positions that can promote are left out', () => {
+  assert.equal(tagFor('Grünfeld Defense'), 'Grunfeld_Defense');
+  assert.equal(tagFor("Queen's Gambit Declined"), 'Queens_Gambit_Declined');
+  assert.equal(playable(new Chess().fen(), ['e2e4', 'e7e5']), true);
+  assert.equal(playable(new Chess().fen(), ['e2e5', 'e7e5']), false);
+  assert.equal(playable('4k3/P7/8/8/8/8/8/4K3 b - - 0 1', ['e8e7', 'e1e2']), false);
 });
 
 test('the streak grows on consecutive days, resets after a missed one, and replaying a day changes nothing', () => {
@@ -72,5 +97,5 @@ test('the streak grows on consecutive days, resets after a missed one, and repla
 });
 
 test('shared text gives the score away but not the answers', () => {
-  assert.equal(shareText(3, [true, false, true, true, true]), 'Chess openings, the daily five No. 3: 4/5\n■□■■■\nhttps://repertoire-builder.com/daily.html');
+  assert.equal(shareText(3, [true, false, true, true, true]), 'Find the best move, the daily five No. 3: 4/5\n■□■■■\nhttps://repertoire-builder.com/daily.html');
 });
