@@ -14,6 +14,9 @@ const { TIER_NAMES, emptyList, encodeList, decodeList, countList, tierOf, place,
 
 const SAVED = 'rb.tierlist';
 const DRAG_AFTER = 6;
+// Within this many pixels of the top or bottom edge, a drag scrolls the page.
+const EDGE = 90;
+const SCROLL_PER_SECOND = 1100;
 
 function start() {
   const app = document.querySelector('.tm-app');
@@ -198,6 +201,25 @@ function start() {
     app.querySelectorAll('.is-over').forEach((el) => el.classList.remove('is-over'));
     if (ul) ul.classList.add('is-over');
   }
+  function showSpot() {
+    const spot = target(drag.at.x, drag.at.y);
+    mark(spot && spot.ul);
+  }
+  /** Runs for as long as something is being dragged: faster the closer it is to the edge. */
+  function scrollAtEdge(then) {
+    window.requestAnimationFrame((now) => {
+      if (!drag || !drag.ghost) return;
+      const { y } = drag.at;
+      const below = y - (window.innerHeight - EDGE);
+      const pull = y < EDGE ? (y - EDGE) / EDGE : Math.max(0, below) / EDGE;
+      if (pull !== 0) {
+        const seconds = Math.min(50, now - then) / 1000;
+        window.scrollBy({ top: Math.max(-1, Math.min(1, pull)) * SCROLL_PER_SECOND * seconds, behavior: 'instant' });
+        showSpot();
+      }
+      scrollAtEdge(now);
+    });
+  }
   function endDrag() {
     if (drag && drag.ghost) { drag.ghost.remove(); tiles.get(drag.slug).classList.remove('is-dragged'); }
     mark(null);
@@ -211,6 +233,7 @@ function start() {
   });
   window.addEventListener('pointermove', (event) => {
     if (!drag) return;
+    drag.at = { x: event.clientX, y: event.clientY };
     if (!drag.ghost) {
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_AFTER) return;
       const li = tiles.get(drag.slug);
@@ -224,11 +247,11 @@ function start() {
       li.classList.add('is-dragged');
       document.body.append(drag.ghost);
       dragged = true;
+      scrollAtEdge(window.performance.now());
     }
     drag.ghost.style.left = `${event.clientX - drag.dx}px`;
     drag.ghost.style.top = `${event.clientY - drag.dy}px`;
-    const spot = target(event.clientX, event.clientY);
-    mark(spot && spot.ul);
+    showSpot();
   });
   window.addEventListener('pointerup', (event) => {
     if (!drag) return;
