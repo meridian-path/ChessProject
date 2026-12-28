@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Interactive-state screenshot helper: both drill.html's session board and
- * repertoire-builder.html's #rb-workspace board are hidden behind a click
- * before they exist in the DOM, so the ordinary scripts/visual-qa.js (which
+ * Interactive-state screenshot helper: drill.html's board and
+ * repertoire-builder.html's #rb-workspace board are hidden until something
+ * is opened, so the ordinary scripts/visual-qa.js (which
  * screenshots a URL as-loaded, no interaction) cannot see them. Not a
  * permanent addition to package.json; run directly with
  * `node scripts/visual-qa-interactive.js`.
@@ -45,24 +45,8 @@ function startServer() {
 async function shootDrillSession(browser, port) {
   for (const vp of VIEWPORTS) {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
-    await page.goto(`http://127.0.0.1:${port}/drill.html`);
-    // Seed a real, fresh (never-attempted) card so "Start session" is enabled.
-    await page.evaluate(() => {
-      window.localStorage.setItem('rb.drill.v2', JSON.stringify({
-        v: 2,
-        migratedV1: true,
-        cards: [{
-          id: 'qa-1', play: [], fen: null, answerUci: 'e2e4', answerSan: 'e4',
-          side: 'white', band: '1600-1800', pool: 'blitz', openingSlug: 'qa',
-          openingName: 'QA', eco: 'C50', source: 'band-meta',
-          sm2: { rep: 0, ef: 2.5, intervalDays: 0, dueAt: null, lapses: 0, stuck: false },
-        }],
-      }));
-    });
-    await page.reload();
-    await page.locator('#drill-start-session').click();
-    await page.locator('#drill-session').waitFor({ state: 'visible' });
-    await page.locator('#drill-board svg.cm-chessboard').waitFor({ state: 'visible' });
+    await page.goto(`http://127.0.0.1:${port}/drill.html#opening=italian-game`);
+    await page.locator('.practice-board svg').first().waitFor({ state: 'visible' });
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, `drill-session-${vp.name}.png`) });
     await page.close();

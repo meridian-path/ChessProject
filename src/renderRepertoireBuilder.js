@@ -15,7 +15,7 @@
  * src/browser/repertoireBuilder.client.js; this file only emits the
  * server-rendered shell that client mounts into.
  *
- * NO-JS INVARIANT (this site's standing rule -- see src/renderDrill.js's own
+ * NO-JS INVARIANT (this site's standing rule -- see the old drill page's own
  * header comment for the precedent): a crawler or a visitor with JS
  * disabled must see a complete, honest description of the tool, never a
  * blank app div. Since the actual repertoire-building loop genuinely
@@ -84,7 +84,7 @@ const FIXED_POOL = 'blitz';
  * Reused, minimal design system additions this page needs -- zero new
  * design tokens (design-standards.md), every value below a `var(--...)`
  * reference. Emitted via renderDocumentHead's `extraCss` param (the same
- * mechanism src/renderDrill.js already uses) so no other page's <head>
+ * mechanism the old drill page already uses) so no other page's <head>
  * changes by one byte.
  */
 const BUILDER_CSS = `
@@ -116,7 +116,7 @@ const BUILDER_CSS = `
   }
 
   .btn-primary {
-    min-height: 44px; font: inherit; font-weight: var(--weight-bold);
+    min-height: 44px; font: inherit; font-weight: var(--weight-bold); text-decoration: none;
     padding: var(--space-3) var(--space-5); border: none; border-radius: var(--radius-md);
     background: var(--color-text); color: var(--color-bg); cursor: pointer;
   }
@@ -188,6 +188,14 @@ const BUILDER_CSS = `
   }
   .rb-play-btn[aria-pressed="true"] { background: var(--color-text); border-color: var(--color-text); color: var(--color-bg); }
 
+  @media (max-width: 600px) {
+    table.rb-band-table { min-width: 0; }
+    table.rb-band-table :is(th, td) { padding-inline: var(--space-1); }
+    table.rb-band-table :is(.ci, .rb-wide, .rb-games) { display: none; }
+  }
+  .rb-rating { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; margin: 0 0 var(--space-3); }
+  .rb-start-from { font-weight: var(--weight-bold); }
+
   .rb-out-of-book { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); }
   .rb-out-of-book h4 { margin-top: 0; }
 
@@ -205,7 +213,7 @@ const BUILDER_CSS = `
   }
   .rb-tree-delete {
     display: inline-flex; align-items: center; justify-content: center;
-    min-height: 24px; min-width: 24px; padding: 0 var(--space-1);
+    min-height: 40px; min-width: 40px; padding: 0 var(--space-1);
     border: none; background: none; color: var(--color-muted); cursor: pointer;
     font: inherit; font-size: var(--text-base); line-height: 1;
   }
@@ -294,12 +302,13 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
     </section>
 
     <noscript>
-      <p class="rb-empty-note">The Repertoire Builder needs JavaScript: it looks up live rating-band data as you play moves on the board, and saves your work to this browser. With JavaScript on, everything below runs entirely in your browser. Nothing you build here is sent to any server.</p>
+      <p class="rb-empty-note">You need JavaScript to build a repertoire. Everything you make stays in this browser.</p>
     </noscript>
 
     <section id="rb-library" aria-label="Your repertoires">
       <div class="rb-create-panel" id="rb-create-panel">
         <h2>Start a new repertoire</h2>
+        <p class="rb-start-from" id="rb-start-from" hidden></p>
         <form id="rb-create-form">
           <div class="rb-field">
             <label for="rb-name-input">Name</label>
@@ -319,6 +328,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
             </div>
           </fieldset>
           <button type="submit" class="btn-primary">Create repertoire</button>
+          <button type="button" class="btn-secondary" id="rb-create-cancel" hidden>Cancel</button>
         </form>
       </div>
 
@@ -387,6 +397,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
           <p class="rb-saved-note" id="rb-saved-note" role="status" aria-live="polite"></p>
         </div>
         <div class="rb-workspace-actions">
+          <a class="btn-primary" id="rb-practice-link" href="drill.html" hidden>Practice it</a>
           <button type="button" class="btn-secondary" id="rb-export-btn">Export PGN</button>
           <button type="button" class="btn-secondary" id="rb-rename-btn">Rename</button>
           <button type="button" class="btn-secondary" id="rb-close-btn">Back to my repertoires</button>
@@ -405,14 +416,16 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
             <div id="rb-board"></div>
           </div>
           <div class="rb-board-controls">
-            <button type="button" class="btn-secondary" id="rb-flip-btn">Flip board</button>
+            <button type="button" class="btn-secondary" id="rb-back-btn" disabled>Back one move</button>
             <button type="button" class="btn-secondary" id="rb-reset-btn">Back to start</button>
-            <button type="button" class="btn-secondary" id="rb-undo-btn" disabled>Undo last move</button>
+            <button type="button" class="btn-secondary" id="rb-undo-btn" disabled>Undo last change</button>
+            <button type="button" class="btn-secondary" id="rb-flip-btn">Flip board</button>
           </div>
         </div>
 
         <div class="rb-band-col" id="rb-band-panel">
           <h3>What people play here</h3>
+          <p class="rb-rating" id="rb-rating"></p>
           <div id="rb-band-table-wrapper"><p class="rb-empty-note">Loading scores&hellip;</p></div>
         </div>
 
@@ -426,7 +439,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd,
       </div>
     </section>
   </main>
-  ${renderFooter('Band data source: <a href="https://lichess.org/api" rel="noopener noreferrer">lichess.org/api</a>.', legalLinks)}
+  ${renderFooter('Counted from games on <a href="https://lichess.org" rel="noopener noreferrer">Lichess</a>.', legalLinks)}
 </div>
 <script src="repertoire-builder.js" defer></script>
 </body>

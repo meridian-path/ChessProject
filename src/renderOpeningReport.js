@@ -37,7 +37,7 @@ const IS_PLACEHOLDER = false;
 
 /**
  * Page-scoped CSS for the report's own layout, emitted via
- * renderDocumentHead's `extraCss` (same pattern as src/renderDrill.js's
+ * renderDocumentHead's `extraCss` (same pattern as the old drill page's
  * DRILL_CSS / src/renderEcoExplorerPage.js's explorer classes -- every
  * other page's `<head>` stays byte-for-byte unchanged). Built ENTIRELY from
  * existing DESIGN_TOKENS/THEME_ROLES values (design-standards.md: "NO NEW
@@ -107,7 +107,7 @@ const OPENING_REPORT_CSS = `
   .leak-list { list-style: none; margin: 0 0 var(--space-6); padding: 0; }
   .leak-row {
     display: grid;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-4);
     padding: var(--space-4) var(--space-5);
@@ -116,13 +116,14 @@ const OPENING_REPORT_CSS = `
     background: var(--color-surface);
     margin-bottom: var(--space-3);
   }
+  main :is(.leak-row, .watch-list li) { max-width: none; margin-left: 0; }
   .leak-rank {
     font: var(--type-section);
     letter-spacing: var(--type-section-tracking);
     color: var(--color-muted);
     min-width: 1.5em;
   }
-  .leak-cost { font: var(--type-subsection); letter-spacing: var(--type-subsection-tracking); text-align: right; white-space: nowrap; }
+  .leak-cost { font: var(--type-subsection); letter-spacing: var(--type-subsection-tracking); }
   .leak-cost-label { display: block; font: var(--type-metadata); letter-spacing: var(--type-metadata-tracking); color: var(--color-muted); font-weight: var(--weight-regular); }
   .leak-moves { font: var(--type-body); letter-spacing: var(--type-body-tracking); }
   .leak-actions { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -185,9 +186,9 @@ const OPENING_REPORT_CSS = `
   .data-handling h2 { margin-top: 0; }
 
   @media (max-width: 767px) {
-    .leak-row { grid-template-columns: auto 1fr; }
-    .leak-cost { grid-column: 2; justify-self: start; text-align: left; }
-    .leak-actions { grid-column: 1 / -1; flex-direction: row; }
+    .leak-row { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-4); }
+    .leak-body { grid-column: 1 / -1; }
+    .leak-actions { grid-column: 1 / -1; flex-flow: row wrap; }
   }
 
   /* The platform and username fields each

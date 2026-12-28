@@ -58,7 +58,9 @@ const { summarizeRatingHistory, summarizeGames } = require('../process');
 const {
   renderRatingTable, escapeHtml, displayName, formatPct, wrapTable,
 } = require('../render');
-const { readBandState, writeBandState } = require('./bandState.client');
+const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
+const { withThe } = require('../withThe');
+const { Chess } = require('chess.js');
 
 const GAMES_ENDPOINT_BASE = 'https://lichess.org/api/games/user/';
 const MAX_GAMES = 300;
@@ -92,17 +94,18 @@ function thumbPieceHtml(piece) {
 }
 
 /** @param {string[]} play a leak's `play` UCI path (always chess.js-standard, never Explorer-encoded -- see src/leakAnalysis.js's header comment). */
-function renderThumbBoard(play, label) {
+function renderThumbBoard(play, label, flip) {
   let board;
   try {
     board = applyUciMoves(START_BOARD, play);
   } catch (err) {
     board = START_BOARD; // never let a bad path crash the report; show the start position rather than nothing
   }
-  const rankOrder = [...RANKS].reverse();
+  const rankOrder = flip ? RANKS : [...RANKS].reverse();
+  const fileOrder = flip ? [...FILES].reverse() : FILES;
   let squares = '';
   for (const rank of rankOrder) {
-    for (const file of FILES) {
+    for (const file of fileOrder) {
       const square = `${file}${rank}`;
       const isDark = (FILES.indexOf(file) + RANKS.indexOf(rank)) % 2 === 0;
       squares += `<span class="thumb-sq thumb-sq--${isDark ? 'dark' : 'light'}">${thumbPieceHtml(board[square])}</span>`;
@@ -151,6 +154,8 @@ function formatSanLineFromUci(play) {
 
   let activeController = null; // AbortController for the in-flight games fetch, if any
   let reverseLookupPromise = null;
+  let lastRun = null; // the games behind the report on screen
+  let shownReport = null;
 
   function setStatus(html) {
     statusEl.innerHTML = html;
@@ -203,47 +208,62 @@ function formatSanLineFromUci(play) {
     return `eco-volume-${volume.toLowerCase()}.html`;
   }
 
+  /** "in the Italian Game", or the move number when the position has no name. */
+  function whereHtml(leak) {
+    const named = leak.opening && leak.opening.eco && leak.opening.name;
+    if (!named) return `on move ${Math.floor(leak.play.length / 2) + 1}`;
+    const name = displayName(leak.opening.name);
+    const the = withThe(leak.opening.name) === leak.opening.name ? '' : 'the ';
+    return `in ${the}${leak.links && leak.links.opening ? `<a href="${escapeHtml(leak.links.opening)}">${name}</a>` : name}`;
+  }
+
+  /** The moves up to a position and the one played there: "1. e4 c5 2. Nf3". */
+  function sanLine(play, lastUci) {
+    const chess = new Chess();
+    try {
+      return [...play, lastUci].map((uci, i) => {
+        const { san } = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        return i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san;
+      }).join(' ');
+    } catch (err) {
+      return '';
+    }
+  }
+
   // -- rendering: one leak row, collapsed with a progressive-disclosure
   // "why this is the recommendation" detail (spec 3.2.4 Screen 2) ----------
 
   function renderLeakRow(leak, index) {
     const detailId = `leak-detail-${index}`;
-    const openingLabel = leak.opening && leak.opening.name ? displayName(leak.opening.name) : 'this position';
-    const openingLink = leak.links.opening
-      ? `<a href="${escapeHtml(leak.links.opening)}">${openingLabel}</a>`
-      : openingLabel;
     return `
       <li class="leak-row">
         <span class="leak-rank">#${index + 1}</span>
-        ${renderThumbBoard(leak.play, `Position after ${formatSanLineFromUci(leak.play)}, ${leak.color} to move`)}
-        <div>
-          <p class="leak-moves">In ${openingLink}, you played <strong>${escapeHtml(leak.yourMove.san)}</strong>
-            (${leak.yourMove.yourCount} times). The best-scoring move here at your rating is
-            <strong>${escapeHtml(leak.bandMove.san)}</strong>.</p>
+        ${renderThumbBoard(leak.play, `Position after ${formatSanLineFromUci(leak.play)}, ${leak.color} to move`, leak.color === 'black')}
+        <div class="leak-body">
+          <p class="leak-moves">You played <strong>${escapeHtml(leak.yourMove.san)}</strong> ${whereHtml(leak)}
+            in ${leak.yourMove.yourCount} games. <strong>${escapeHtml(leak.bandMove.san)}</strong> scores best there at this rating.</p>
           <p class="leak-cost"><span class="leak-cost-label">Costs you about</span>${leak.costPer100.toFixed(1)} points per 100 games</p>
           <button type="button" class="leak-toggle" aria-expanded="false" aria-controls="${detailId}" data-leak-toggle="${index}">See the numbers</button>
         </div>
         <div class="leak-actions">
-          <a href="${escapeHtml(leak.links.drill)}">Drill this</a>
-          <a href="${escapeHtml(leak.links.builder)}">Fix it in the Repertoire Builder</a>
+          <a href="${escapeHtml(leak.links.drill)}">Practice it</a>
+          <a href="${escapeHtml(leak.links.builder)}">Add it to a repertoire</a>
         </div>
         <div class="leak-detail" id="${detailId}" hidden>
-          <p class="report-provenance">Your move: ${formatPct(leak.yourMove.score * 100)}% score over ${leak.yourMove.bandGames.toLocaleString()}
-            band games at this position (your own sample: ${leak.yourMove.yourCount} games). Band's best:
-            ${escapeHtml(leak.bandMove.san)}, ${formatPct(leak.bandMove.score * 100)}% score over ${leak.bandMove.bandGames.toLocaleString()} games.
-            Confidence lower/upper bounds: yours ${formatPct(leak.yourMove.scoreLo * 100)}&ndash;${formatPct(leak.yourMove.scoreHi * 100)}%,
-            band's ${formatPct(leak.bandMove.scoreLo * 100)}&ndash;${formatPct(leak.bandMove.scoreHi * 100)}%.</p>
+          <p class="report-provenance">At this rating, ${escapeHtml(leak.yourMove.san)} scores ${formatPct(leak.yourMove.score * 100)}% over ${leak.yourMove.bandGames.toLocaleString()} games
+            and ${escapeHtml(leak.bandMove.san)} scores ${formatPct(leak.bandMove.score * 100)}% over ${leak.bandMove.bandGames.toLocaleString()}.
+            Allowing for luck, that&rsquo;s ${formatPct(leak.yourMove.scoreLo * 100)} to ${formatPct(leak.yourMove.scoreHi * 100)}%
+            against ${formatPct(leak.bandMove.scoreLo * 100)} to ${formatPct(leak.bandMove.scoreHi * 100)}%.</p>
         </div>
       </li>`;
   }
 
   function renderWatchList(watchList) {
     if (!watchList || watchList.length === 0) return '';
-    const rows = watchList.map((w) => `<li>${escapeHtml(w.yourMove.san)}, played ${w.sampleSize} times, ${(w.winRate * 100).toFixed(0)}% score in your own games
-      (this is your own small sample, not ranked against band data as a leak).</li>`).join('');
+    const rows = watchList.map((w) => `<li><strong>${escapeHtml(sanLine(w.play, w.yourMove.uci) || w.yourMove.san)}</strong>, as ${w.color === 'white' ? 'White' : 'Black'}. You scored ${(w.winRate * 100).toFixed(0)}% in ${w.sampleSize} games.</li>`).join('');
     return `<section>
       <h2>Worth watching</h2>
-      <p class="report-provenance">You&rsquo;ve done badly in these, but in too few games to call them leaks.</p>
+      <p class="report-provenance">You&rsquo;ve done badly with these moves. Other people score fine with them, so it may be what you play later.</p>
       <ul class="watch-list">${rows}</ul>
     </section>`;
   }
@@ -357,6 +377,7 @@ function formatSanLineFromUci(play) {
         if (!detail) return;
         const expanded = btn.getAttribute('aria-expanded') === 'true';
         btn.setAttribute('aria-expanded', String(!expanded));
+        btn.textContent = expanded ? 'See the numbers' : 'Hide the numbers';
         if (expanded) detail.setAttribute('hidden', '');
         else detail.removeAttribute('hidden');
       });
@@ -417,17 +438,32 @@ function formatSanLineFromUci(play) {
         }
       })();
       writeBandState({ band: correctBand, pool: current.pool, color: current.color });
-      runReport(report.username, report.platform === 'chesscom' ? 'chesscom' : 'lichess');
+      compareAt(report);
     });
   }
 
+  /** Works out the report again for the rating now chosen, from the games already here if there are any. */
+  function compareAt(report) {
+    if (lastRun && lastRun.username === report.username && lastRun.platform === report.platform) analyse(lastRun);
+    else runReport(report.username, report.platform === 'chesscom' ? 'chesscom' : 'lichess');
+  }
+
+  onBandStateChange((state) => {
+    if (!shownReport || state.band === shownReport.band) return;
+    // A saved or shared report has to fetch the games again, so that's a choice.
+    if (lastRun) { compareAt(shownReport); return; }
+    setStatus(`<p class="report-band-warning">This report is for ${escapeHtml(bandLabel(shownReport.band))}. <button type="button" class="fetch-cancel" data-compare-at>Compare with ${escapeHtml(bandLabel(state.band))}</button></p>`);
+    statusEl.querySelector('[data-compare-at]').addEventListener('click', () => compareAt(shownReport));
+  });
+
   function renderSuccessScreen(report, watchList, opts = {}) {
+    shownReport = report;
     const { cancelled = false, bandWarning = null } = opts;
     const platform = report.platform === 'chesscom' ? 'chesscom' : 'lichess';
     setPlatform(platform);
     const top = report.leaks[0];
     const verdict = top
-      ? `Your biggest opening leak is ${escapeHtml(top.yourMove.san)}${top.opening && top.opening.name ? ` in the ${displayName(top.opening.name)}` : ''}. It costs you about ${top.costPer100.toFixed(1)} points per 100 games.`
+      ? `Your biggest opening leak is ${escapeHtml(top.yourMove.san)} ${whereHtml(top)}. It costs you about ${top.costPer100.toFixed(1)} points per 100 games.`
       : 'No leaks found. In the positions that could be compared, your moves score about as well as the best ones at your rating.';
     const platformLabel = platform === 'chesscom' ? ' (Chess.com)' : '';
     // Ordered to match the real pipeline (fetched -> usable for analysis ->
@@ -435,7 +471,7 @@ function formatSanLineFromUci(play) {
     // 241 usable, 240 in coverage) read as "almost all, minus the odd one
     // out" instead of a contradiction (site-audit item: "caption math reads
     // contradictory").
-    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable, and ${report.gamesInCoverage.toLocaleString()} of those could be compared. ${escapeHtml(bandLabel(report.band))}, ${escapeHtml(report.pool)}${platformLabel}, retrieved ${escapeHtml(new Date(report.generated).toISOString().slice(0, 10))}.${cancelled ? ' (You stopped it early, so this only uses the games that had loaded.)' : ''}`;
+    const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable, and ${report.gamesInCoverage.toLocaleString()} of those could be compared. ${escapeHtml(bandLabel(report.band))}, ${escapeHtml(report.pool)}${platformLabel}, ${escapeHtml(new Date(report.generated).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}.${cancelled ? ' (You stopped it early, so this only uses the games that had loaded.)' : ''}`;
 
     const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i)).join('');
 
@@ -456,7 +492,7 @@ function formatSanLineFromUci(play) {
     // worse, fetch Lichess data for a Chess.com username that may not even
     // exist there under the same handle.
     const historySection = platform === 'chesscom'
-      ? '<p class="empty-note">Rating history and recent games are Lichess-only for now.</p>'
+      ? '<p class="empty-note">Rating history and recent games only work for Lichess names so far.</p>'
       : '<div id="report-history-mount"><p class="status-message status-message--loading">Loading rating history and recent games&hellip;</p></div>';
 
     setResult(`
@@ -675,7 +711,9 @@ function formatSanLineFromUci(play) {
     activeController = new AbortController();
     const controller = activeController;
 
-    setStatus('<p class="status-message status-message--loading">Starting&hellip;</p>');
+    lastRun = null;
+    shownReport = null;
+    updateProgress(0);
     setResult('');
 
     // Kicked off now, in parallel with the (much heavier) game fetch below,
@@ -715,7 +753,8 @@ function formatSanLineFromUci(play) {
       }
     }
 
-    setStatus('<p class="status-message status-message--loading">Analysing your games&hellip;</p>');
+    // A newer search has started since.
+    if (controller !== activeController) return;
 
     const fetchedCount = platform === 'chesscom' ? chessComGames.length : lines.length;
     if (cancelled && fetchedCount === 0) {
@@ -723,6 +762,14 @@ function formatSanLineFromUci(play) {
       renderDesignedState('cancelled', { username, platform });
       return;
     }
+
+    lastRun = { username, platform, lines, chessComGames, cancelled, profilePromise };
+    await analyse(lastRun);
+  }
+
+  async function analyse(run) {
+    const { username, platform, lines, chessComGames, cancelled, profilePromise } = run;
+    setStatus('<p class="status-message status-message--loading">Going through your games&hellip;</p>');
 
     const state = (() => {
       try {
@@ -758,6 +805,8 @@ function formatSanLineFromUci(play) {
         yieldFn: yieldToRender,
       });
 
+    // The rating changed, or someone else was looked up, while this was working.
+    if (lastRun !== run || readBandState().band !== state.band) return;
     setStatus('');
 
     if (!result.ok) {

@@ -1,43 +1,45 @@
 'use strict';
 
 /**
- * Builds the practice deck behind each tracked opening: dist/data/drill/
- * <slug>.json, read by src/browser/drill.client.js.
+ * Builds the practice decks: dist/data/drill/<slug>.json, read by
+ * src/browser/drill.client.js. The monthly dataset is far too large to query
+ * from a browser, so the decks are cut from it at build time.
  *
- * Why this exists: the drill used to seed itself from data/rep/ alone,
- * which stops about four plies in. Eight of the twelve tracked openings
- * (the Italian Game included) start at or past that depth, so picking one
- * added zero cards. The monthly aggregate dataset goes deep enough, but is
- * far too large to query from a browser, so the decks are cut at build time.
- *
- * A deck is two kinds of card:
- *   - 'line': the opening's own moves for its side (1.e4, 2.Nf3, 3.Bc4 for
- *     the Italian). The answer is what makes it that opening.
+ * Every opening gets up to two decks: one for the side that plays it, and
+ * "vs-<slug>" for the side facing it. A deck is a small tree of positions
+ * where it's your move, in two kinds:
+ *   - 'line': the moves that reach the opening. The answer is fixed.
  *   - 'reply': what to play against the most common answers. The answer is
- *     the move with the highest score lower bound among moves with at least
- *     MIN_MOVE_GAMES games, the same rule the repertoire packs use. The
- *     games floor is lower than the packs' own (300) because a practice card
- *     shows its sample size next to the answer.
+ *     the move with the highest score lower bound among moves that at least
+ *     MIN_MOVE_GAMES games and MIN_MOVE_SHARE of players chose, so a rare
+ *     move with a lucky month is never what gets taught.
  */
 
 const { explorerShapedResponse } = require('./aggregateSource');
 const { posKeyFor } = require('./bandShards');
 const { scoreInterval } = require('./stats');
 const { RATING_BAND_KEYS } = require('./ratingBands');
+const { withThe, FIRST_MOVES } = require('./winRates');
+const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
+const { OPENINGS } = require('./openings');
+const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
+const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamilies');
 
 const DECK_BANDS = RATING_BAND_KEYS;
-// An opening is offered when all of these can fill a deck. Few people play
-// the King's Indian or the Slav below them, so a deck may leave the lower
-// ratings out; drillDeck.js then uses the next rating up.
-const REQUIRED_BANDS = DECK_BANDS.slice(DECK_BANDS.indexOf('1400-1600'));
 const DECK_POOL = 'blitz';
-const DECK_SIZE = 8;
+const DECK_SIZE = 24;
 const MIN_MOVE_GAMES = 100;
-// Below this many cards an opening is not worth offering as a practice deck.
-const MIN_DECK_CARDS = 4;
+const MIN_MOVE_SHARE = 0.1;
+// A rating needs this many positions, and this many past the opening's own
+// moves, or practice would be over before it started.
+const MIN_DECK_CARDS = 5;
+const MIN_REPLY_CARDS = 3;
+// An opening is offered when at least this many ratings can fill a deck. The
+// others use the nearest rating that can (drillDeck.js), and the page says so.
+const MIN_DECK_BANDS = 3;
 const MAX_REPLIES_PER_POSITION = 3;
-const MAX_LOOKUPS = 80;
-const MAX_LISTED_MOVES = 12;
+const MAX_LOOKUPS = 160;
+const MAX_LISTED_MOVES = 6;
 
 function sideToMove(play) {
   return play.length % 2 === 0 ? 'white' : 'black';
@@ -73,7 +75,18 @@ function familyHolding({ aggregates, families, band, posKey }) {
   return best;
 }
 
-function lookupPosition({ aggregates, families, band, play }) {
+// The same early positions come up in deck after deck.
+const lookedUp = new WeakMap();
+function lookupPosition(args) {
+  const { aggregates, band, play } = args;
+  if (!lookedUp.has(aggregates)) lookedUp.set(aggregates, new Map());
+  const known = lookedUp.get(aggregates);
+  const key = `${band} ${play.join(' ')}`;
+  if (!known.has(key)) known.set(key, readPosition(args));
+  return known.get(key);
+}
+
+function readPosition({ aggregates, families, band, play }) {
   const familySlug = familyHolding({ aggregates, families, band, posKey: posKeyFor(play).posKey });
   const response = explorerShapedResponse({ aggregates, play, band, pool: DECK_POOL, familySlug });
   const total = response.white + response.draws + response.black;
@@ -81,7 +94,7 @@ function lookupPosition({ aggregates, families, band, play }) {
   const moves = response.moves.map((m) => {
     const games = m.white + m.draws + m.black;
     const interval = forWhite ? scoreInterval(m.white, m.draws, m.black) : scoreInterval(m.black, m.draws, m.white);
-    return { uci: m.uci, san: m.san, games, playedPct: total > 0 ? games / total : null, score: interval.score, scoreLo: interval.low };
+    return { uci: m.uci, san: m.san, games, playedPct: total > 0 ? games / total : null, score: interval.score, scoreLo: interval.low, half: interval.half };
   });
   return { total, moves };
 }
@@ -99,7 +112,7 @@ function card({ kind, play, answer, moves }) {
     play,
     answerUci: answer.uci,
     answerSan: answer.san,
-    moves: listed.map((m) => ({ uci: m.uci, san: m.san, games: m.games, playedPct: round(m.playedPct), score: round(m.score) })),
+    moves: listed.map((m) => ({ uci: m.uci, san: m.san, games: m.games, playedPct: round(m.playedPct), score: round(m.score), half: round(m.half) })),
   };
 }
 
@@ -122,7 +135,9 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
     const eligible = moves.filter((m) => m.games >= MIN_MOVE_GAMES);
     if (eligible.length === 0) continue;
     if (sideToMove(play) === opening.side) {
-      const best = eligible.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a));
+      const common = eligible.filter((m) => m.playedPct >= MIN_MOVE_SHARE);
+      if (common.length === 0) continue;
+      const best = common.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a));
       cards.push(card({ kind: 'reply', play, answer: best, moves }));
       frontier.push({ play: [...play, best.uci], games: total });
     } else {
@@ -135,24 +150,81 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
 }
 
 /**
- * @param {{aggregates: object, openings: object[]}} args
- * @returns {Array<{v:1, slug:string, name:string, side:string, eco:string, bands:Object<string, object[]>}>}
- *   only openings with MIN_DECK_CARDS or more at every REQUIRED_BANDS rating.
- *   A rating with fewer is left out of `bands`, so a visitor is never sent to
- *   a deck that turns out to be nearly empty.
+ * The openings to offer: the ones with their own page, then the bigger
+ * families from the encyclopedia. A family named after a first move is not
+ * an opening to practice.
  */
-function buildDrillDecks({ aggregates, openings }) {
-  const families = familySlugs(aggregates);
-  return openings
-    .map((opening) => {
-      const bands = {};
-      for (const band of DECK_BANDS) {
-        const cards = buildDeckForBand({ aggregates, families, opening, band });
-        if (cards.length >= MIN_DECK_CARDS) bands[band] = cards;
-      }
-      return { v: 1, slug: opening.slug, name: opening.name, side: opening.side, eco: opening.ecoHint, bands };
-    })
-    .filter((deck) => REQUIRED_BANDS.every((band) => deck.bands[band]));
+function practiceOpenings(ecoLines) {
+  const own = OPENINGS.map((o) => ({ ...o, href: `${o.slug}.html`, idea: o.strategy }));
+  const names = new Set(own.map((o) => o.name));
+  const families = t1Families(buildFamilyIndex(ecoLines))
+    .filter((f) => !names.has(f.family) && !FIRST_MOVES[f.family])
+    .map((f) => ({ slug: f.slug, name: f.family, side: f.mainLineSide, ecoHint: f.mainLine.eco, line: f.mainLine.plies, href: familyHubFilename(f.slug), idea: FAMILY_STRATEGY[f.slug] || '' }));
+  return [...own, ...families];
 }
 
-module.exports = { buildDrillDecks, buildDeckForBand, DECK_BANDS, REQUIRED_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS };
+/** What a position is called, by position, so a transposition gets its name too. */
+function positionNames(ecoLines) {
+  return new Map(ecoLines.map((l) => [posKeyFromEpd(fenToEpd(l.finalFen)), { family: l.family, name: l.name }]));
+}
+
+/** "Two Knights Defense" where the opening is the Italian Game; null for no name of its own. */
+function shortName(found, openingName) {
+  if (!found) return null;
+  if (found.family !== openingName) return found.name;
+  return found.name.startsWith(`${openingName}: `) ? found.name.slice(openingName.length + 2) : null;
+}
+
+/** Adds the variation's name at a card's position, and the new one its answer makes. */
+function withNames(cards, names, openingName) {
+  const lookUp = (play) => names.get(posKeyFor(play).posKey);
+  const nameOf = (play) => shortName(lookUp(play), openingName);
+  return cards.map((c) => {
+    if (c.kind === 'line') return c;
+    // The last named position on the way here, which may be the opening itself.
+    let n = c.play.length;
+    while (n > 0 && !lookUp(c.play.slice(0, n))) n -= 1;
+    const at = nameOf(c.play.slice(0, n));
+    const to = nameOf([...c.play, c.answerUci]);
+    return { ...c, ...(at ? { at } : {}), ...(to && to !== at ? { to } : {}) };
+  });
+}
+
+function enough(cards) {
+  return cards.length >= MIN_DECK_CARDS && cards.filter((c) => c.kind === 'reply').length >= MIN_REPLY_CARDS;
+}
+
+/**
+ * @param {{aggregates: object, openings: Array<{slug, name, side, ecoHint, line: Array<{uci, san}>, href, idea}>, names?: Map}} args
+ * @returns {Array<{v:1, slug:string, opening:string, name:string, against:boolean, side:string, eco:string, line:string[], bands:Object<string, object[]>}>}
+ *   `opening` is the opening's own slug, which both of its decks share.
+ */
+function buildDrillDecks({ aggregates, openings, names = new Map() }) {
+  const families = familySlugs(aggregates);
+  const deck = (opening, against) => {
+    const side = against === (opening.side === 'white') ? 'black' : 'white';
+    const bands = {};
+    for (const band of DECK_BANDS) {
+      const cards = buildDeckForBand({ aggregates, families, opening: { ...opening, side }, band });
+      if (enough(cards)) bands[band] = withNames(cards, names, opening.name);
+    }
+    return {
+      v: 1,
+      slug: against ? `vs-${opening.slug}` : opening.slug,
+      opening: opening.slug,
+      name: against ? `Against ${withThe(opening.name)}` : opening.name,
+      against,
+      side,
+      eco: opening.ecoHint,
+      href: opening.href,
+      idea: opening.idea,
+      line: opening.line.map((p) => p.uci),
+      bands,
+    };
+  };
+  return openings
+    .flatMap((opening) => [deck(opening, false), deck(opening, true)])
+    .filter((d) => Object.keys(d.bands).length >= MIN_DECK_BANDS);
+}
+
+module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_MOVE_SHARE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };

@@ -22,6 +22,7 @@ const path = require('path');
 
 const { buildEcoDataset } = require('./ecoData');
 const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamilies');
+const { withThe } = require('./withThe');
 const { FAMILY_STRATEGY, VOLUME_STRATEGY, assertFamilyStrategyComplete } = require('./ecoFamilyStrategy');
 const { buildFamilyBandStats } = require('./processEcoFamilies');
 const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
@@ -79,18 +80,11 @@ function findT0CrossLink(familyEntry) {
   return match ? { label: match.name, href: `${match.slug}.html` } : null;
 }
 
-/**
- * Site-audit item 5 (2026-08-26): a T1 family's matching drill, when one
- * exists. Same exact-name-match discipline as findT0CrossLink above --
- * `drillPages` (buildStatic.js's DRILL_PAGES, keyed by opening slug, same
- * shape src/buildContent.js's own drillFile lookup already uses) currently
- * has exactly one entry (the Italian Game), so this is `null` for every
- * other family. Never a fabricated link to a drill that doesn't exist yet.
- */
+/** The link to practice this family, when it has a deck. `drillPages` maps an opening's slug to its page. */
 function findDrillCrossLink(familyEntry, drillPages) {
   const match = OPENINGS.find((o) => o.name === familyEntry.family);
-  const drillFile = match ? drillPages[match.slug] : null;
-  return drillFile ? { label: `${match.name} drill`, href: drillFile, note: 'Pick a move, then see whether it’s the usual one at your rating and what it scores.' } : null;
+  const drillFile = drillPages[match ? match.slug : familyEntry.slug];
+  return drillFile ? { label: `Practice ${withThe(familyEntry.family)}`, href: drillFile, note: 'Play it on the board against the moves people use at your rating.' } : null;
 }
 
 /**

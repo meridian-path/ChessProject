@@ -3,9 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildDrillDecks, buildDeckForBand, DECK_BANDS, REQUIRED_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS } = require('../src/buildDrillDecks');
+const { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, DECK_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS, MIN_DECK_BANDS } = require('../src/buildDrillDecks');
 const { posKeyFor } = require('../src/bandShards');
 const { seedFromOpeningDeck } = require('../src/drillDeck');
+const { buildEcoDataset } = require('../src/ecoData');
 
 const OPENING = {
   slug: 'italian-game', name: 'Italian Game', side: 'white', ecoHint: 'C50',
@@ -51,18 +52,62 @@ test('buildDeckForBand: the opening\'s own moves first, then the best-supported 
   assert.ok(vsBc5.moves.find((m) => m.uci === 'c2c3').games >= MIN_MOVE_GAMES);
 });
 
-test('buildDrillDecks: an opening too thin at any rating from 1400 up is left out, so no visitor meets an empty deck', () => {
-  assert.equal(buildDrillDecks({ aggregates: fixtureAggregates(), openings: [OPENING] }).length, 1);
-  const thin = fixtureAggregates({ bands: DECK_BANDS.filter((b) => b !== REQUIRED_BANDS[0]) });
-  assert.ok(buildDeckForBand({ aggregates: thin, opening: OPENING, band: REQUIRED_BANDS[0] }).length < MIN_DECK_CARDS);
+// The positions that follow, so there are replies enough to practice from either side.
+function bothSides(options) {
+  const aggregates = fixtureAggregates(options);
+  const data = aggregates.family('some-other-family');
+  for (const byBand of Object.values(data.positions)) {
+    const { blitz } = byBand;
+    for (const [reply, answer] of [['c2c3', 'g8f6'], ['d2d3', 'd7d6'], ['b2b4', 'c5b4']]) {
+      blitz[posKeyFor([...LINE, 'f8c5', reply]).posKey] = record([[answer, 200, 20, 260], ['a7a6', 60, 0, 40]]);
+    }
+    blitz[posKeyFor([...LINE, 'f8c5', 'c2c3', 'g8f6']).posKey] = record([['d2d4', 250, 20, 200], ['e1g1', 60, 0, 50]]);
+  }
+  return aggregates;
+}
+
+test('buildDrillDecks: every opening can be played from either side when there are games enough', () => {
+  const decks = buildDrillDecks({ aggregates: bothSides(), openings: [OPENING] });
+  assert.deepEqual(decks.map((d) => [d.slug, d.name, d.side, d.opening]), [
+    ['italian-game', 'Italian Game', 'white', 'italian-game'],
+    ['vs-italian-game', 'Against the Italian Game', 'black', 'italian-game'],
+  ]);
+  for (const deck of decks) {
+    for (const cards of Object.values(deck.bands)) {
+      assert.ok(cards.length >= MIN_DECK_CARDS && cards.length <= DECK_SIZE);
+      assert.ok(cards.every((c) => (c.play.length % 2 === 0) === (deck.side === 'white')), 'only that side’s moves are asked');
+    }
+  }
+});
+
+test('buildDrillDecks: an opening with too few games at most ratings is left out', () => {
+  const thin = bothSides({ bands: DECK_BANDS.slice(0, MIN_DECK_BANDS - 1) });
   assert.deepEqual(buildDrillDecks({ aggregates: thin, openings: [OPENING] }), []);
 });
 
-test('buildDrillDecks: too few games below 1400 leaves that rating out and practice uses the next one up', () => {
-  const [deck] = buildDrillDecks({ aggregates: fixtureAggregates({ bands: REQUIRED_BANDS }), openings: [OPENING] });
-  assert.deepEqual(Object.keys(deck.bands), REQUIRED_BANDS);
+test('buildDrillDecks: a rating with too few games is left out and practice uses the next one up', () => {
+  const [deck] = buildDrillDecks({ aggregates: bothSides({ bands: DECK_BANDS.slice(-MIN_DECK_BANDS) }), openings: [OPENING] });
+  assert.deepEqual(Object.keys(deck.bands), DECK_BANDS.slice(-MIN_DECK_BANDS));
   const cards = seedFromOpeningDeck(deck, 'u1200');
   assert.ok(cards.length >= MIN_DECK_CARDS);
-  assert.ok(cards.every((c) => c.band === '1400-1600'), 'the cards say which rating they come from');
-  assert.ok(seedFromOpeningDeck(deck, '2000+').every((c) => c.band === '2000+'));
+  assert.ok(cards.every((c) => c.band === DECK_BANDS[DECK_BANDS.length - MIN_DECK_BANDS]), 'the cards say which rating they come from');
+});
+
+test('the openings to practice are the ones with a page, then the bigger families, each once and none named after a first move', () => {
+  const { lines } = buildEcoDataset();
+  const openings = practiceOpenings(lines);
+  assert.equal(new Set(openings.map((o) => o.slug)).size, openings.length);
+  assert.equal(openings[0].name, 'Italian Game');
+  assert.ok(openings.some((o) => o.name === 'Vienna Game'));
+  assert.ok(!openings.some((o) => o.name === "King's Pawn Game"));
+  assert.ok(openings.every((o) => o.href && o.line.length > 0));
+});
+
+test('a position gets its variation’s name, and the answer the name it makes', () => {
+  const { lines } = buildEcoDataset();
+  const [deck] = buildDrillDecks({ aggregates: bothSides(), openings: [OPENING], names: positionNames(lines) });
+  const cards = deck.bands['1600-1800'];
+  assert.equal(cards.find((c) => c.play.join() === [...LINE, 'f8c5'].join()).at, 'Giuoco Piano');
+  assert.ok(!cards.some((c) => c.at === "King's Pawn Game"), 'a name from before the opening is not used');
+  assert.ok(cards.filter((c) => c.kind === 'line').every((c) => !c.at && !c.to), 'the way in needs no name');
 });

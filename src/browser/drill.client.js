@@ -1,752 +1,608 @@
 'use strict';
 
 /**
- * Page controller for /drill.html (the hub + session, WS-1 spec section
- * 3.3). Esbuild entry point, same bundling convention as every other
- * *.client.js file in this project (real require()s, bundled into one
- * self-contained IIFE with no runtime require/module/exports -- see
- * src/buildStatic.js's bundleBrowserEntry()). src/browser/drillHub.client.js
- * is the actual DRILL_HUB_ENTRY buildDrillHubBundle() points at; it just
- * require()s this file (see that file's own two-line body) -- the real
- * controller lives here because this task's file footprint names
- * src/browser/drill.client.js, not drillHub.client.js (that file predates
- * this task as a placeholder -- see its own header comment for why the
- * indirection exists rather than moving the real logic there directly).
+ * Practice, played (/drill.html). You pick an opening and play your side of
+ * it; the other side answers with the moves people use at your rating. The
+ * page after the # says what is on: #opening=<slug>, #mine=<repertoire id>,
+ * #seed=leak (the report on your games), #review and #missed. No # is the
+ * list of openings, so the Back button and a reload both do what they should.
  *
- * REWRITE, stated for anyone comparing this to the pre-WS-1 version: the
- * old controller here was a single-opening level/streak state machine with
- * a baked-in tree (drillData read from a #drill-data JSON script tag) and
- * no scheduling. This controller is a spaced-repetition SESSION runner
- * over src/drillDeck.js's Card model: it reads/writes localStorage itself
- * (drillDeck.js stays pure, no DOM/storage), builds a session queue,
- * grades attempts via scheduler.js (through drillDeck.applyGrade), and
- * seeds new cards from a leak report or from live band data.
- *
- * SPOILER RULE (spec 3.3), the binding version -- how this file satisfies
- * it: the current card's `answerUci`/`answerSan` and its full candidate
- * list live ONLY in this closure's `currentCard`/`pendingCandidates`
- * variables, never written to any DOM node, attribute, or embedded JSON
- * until gradeAndAdvance() runs (an attempt or "Show me the answer").
- * pendingCandidates is fetched the moment a card LOADS (not literally
- * deferred to the reveal click) so that ONE fetch serves both grading
- * (gradeMove() needs the real candidate list to distinguish "correct" from
- * "off-meta but real" from "unrecognized") and the reveal-time table --
- * holding fetched-but-unrendered data in a closure is exactly as
- * spoiler-safe as fetching later, since the regression test
- * (test/drillHubClient.test.js) checks DOM content, not fetch timing. The
- * old candidate-table gating mechanism (renderCandidateTable called only
- * from the post-attempt path) is preserved unchanged in shape.
- *
- * Uses src/browser/bandData.client.js's lookup() directly for every real
- * band-data read (candidate loading, band-meta seeding) -- Contract A's
- * single runtime read path (WS-1 spec section 2.1), same as every other
- * WS-1 surface. That module (and its own src/bandShards.js/src/ingest/
- * positionWalk.js dependencies) is genuinely browser-bundle-safe as of the
- * WS-1 Repertoire Builder task's fix (src/buildPackCore.js + src/sha1.js,
- * a pure-JS SHA1 replacing a previous transitive Node `fs`/`crypto`
- * dependency) -- verified directly here too (this file's own esbuild
- * bundle, via buildDrillHubBundle(), resolves and runs cleanly). Before
- * that fix landed, this file carried a local duplicate of bandData.client.js's
- * read path for the same reason; removed once the real fix made it
- * unnecessary.
+ * What you know is saved in this browser only (src/drillDeck.js). The answer
+ * to a position is never put in the page before it has been played or asked for.
  */
 
+const { Chess } = require('chess.js');
 const { atBand } = require('../ratingBands');
-const { START_BOARD, applyUciMoves, boardFromFen, fenFromBoard } = require('../chessPosition');
-const { normalizeMoveInput, gradeMove, advanceDelayMs } = require('../drillLogic');
-const drillDeck = require('../drillDeck');
+const { boardFromFen } = require('../chessPosition');
+const { judge, whyRight, whyWrong, findTyped, moveText, openingOf } = require('../drillLogic');
+const { withThe } = require('../withThe');
+const deckOf = require('../drillDeck');
 const { parse: parseLeakReport } = require('../leakModel');
-const { gradeFromAttempt } = require('../scheduler');
-const { mountDrillBoard } = require('../boardWidgetDrill');
-const { COLOR } = require('../boardWidget');
+const { STORAGE_KEY: REPERTOIRES_KEY, parseRepertoireList } = require('../repertoireModel');
 const bandData = require('./bandData.client');
 const bandState = require('./bandState.client');
+const { createMoveBoard, wait } = require('./moveBoard');
 
-const LEAK_REPORT_KEY = 'rb.leakReport.v1';
+const REPORT_KEY = 'rb.leakReport.v1';
+const REVIEW_AT_ONCE = 20;
+const READ_FOR = 1100;
+const NOT_LOADED = 'That didn’t load. Check your connection and try again.';
 
-(function () {
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(props).forEach(([key, value]) => {
+    if (key === 'className') node.className = value;
+    else if (key === 'onclick') node.addEventListener('click', value);
+    else if (typeof value === 'boolean') node[key] = value;
+    else node.setAttribute(key, value);
+  });
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+function button(text, onclick, className = 'action-link') {
+  return el('button', { type: 'button', className, onclick }, text);
+}
+
+function typographic(text) {
+  return text.replace(/(\w)'/g, '$1’');
+}
+
+function count(n, one, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function read(key) {
+  try { return localStorage.getItem(key); } catch (err) { return null; }
+}
+
+function whenText(date) {
+  const days = Math.round((date - Date.now()) / 86400000);
+  if (days < 1) return 'later today';
+  return days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+/** The game after some moves: where the pieces are, what was played and what can be. */
+function replay(play) {
+  const chess = new Chess();
+  const sans = play.map((uci) => chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
+  const legal = Object.fromEntries(chess.moves({ verbose: true })
+    .filter((m) => !m.promotion || m.promotion === 'q')
+    .map((m) => [`${m.from}${m.to}${m.promotion || ''}`, m.san]));
+  return { fen: chess.fen(), board: boardFromFen(chess.fen()), sans, legal };
+}
+
+function start(root) {
+  const byId = (id) => document.getElementById(id);
+  const intro = byId('practice-intro');
+  const hub = byId('practice-hub');
+  const sessionBox = byId('practice-session');
+  const dueBox = byId('practice-due');
+  const header = document.querySelector('.site-header');
+  const sizes = JSON.parse(byId('practice-data').textContent);
+  let deck = deckOf.parseDeck(read(deckOf.STORAGE_KEY));
+  let session = null;
+  // Goes up whenever the page moves on, so whatever was still waiting stops.
+  let turn = 0;
+
+  function save(next) {
+    deck = next;
+    try { localStorage.setItem(deckOf.STORAGE_KEY, JSON.stringify(deck)); } catch (err) { /* practice still works, it just isn't remembered */ }
   }
 
-  function formatPct(n) {
-    return typeof n === 'number' ? (n * 100).toFixed(1) : '-';
-  }
-
-  // ---------------------------------------------------------------------
-  // DOM lookups. Every id here matches src/renderDrillHub.js's server-
-  // rendered markup exactly.
-  // ---------------------------------------------------------------------
-  const dueCountEl = document.getElementById('drill-due-count');
-  const freshNoteEl = document.getElementById('drill-fresh-note');
-  const startSessionBtn = document.getElementById('drill-start-session');
-  const sessionLengthGroup = document.getElementById('drill-session-length');
-  const decksListEl = document.getElementById('drill-decks-list');
-  const stuckListEl = document.getElementById('drill-stuck-list');
-  const seedFromReportEl = document.getElementById('drill-seed-from-report');
-  const seedForm = document.getElementById('drill-seed-form');
-  const seedOpeningSelect = document.getElementById('drill-seed-opening');
-  const seedStatusEl = document.getElementById('drill-seed-status');
-  const verdictEl = document.getElementById('drill-verdict');
-  const deckPanelEl = document.getElementById('drill-deck-panel');
-  const summaryEl = document.getElementById('drill-summary');
-  const nextReviewEl = document.getElementById('drill-next-review');
-
-  const hubSection = document.getElementById('drill-hub');
-  const sessionSection = document.getElementById('drill-session');
-  const boardMountEl = document.getElementById('drill-board');
-  const moveForm = document.getElementById('drill-move-form');
-  const moveInput = document.getElementById('drill-move-text');
-  const showAnswerBtn = document.getElementById('drill-show-answer');
-  const nextBtn = document.getElementById('drill-next');
-  const progressEl = document.getElementById('drill-progress');
-  const endSessionBtn = document.getElementById('drill-end-session');
-  const feedbackEl = document.getElementById('drill-feedback');
-  const announceEl = document.getElementById('drill-announce');
-  const candidateTableEl = document.getElementById('drill-candidate-table');
-
-  if (!hubSection || !sessionSection || !boardMountEl) return; // markup not present -- nothing to wire up
-
-  // ---------------------------------------------------------------------
-  // Interactive board: the
-  // real cm-chessboard component, same as every other board on this site,
-  // replacing the old 64-unicode-glyph-button paint loop. Mounted lazily
-  // (only once a session actually starts, see startSessionBtn's handler
-  // below), not at script init -- boardMountEl sits inside <section
-  // id="drill-session" hidden>, and cm-chessboard sizes itself off the
-  // container's clientWidth at mount time (0 while hidden), the same
-  // "mount on first real need" pattern src/browser/repertoireBuilder.client.js's
-  // rebuildBoardAtPath() already uses for its own initially-hidden board.
-  // ---------------------------------------------------------------------
-  let boardHandle = null;
-
-  function ensureBoardMounted() {
-    if (boardHandle) return;
-    // Discards the server-rendered static diagram (src/renderDrillHub.js) --
-    // real content for a no-JS visitor, but cm-chessboard appends its own
-    // markup into whatever container it's given rather than replacing it,
-    // so this container must be emptied first or the two would render on
-    // top of each other.
-    boardMountEl.innerHTML = '';
-    boardHandle = mountDrillBoard(boardMountEl, {
-      fen: fenFromBoard(START_BOARD),
-      onMove({ squareFrom, squareTo }) {
-        gradeAndAdvance(squareFrom + squareTo, false);
-      },
+  function paint(side) {
+    [[root, 'sheet--'], [header, 'site-header--']].forEach(([node, prefix]) => {
+      if (!node) return;
+      node.classList.toggle(`${prefix}canary`, side === 'white');
+      node.classList.toggle(`${prefix}pink`, side === 'black');
     });
   }
 
-  // ---------------------------------------------------------------------
-  // Deck persistence
-  // ---------------------------------------------------------------------
-  function loadDeck() {
-    let raw = null;
-    try {
-      raw = window.localStorage.getItem(drillDeck.STORAGE_KEY);
-    } catch (err) {
-      // localStorage unavailable -- degrade to a fresh, unsaved deck.
-    }
-    return drillDeck.parseDeck(raw);
-  }
-
-  function saveDeck(nextDeck) {
-    try {
-      window.localStorage.setItem(drillDeck.STORAGE_KEY, drillDeck.serializeDeck(nextDeck));
-    } catch (err) {
-      // Quota exceeded or storage disabled -- the session still works for
-      // this page load, it just won't persist. Surfaced to the visitor via
-      // the seed-status line if it happens during a seed action.
-    }
-  }
-
-  let deck = loadDeck();
-
-  // One-way legacy migration (spec 3.3): read the old key once, seed a
-  // starter deck from band data, mark migrated, never touch the old key
-  // again.
-  async function migrateLegacyIfNeeded() {
-    if (deck.migratedV1) return;
-    let legacyRaw = null;
-    try {
-      legacyRaw = window.localStorage.getItem(drillDeck.LEGACY_KEY);
-    } catch (err) {
-      // ignore
-    }
-    const request = drillDeck.migrationSeedRequest(legacyRaw);
-    deck = { ...deck, migratedV1: true };
-    if (request) {
-      try {
-        const cards = await drillDeck.seedFromBandMeta({
-          band: request.band,
-          pool: 'blitz',
-          openingSlug: 'italian-game',
-          count: request.count,
-          lookupFn: bandData.lookup,
-        });
-        const result = drillDeck.addCards(deck, cards);
-        deck = result.deck;
-      } catch (err) {
-        // A migration failure (e.g. offline) is not fatal -- the visitor
-        // simply starts with an empty deck instead of a migrated one.
-      }
-    }
-    saveDeck(deck);
-  }
-
-  // ---------------------------------------------------------------------
-  // Hub rendering
-  // ---------------------------------------------------------------------
-  function describeWhen(date, now) {
-    const days = Math.round((date.getTime() - now.getTime()) / 86400000);
-    if (days < 1) return 'later today';
-    return days === 1 ? 'tomorrow' : `in ${days} days`;
-  }
+  // ---- The list of openings ----
 
   function renderHub() {
     const now = new Date();
-    const { due, fresh } = drillDeck.cardsDue(deck, now);
-    // A first-time visitor has no deck, so "0 cards due" and empty lists
-    // would be the first thing they read. Show only the opening picker.
-    const hasCards = deck.cards.length > 0;
-    if (verdictEl) verdictEl.hidden = !hasCards;
-    if (deckPanelEl) deckPanelEl.hidden = !hasCards;
-    if (nextReviewEl) {
-      const next = hasCards && due.length === 0 ? drillDeck.nextReviewAt(deck, now) : null;
-      nextReviewEl.textContent = next ? `Your next review is ready ${describeWhen(next, now)}.` : '';
-      nextReviewEl.hidden = !next;
-    }
-    if (dueCountEl) dueCountEl.textContent = String(due.length);
-    const nothingReady = due.length + fresh.length === 0;
-    if (startSessionBtn) {
-      startSessionBtn.disabled = nothingReady;
-      startSessionBtn.hidden = nothingReady;
-    }
-    if (sessionLengthGroup) sessionLengthGroup.hidden = nothingReady;
+    const { band } = bandState.readBandState();
+    hub.querySelectorAll('[data-slug]').forEach((item) => {
+      const { slug } = item.dataset;
+      const at = deckOf.nearestBand(sizes[slug], band);
+      const cards = deckOf.cardsIn(deck, slug).filter((c) => c.band === at);
+      const known = cards.filter(deckOf.isKnown).length;
+      const due = cards.filter((c) => c.sm2.dueAt != null && deckOf.isReady(c, now)).length;
+      const total = sizes[slug][at];
+      item.querySelector('span').textContent = known > 0
+        ? `${known} of ${total} known${due > 0 ? `, ${due} due` : ''}`
+        : count(total, 'position');
+    });
 
-    // UX audit finding: "0 cards due" read as "nothing to do", even though
-    // Start Session still pulls in fresh/never-studied cards for the 10/25
-    // -card session lengths (drillDeck.buildSessionQueue() concats due then
-    // fresh) -- only genuinely nothing to do when both are empty.
-    if (freshNoteEl) {
-      if (due.length === 0 && fresh.length > 0) {
-        freshNoteEl.textContent = `No reviews due, but ${fresh.length} new card${fresh.length === 1 ? '' : 's'} ${fresh.length === 1 ? 'is' : 'are'} ready to learn.`;
-        freshNoteEl.hidden = false;
-      } else {
-        freshNoteEl.textContent = '';
-        freshNoteEl.hidden = true;
-      }
-    }
+    const due = deckOf.dueCards(deck, now);
+    const missed = deckOf.missedCards(deck);
+    const next = deckOf.nextReviewAt(deck, now);
+    const rows = [];
+    if (due.length > 0) {
+      rows.push(el('div', { className: 'action-row' }, el('a', { className: 'action-link action-link--primary', href: '#review' }, `Review ${count(due.length, 'position')}`)));
+    } else if (next) rows.push(el('p', {}, `Nothing to review right now. The next one is ready ${whenText(next)}.`));
+    if (missed.length > 0) rows.push(el('p', {}, `You keep missing ${count(missed.length, 'position')}. `, el('a', { href: '#missed' }, missed.length === 1 ? 'Practice it' : 'Practice those'), '.'));
+    dueBox.replaceChildren(...rows);
+    dueBox.hidden = rows.length === 0;
 
-    if (decksListEl) {
-      const groups = drillDeck.decksByOpening(deck, now);
-      if (groups.length === 0) {
-        decksListEl.innerHTML = '<li class="empty-note">Nothing here yet. Pick an opening above to start.</li>';
-      } else {
-        decksListEl.innerHTML = groups
-          .map((g) => `<li class="drill-deck-row"><span>${escapeHtml(g.openingName)}</span><span>${g.due} due of ${g.total}</span><button type="button" data-practice="${escapeHtml(g.openingSlug || g.openingName)}">Practice<span class="sr-only"> ${escapeHtml(g.openingName)}</span></button></li>`)
-          .join('');
-      }
+    const saved = parseRepertoireList(read(REPERTOIRES_KEY) || '[]');
+    const mine = saved.ok ? saved.list.map((r) => ({ r, cards: deckOf.seedFromRepertoire(r) })).filter(({ cards }) => cards.length > 0) : [];
+    if (mine.length > 0) {
+      byId('practice-mine').replaceChildren(el('ul', {}, ...mine.map(({ r, cards }) => el('li', {}, el('a', { href: `#mine=${encodeURIComponent(r.id)}` }, r.name || 'My repertoire'), `, ${count(cards.length, 'position')}`))));
     }
-
-    if (stuckListEl) {
-      const stuck = drillDeck.stuckCards(deck);
-      if (stuck.length === 0) {
-        stuckListEl.innerHTML = '<li class="empty-note">None yet.</li>';
-      } else {
-        stuckListEl.innerHTML = stuck
-          .map((c) => `<li class="drill-stuck-row"><span class="drill-stuck-badge">${escapeHtml(c.openingName)}</span><a href="repertoire-builder.html">Open the repertoire builder</a></li>`)
-          .join('');
-      }
+    const report = parseLeakReport(read(REPORT_KEY) || '');
+    if (report.ok && report.report.leaks.length > 0) {
+      byId('practice-report').replaceChildren(el('p', {}, 'Your report found ', el('a', { href: '#seed=leak' }, `${count(report.report.leaks.length, 'move')} to work on`), '.'));
     }
-
-    renderSeedFromReport();
+    renderClear();
   }
 
-  function renderSeedFromReport() {
-    if (!seedFromReportEl) return;
-    let raw = null;
-    try {
-      raw = window.localStorage.getItem(LEAK_REPORT_KEY);
-    } catch (err) {
-      // ignore
-    }
-    if (!raw) {
-      seedFromReportEl.innerHTML = '<h3>Practice your own weak spots</h3><p id="drill-seed-report-empty">Run the <a href="opening-report.html">opening report</a> on your Lichess games first. The moves it flags can then be added to your deck.</p>';
-      return;
-    }
-    const parsed = parseLeakReport(raw);
-    if (!parsed.ok) {
-      seedFromReportEl.innerHTML = '<h3>Practice your own weak spots</h3><p class="empty-note">Your saved opening report could not be read. Generate a fresh one from <a href="opening-report.html">the opening report page</a>.</p>';
-      return;
-    }
-    const leakCount = parsed.report.leaks.length;
-    // A zero-leak report is real, good news, not an error state -- but a
-    // button that can add zero cards is an affordance that can do nothing,
-    // which should never look pressable (reference-library entry 19's
-    // annotated-empty-state pattern). The sentence alone carries the state.
-    const buttonHtml = leakCount > 0
-      ? `<button type="button" id="drill-seed-report-btn">Add ${leakCount} leak card${leakCount === 1 ? '' : 's'} to your deck</button>`
-      : '';
-    seedFromReportEl.innerHTML = `<h3>Practice your own weak spots</h3><p>Your report found ${leakCount} leak${leakCount === 1 ? '' : 's'} against players ${escapeHtml(atBand(parsed.report.band))}.</p>${buttonHtml}`;
-    const btn = document.getElementById('drill-seed-report-btn');
-    if (btn) {
-      btn.addEventListener('click', function () {
-        const cards = drillDeck.seedFromLeakReport(parsed.report);
-        const result = drillDeck.addCards(deck, cards);
-        deck = result.deck;
-        saveDeck(deck);
-        renderHub();
-        if (seedStatusEl) seedStatusEl.textContent = `Added ${result.addedCount} card${result.addedCount === 1 ? '' : 's'} from your report.`;
+  function renderClear() {
+    byId('practice-clear').replaceChildren(...(deck.cards.length === 0 ? [] : [button('Clear my progress', () => {
+      const before = deck;
+      save(deckOf.newDeck());
+      renderHub();
+      const undo = button('Undo', () => { save(before); renderHub(); }, 'practice-link');
+      byId('practice-clear').replaceChildren('Your progress is cleared. ', undo);
+      undo.focus();
+    }, 'practice-link')]));
+  }
+
+  const search = byId('practice-search');
+  const colors = byId('practice-color');
+  let color = 'all';
+  function filter() {
+    const words = search.value.toLowerCase().replace(/[’']/g, '').split(/\s+/).filter(Boolean);
+    let shown = 0;
+    hub.querySelectorAll('[data-side]').forEach((part) => {
+      part.querySelectorAll('[data-slug]').forEach((item) => {
+        const name = item.querySelector('b').textContent.toLowerCase().replace(/[’']/g, '');
+        item.hidden = !words.every((w) => name.includes(w));
       });
-    }
-  }
-
-  // The built decks (src/buildDrillDecks.js). Null when this build has none
-  // for the opening, which falls back to the shallower data/rep/ shards.
-  const openingDecks = new Map();
-  function loadOpeningDeck(slug) {
-    if (!openingDecks.has(slug)) {
-      openingDecks.set(slug, window.fetch(`data/drill/${encodeURIComponent(slug)}.json`)
-        .then((res) => (res.ok ? res.json() : null))
-        .catch(() => null));
-    }
-    return openingDecks.get(slug);
-  }
-
-  async function cardsForOpening(slug) {
-    const state = bandState.readBandState();
-    const built = drillDeck.seedFromOpeningDeck(await loadOpeningDeck(slug), state.band);
-    if (built.length > 0) return built;
-    return drillDeck.seedFromBandMeta({ band: state.band, pool: state.pool, openingSlug: slug, count: 6, lookupFn: bandData.lookup });
-  }
-
-  /** Practices one opening: what is due or new first, everything again if nothing is. */
-  function practiceOpening(key) {
-    const now = new Date();
-    const own = deck.cards.filter((c) => (c.openingSlug || c.openingName) === key);
-    const { due, fresh } = drillDeck.cardsDue({ ...deck, cards: own }, now);
-    const ready = due.concat(fresh);
-    if (ready.length > 0) startSession(ready.map((card) => ({ card, requeued: false })));
-    // Practising early is extra, so it must not push the real review back.
-    else startSession(own.map((card) => ({ card, requeued: true })));
-  }
-
-  if (seedForm) {
-    seedForm.addEventListener('submit', async function (event) {
-      event.preventDefault();
-      const slug = seedOpeningSelect ? seedOpeningSelect.value : null;
-      if (!slug) return;
-      if (seedStatusEl) seedStatusEl.textContent = 'Setting up your positions…';
-      try {
-        const cards = await cardsForOpening(slug);
-        if (cards.length === 0) {
-          if (seedStatusEl) seedStatusEl.textContent = 'There are not enough games at your rating to build this one yet. Try another opening.';
-          return;
-        }
-        deck = drillDeck.addCards(deck, cards).deck;
-        saveDeck(deck);
-        if (seedStatusEl) seedStatusEl.textContent = '';
-        // By id, not by slug: a first move shared with an opening already in
-        // the deck stays filed under that opening.
-        const ids = new Set(cards.map((c) => c.id));
-        const own = deck.cards.filter((c) => ids.has(c.id));
-        const { due, fresh } = drillDeck.cardsDue({ ...deck, cards: own }, new Date());
-        const ready = due.concat(fresh);
-        startSession((ready.length > 0 ? ready : own).map((card) => ({ card, requeued: ready.length === 0 })));
-      } catch (err) {
-        if (seedStatusEl) seedStatusEl.textContent = 'Could not load the positions. Try again in a moment.';
-      }
+      part.querySelectorAll('.practice-list').forEach((list) => {
+        const empty = !list.querySelector('li:not([hidden])');
+        list.hidden = empty;
+        if (list.previousElementSibling.tagName === 'H3') list.previousElementSibling.hidden = empty;
+      });
+      const left = part.querySelectorAll('li:not([hidden])').length;
+      part.hidden = left === 0 || (color !== 'all' && part.dataset.side !== color);
+      if (!part.hidden) shown += left;
     });
+    const none = byId('practice-none');
+    none.hidden = shown > 0;
+    none.textContent = shown > 0 ? '' : `Nothing here matches “${search.value.trim()}”.`;
   }
+  search.addEventListener('input', filter);
+  colors.addEventListener('click', (event) => {
+    const picked = event.target.closest('button');
+    if (!picked) return;
+    color = picked.dataset.color;
+    colors.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === picked)));
+    filter();
+  });
 
-  if (decksListEl) {
-    decksListEl.addEventListener('click', function (event) {
-      const btn = event.target.closest ? event.target.closest('button[data-practice]') : null;
-      if (btn) practiceOpening(btn.getAttribute('data-practice'));
-    });
-  }
+  // ---- Which cards ----
 
-  // ---------------------------------------------------------------------
-  // Session length picker
-  // ---------------------------------------------------------------------
-  let sessionLimit = 10;
-  if (sessionLengthGroup) {
-    sessionLengthGroup.addEventListener('click', function (event) {
-      const btn = event.target.closest ? event.target.closest('button[data-length]') : null;
-      if (!btn) return;
-      const raw = btn.getAttribute('data-length');
-      sessionLimit = raw === 'all-due' ? 'all-due' : Number(raw);
-      const buttons = sessionLengthGroup.querySelectorAll('button[data-length]');
-      for (let i = 0; i < buttons.length; i += 1) {
-        buttons[i].setAttribute('aria-pressed', buttons[i] === btn ? 'true' : 'false');
-      }
-    });
-  }
-
-  // ---------------------------------------------------------------------
-  // Session runner
-  // ---------------------------------------------------------------------
-  let queue = []; // array of {card, requeued}
-  let currentEntry = null;
-  let currentCard = null;
-  let pendingCandidates = null;
-  let cardStartTime = 0;
-  let attemptedThisCard = false;
-  let correctOnFirstAttempt = false;
-  // True from the moment a card is graded until the next one loads. Without
-  // it a second move, or "Show me the answer" after a wrong move, graded the
-  // same card twice and skipped the one after it.
-  let graded = false;
-  let advanceTimer = null;
-  let sessionTotal = 0;
-  let sessionSeen = 0;
-  let sessionRight = 0;
-
-  function boardForCard(card) {
-    if (card.fen) return boardFromFen(card.fen);
-    return applyUciMoves(START_BOARD, card.play || []);
-  }
-
-  // Repaints the real board for a new card. No-animate: a card transition
-  // is a jump to an unrelated position, not a move, so sliding pieces
-  // across the board here would misrepresent it as one (same reasoning
-  // src/browser/repertoireBuilder.client.js's rebuildBoardAtPath() already
-  // documents for its own reset(fen) call).
-  function paintBoard(board) {
-    if (boardHandle) boardHandle.setFen(fenFromBoard(board), false);
-  }
-
-  function announce(text) {
-    if (announceEl) announceEl.textContent = text;
-  }
-
-  function setFeedback(verdict, text) {
-    if (!feedbackEl) return;
-    feedbackEl.className = verdict ? `drill-feedback drill-feedback--${verdict}` : 'drill-feedback';
-    feedbackEl.textContent = text;
-  }
-
-  function resetCandidateTable() {
-    if (!candidateTableEl) return;
-    candidateTableEl.innerHTML = '<p class="empty-note">Play a move, or click &ldquo;Show me the answer,&rdquo; to reveal the candidates for this position.</p>';
-  }
-
-  /**
-   * Renders the real candidate table -- called ONLY after an attempt or an
-   * explicit reveal (the SPOILER RULE's gating point, unchanged in shape
-   * from the pre-WS-1 pilot).
-   */
-  function renderCandidateTable(candidates) {
-    if (!candidateTableEl) return;
-    // data-uci carries the raw UCI alongside the human-readable SAN --
-    // genuinely useful (a visitor who types UCI, per spec 3.3's "board
-    // click or typed SAN or UCI", can see exactly which string this row
-    // corresponds to), not decoration.
-    const rows = candidates
-      .map((c) => `<tr data-uci="${escapeHtml(c.uci)}"><td>${escapeHtml(c.san)}</td><td>${c.playedPct != null ? escapeHtml(formatPct(c.playedPct)) + '%' : '-'}</td><td>${c.score != null ? escapeHtml(formatPct(c.score)) + '%' : '-'}</td><td>${c.games != null ? escapeHtml(c.games.toLocaleString()) : '-'}</td></tr>`)
-      .join('');
-    candidateTableEl.innerHTML = `<table><thead><tr><th scope="col">Move</th><th scope="col">Played</th><th scope="col">Score</th><th scope="col">Games</th></tr></thead><tbody>${rows}</tbody></table>`;
-  }
-
-  /**
-   * Candidates for grading + eventual reveal. Never rendered here -- see
-   * this file's header comment. Falls back to a single-item list (just the
-   * known answer) when there's no richer source, so gradeMove() always has
-   * something to compare against.
-   */
-  /**
-   * gradeMove() (src/drillLogic.js, reused unchanged per spec 3.3) reads
-   * `node.candidates[0]` as THE answer -- it does not itself cross-check
-   * against `node.answerUci`. Since a real band shard's move order is
-   * "most games first," which is not always the same move as the card's
-   * own `answerUci` (band-BEST by confidence-interval lower bound, spec
-   * 3.2.3 -- occasionally a different move from the merely most-played
-   * one), this re-sorts so the card's actual answer is always index 0
-   * before candidates ever reach gradeMove(), regardless of source.
-   */
-  function withAnswerFirst(candidates, answerUci) {
-    const idx = candidates.findIndex((c) => c.uci === answerUci);
-    if (idx <= 0) return candidates;
-    const reordered = candidates.slice();
-    const [answer] = reordered.splice(idx, 1);
-    reordered.unshift(answer);
-    return reordered;
-  }
-
-  async function loadCandidatesForCard(card) {
-    if (card.source === 'opening-deck') {
-      const built = await loadOpeningDeck(card.openingSlug);
-      const match = ((built && built.bands && built.bands[card.band]) || [])
-        .find((c) => c.answerUci === card.answerUci && c.play.join() === card.play.join());
-      if (match && match.moves.length > 0) {
-        const known = match.moves.some((m) => m.uci === card.answerUci)
-          ? match.moves
-          : [{ uci: card.answerUci, san: card.answerSan, games: null, playedPct: null, score: null }, ...match.moves];
-        return withAnswerFirst(known, card.answerUci);
-      }
+  const loaded = new Map();
+  function loadBuilt(slug) {
+    if (!loaded.has(slug)) {
+      loaded.set(slug, fetch(`/data/drill/${encodeURIComponent(slug)}.json`).then((response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+      }).catch((err) => { loaded.delete(slug); throw err; }));
     }
-    if (card.source === 'pack' && card.packStats) {
-      return [{ uci: card.answerUci, san: card.answerSan, games: card.packStats.n, playedPct: null, score: card.packStats.score }];
-    }
-    if (Array.isArray(card.play)) {
-      try {
-        const result = await bandData.lookup({ play: card.play, band: card.band, pool: card.pool });
-        if (result.coverage === 'in' && result.moves.length > 0) {
-          const candidates = result.moves.map((m) => ({ uci: m.uci, san: m.san, games: m.games, playedPct: m.playedPct, score: m.score }));
-          return withAnswerFirst(candidates, card.answerUci);
-        }
-      } catch (err) {
-        // fall through to the single-item fallback below
+    return loaded.get(slug);
+  }
+
+  /** What people play in a card's position, and what the position is called. */
+  async function detailsOf(card) {
+    try {
+      if (card.source === 'opening-deck') {
+        const built = await loadBuilt(card.openingSlug);
+        const found = (built.bands[card.band] || []).find((c) => c.answerUci === card.answerUci && c.play.join() === card.play.join());
+        if (found) return found;
       }
+      const { coverage, moves } = await bandData.lookup({ play: card.play, band: card.band, pool: card.pool });
+      return { moves: coverage === 'in' ? moves : [] };
+    } catch (err) {
+      return { moves: [] };
     }
-    return [{ uci: card.answerUci, san: card.answerSan, games: null, playedPct: null, score: null }];
   }
 
-  function sideAnnounceText(card) {
-    const opening = card.openingName ? `${card.openingName}: ` : '';
-    return `${opening}${card.side === 'white' ? 'White' : 'Black'} to play. What is your move?`;
+  async function openDeck(slug) {
+    const { band } = bandState.readBandState();
+    const built = await loadBuilt(slug);
+    const { deck: next, cards } = deckOf.syncDeck(deck, slug, deckOf.seedFromOpeningDeck(built, band));
+    save(next);
+    const said = cards[0].band === band ? '' : `There aren’t enough games ${atBand(band)} for this one, so these are from games ${atBand(cards[0].band)}. `;
+    return { name: built.name, slug, cards, said, href: built.href, idea: built.idea, against: built.against };
   }
 
-  // A White-side example (Bc4/f1c4) reads as the wrong side's move when the
-  // card actually prompts Black to play -- match the input's own example to
-  // whichever side is actually on move this card, using a real, well-known
-  // move for each (Italian Game Bc4/Bc5 mirror each other exactly).
-  function movePlaceholderFor(card) {
-    return card.side === 'white' ? 'e.g. Bc4 or f1c4' : 'e.g. Bc5 or f8c5';
+  /** The cards a page address asks for, or null when it asks for none. */
+  async function wanted(params, bare) {
+    if (sizes[params.get('opening')]) return openDeck(params.get('opening'));
+    if (params.get('mine')) {
+      const saved = parseRepertoireList(read(REPERTOIRES_KEY) || '[]');
+      const found = saved.ok && saved.list.find((r) => r.id === params.get('mine'));
+      if (!found) return null;
+      const { deck: next, cards } = deckOf.syncDeck(deck, deckOf.repertoireDeck(found.id), deckOf.seedFromRepertoire(found));
+      save(next);
+      return { name: found.name || 'My repertoire', cards };
+    }
+    if (params.get('seed') === 'leak') {
+      const parsed = parseLeakReport(read(REPORT_KEY) || '');
+      if (!parsed.ok) return null;
+      const { deck: next, cards } = deckOf.syncDeck(deck, deckOf.REPORT_DECK, deckOf.seedFromLeakReport(parsed.report));
+      save(next);
+      const first = cards.filter((c) => c.id.endsWith(`|${params.get('posKey')}`));
+      return { name: 'From your games', cards: [...first, ...cards.filter((c) => !first.includes(c))], ordered: true, all: true };
+    }
+    if (bare === 'review') return { name: 'Review', cards: deckOf.dueCards(deck, new Date()).slice(0, REVIEW_AT_ONCE) };
+    if (bare === 'missed') return { name: 'The ones you keep missing', cards: deckOf.missedCards(deck), all: true };
+    return null;
   }
 
-  async function loadCard(entry) {
-    currentEntry = entry;
-    currentCard = entry.card;
-    attemptedThisCard = false;
-    correctOnFirstAttempt = false;
-    graded = false;
-    if (nextBtn) nextBtn.hidden = true;
-    if (showAnswerBtn) showAnswerBtn.hidden = false;
-    if (!entry.requeued || entry.extra) sessionSeen += 1;
-    updateSessionProgress(entry);
-    cardStartTime = Date.now();
-    // Orient the board to whichever side this card actually drills, same
-    // lichess convention the homepage hero board already follows -- a
-    // Black-to-play card drilled from White's own seat reads backwards.
-    if (boardHandle) boardHandle.board.setOrientation(currentCard.side === 'black' ? COLOR.black : COLOR.white);
-    paintBoard(boardForCard(currentCard));
-    resetCandidateTable();
-    setFeedback('', '');
-    announce(sideAnnounceText(currentCard));
-    if (moveInput) moveInput.placeholder = movePlaceholderFor(currentCard);
-    pendingCandidates = null;
-    const candidates = await loadCandidatesForCard(currentCard);
-    if (currentEntry === entry) pendingCandidates = candidates;
-  }
-
-  function updateSessionProgress(entry) {
-    if (!progressEl) return;
-    progressEl.textContent = entry.requeued && !entry.extra ? 'One more try' : `Position ${sessionSeen} of ${sessionTotal}`;
-  }
-
-  function renderSummary() {
-    if (!summaryEl) return;
-    if (sessionSeen === 0) {
-      summaryEl.hidden = true;
+  async function route() {
+    turn += 1;
+    const mine = turn;
+    const bare = location.hash.slice(1);
+    let found = null;
+    let failed = false;
+    try { found = await wanted(new URLSearchParams(bare), bare); } catch (err) { failed = true; }
+    if (mine !== turn) return;
+    if (found && found.cards.length > 0) {
+      const ready = found.cards.filter((c) => deckOf.isReady(c, new Date()));
+      begin(found, found.all || ready.length === 0 ? found.cards : ready);
       return;
     }
-    const now = new Date();
-    const next = drillDeck.nextReviewAt(deck, now);
-    const when = next ? ` Your next review is ready ${describeWhen(next, now)}.` : '';
-    summaryEl.textContent = `${sessionRight} of ${sessionSeen} right on the first try.${when}`;
-    summaryEl.hidden = false;
+    showHub();
+    if (failed) {
+      dueBox.hidden = false;
+      dueBox.prepend(el('p', { role: 'alert' }, NOT_LOADED));
+    }
   }
 
-  // An entry that arrives already `requeued` is practice ahead of schedule:
-  // it counts in the session's score but is never rescheduled.
-  function startSession(entries) {
-    if (entries.length === 0) return;
-    queue = entries.map((e) => (e.requeued ? { ...e, extra: true } : e));
-    sessionTotal = entries.length;
-    sessionSeen = 0;
-    sessionRight = 0;
-    if (summaryEl) summaryEl.hidden = true;
-    hubSection.hidden = true;
-    sessionSection.hidden = false;
-    ensureBoardMounted();
-    sessionSection.scrollIntoView({ block: 'start' });
-    advance();
-  }
-
-  function finishSession() {
-    // "End session" can land while a right answer is still on its way to the
-    // next card; that pending step must not reopen a finished session.
-    window.clearTimeout(advanceTimer);
-    queue = [];
-    sessionSection.hidden = true;
-    hubSection.hidden = false;
-    currentEntry = null;
-    currentCard = null;
-    pendingCandidates = null;
+  function showHub() {
+    turn += 1;
+    const was = session;
+    session = null;
+    sessionBox.hidden = true;
+    sessionBox.replaceChildren();
+    intro.hidden = false;
+    hub.hidden = false;
+    paint('white');
     renderHub();
-    renderSummary();
+    if (!was) return;
+    const tile = was.slug && hub.querySelector(`[data-slug="${was.slug}"] a`);
+    if (tile) tile.focus();
+    else window.scrollTo(0, 0);
   }
 
-  function advance() {
-    if (queue.length === 0) {
-      finishSession();
+  function leave() {
+    history.pushState(null, '', location.pathname);
+    showHub();
+  }
+
+  // ---- Playing ----
+
+  /** @param {object} from what `wanted` found  @param {object[]} cards the ones to ask now */
+  function begin(from, cards) {
+    intro.hidden = true;
+    hub.hidden = true;
+    sessionBox.hidden = false;
+    const skipped = from.cards.length - cards.length;
+    session = {
+      ...from,
+      steps: from.ordered ? [...cards] : deckOf.playOrder(cards),
+      total: cards.length,
+      results: new Map(), // card id to how the first try went: right, helped or missed
+      reached: 0,
+      note: `${from.said || ''}${skipped > 0 ? `You know ${skipped} of these already, so here ${cards.length === 1 ? 'is the other one' : `are the other ${cards.length}`}. Start over plays all ${from.cards.length}.` : ''}`,
+      ...frame(from),
+    };
+    root.scrollIntoView({ block: 'start' });
+    ask(0);
+  }
+
+  function frame(from) {
+    const board = el('div', { className: 'practice-board' });
+    const progress = el('p', {});
+    const bar = el('i');
+    const heading = el('h2', { tabindex: '-1' });
+    const line = el('p', {});
+    const said = el('div', { className: 'practice-said', 'aria-live': 'polite' });
+    const back = button('Go back', goBack, '');
+    const hint = button('Hint', giveHint, '');
+    const show = button('Show me', showAnswer, '');
+    const over = button('Start over', startOver, '');
+    const moves = el('div', { className: 'practice-moves' });
+    const typed = el('input', { type: 'text', id: 'practice-typed', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    const form = el('form', { className: 'practice-type' }, el('label', {}, 'Or type your move', typed), el('button', { type: 'submit', className: 'action-link' }, 'Play'));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      type(typed);
+    });
+    let idea = null;
+    if (from.idea) {
+      idea = el('details', {}, el('summary', {}, from.against ? 'What they’re going for' : 'The idea behind it'));
+      idea.addEventListener('toggle', () => { if (idea.children.length === 1) idea.append(el('p', {}, typographic(from.idea))); });
+    }
+    sessionBox.replaceChildren(
+      el('div', { className: 'practice-top' }, el('h1', { className: 'practice-name' }, typographic(from.name)), progress, button('Stop', leave, 'practice-link')),
+      el('div', { className: 'practice-bar', 'aria-hidden': 'true' }, bar),
+      el('div', { className: 'practice-play' },
+        el('div', { className: 'practice-table' }, board, el('div', { className: 'practice-tools', role: 'group', 'aria-label': 'Practice controls' }, back, hint, show, over)),
+        el('div', { className: 'practice-side' }, el('div', { className: 'practice-ask' }, heading, line), said, form, moves, idea))
+    );
+    return { board, progress, bar, heading, line, said, back, hint, show, over, moves, form };
+  }
+
+  function drawProgress(card) {
+    const { results, total, steps, at } = session;
+    const again = results.has(card.id);
+    session.progress.textContent = again && at >= total ? 'One more try' : `${Math.min(steps.indexOf(card) + 1, total)} of ${total}`;
+    session.bar.style.width = `${(results.size / total) * 100}%`;
+  }
+
+  /** Asks the position at one step. `keep` leaves the last answer's text up, since the game just goes on. */
+  async function ask(at, { keep = false } = {}) {
+    turn += 1;
+    const mine = turn;
+    const s = session;
+    if (s.live) s.live.cancel();
+    const card = s.steps[at];
+    s.at = at;
+    s.reached = Math.max(s.reached, at);
+    s.state = 'waiting';
+    s.wrong = null;
+    const info = await detailsOf(card);
+    if (mine !== turn) return;
+    const { play, side } = card;
+    const last = play[play.length - 1];
+    const now = replay(play);
+    const before = replay(play.slice(0, -1));
+    s.card = card;
+    s.info = info;
+    s.position = now;
+    paint(side);
+    drawProgress(card);
+    const mover = side === 'white' ? 'White' : 'Black';
+    const theirs = last ? `${Math.ceil(play.length / 2)}.${side === 'white' ? '..' : ''} ${now.sans[now.sans.length - 1]}` : '';
+    s.heading.textContent = last ? `They played ${theirs}. Your move?` : 'You’re White. Your first move?';
+    s.line.replaceChildren(...[
+      info.at ? el('b', {}, `${typographic(info.at)}. `) : null,
+      card.kind === 'line' ? `${/^Against /.test(card.openingName) ? 'They’re' : 'You’re'} heading for ${withThe(typographic(openingOf(card)))}. ` : null,
+      card.kind !== 'line' && !s.slug ? `${typographic(card.openingName)}. ` : null,
+      play.length > 1 ? moveText(now.sans) : null,
+    ].filter(Boolean));
+    s.live = createMoveBoard(s.board, {
+      board: before.board, flip: side === 'black', blackFirst: play.length > 0 && play.length % 2 === 0,
+      label: last ? `The board after ${moveText(now.sans)}, ${mover} to move` : 'The starting position, White to move',
+    });
+    if (!keep) {
+      say(at === 0 && s.note ? s.note : 'Click a piece to see where it can go, or drag it.');
+      s.moves.replaceChildren();
+    }
+    if (at < s.reached) s.said.append(el('div', { className: 'action-row' }, button('Skip back ahead', () => ask(s.reached))));
+    tools();
+    if (document.activeElement === document.body) s.heading.focus({ preventScroll: true });
+    if (last) await s.live.play(last);
+    if (mine !== turn) return;
+    s.state = 'asking';
+    tools();
+    answered(await s.live.ask(now.legal), mine);
+  }
+
+  function say(...parts) {
+    session.said.replaceChildren(el('p', {}, ...parts));
+  }
+
+  /** Turns the four buttons under the board on and off. */
+  function tools() {
+    const { state, at } = session;
+    session.back.disabled = state === 'waiting' || (state === 'asking' && at === 0);
+    session.back.textContent = state === 'wrong' ? 'Take it back' : 'Go back';
+    session.hint.disabled = state !== 'asking';
+    session.show.disabled = state !== 'asking' && state !== 'wrong';
+    session.over.disabled = state === 'waiting' || (at === 0 && state === 'asking');
+    session.form.hidden = state !== 'asking' && state !== 'waiting';
+  }
+
+  /** Only the first try at a position counts, and only when it was due. */
+  function record(result, grade) {
+    const { card, results, steps } = session;
+    if (results.has(card.id)) return;
+    results.set(card.id, result);
+    if (result === 'missed') steps.push(card);
+    const saved = deck.cards.find((c) => c.id === card.id);
+    if (saved && deckOf.isReady(saved, new Date())) save(deckOf.applyGrade(deck, card.id, grade, new Date()));
+    drawProgress(card);
+  }
+
+  async function answered(uci, mine) {
+    if (mine !== turn) return;
+    const s = session;
+    const { card, info, position } = s;
+    const san = position.legal[uci];
+    const verdict = judge(card, uci, info.moves);
+    if (verdict === 'wrong') {
+      record('missed', 2);
+      s.state = 'wrong';
+      say(el('b', {}, `Not ${san}.`), whyWrong(card, uci, san, info.moves));
+      const again = button('Take it back', goBack, 'action-link action-link--primary');
+      s.said.append(el('div', { className: 'action-row' }, again, button('Show me the move', showAnswer)));
+      tools();
+      again.focus({ preventScroll: true });
+      reveal(s.said);
       return;
     }
-    const next = queue.shift();
-    loadCard(next);
-  }
-
-  /** Says why the answer is the answer, which depends on where the card came from. */
-  function answerReason(card, answer) {
-    if (card.kind === 'line') return `${answer.san} is the ${card.openingName} move.`;
-    if (card.source === 'repertoire') return `Your repertoire plays ${answer.san}.`;
-    if (answer.score == null) return `The move is ${answer.san}.`;
-    return `${answer.san} is the pick ${atBand(card.band)}. It scores ${formatPct(answer.score)}%${answer.games != null ? ` over ${answer.games.toLocaleString()} games` : ''}.`;
-  }
-
-  function gradeAndAdvance(rawInput, isReveal) {
-    if (!currentCard || !pendingCandidates || graded) return;
-    graded = true;
-    const responseMs = Date.now() - cardStartTime;
-    const noAttemptMade = isReveal && !attemptedThisCard;
-
-    let verdict;
-    let answer;
-    let played = null;
-    if (noAttemptMade) {
-      const result = gradeMove({ node: { candidates: pendingCandidates, answerUci: currentCard.answerUci }, input: currentCard.answerUci });
-      verdict = 'unknown';
-      answer = result.answer;
+    record(s.hinted === card.id ? 'helped' : 'right', s.hinted === card.id ? 3 : 4);
+    s.state = 'right';
+    tools();
+    if (verdict === 'fine') {
+      const { score } = info.moves.find((m) => m.uci === uci);
+      say(el('b', {}, `${san} is good too.`), `It scores ${(score * 100).toFixed(1)}%, about the same as ${card.answerSan}. This line goes on with ${card.answerSan}.`);
+      await wait(READ_FOR);
+      if (mine !== turn) return;
+      s.live.undo();
+      await s.live.play(card.answerUci);
+      if (mine !== turn) return;
     } else {
-      const result = gradeMove({ node: { candidates: pendingCandidates, answerUci: currentCard.answerUci }, input: rawInput });
-      verdict = result.verdict;
-      played = result.played;
-      answer = result.answer;
-      attemptedThisCard = true;
-      if (verdict === 'correct' && !isReveal) correctOnFirstAttempt = true;
+      const next = s.steps[s.at + 1];
+      const onTheWay = card.kind === 'line' && next && next.kind === 'line' && deckOf.follows(card, next);
+      say(el('b', {}, `Right, ${san}.`), onTheWay ? '' : whyRight(card, info.moves, info.to && typographic(info.to)));
     }
-
-    renderCandidateTable(pendingCandidates);
-
-    // The board must show whichever move the feedback text just described --
-    // a real move landed on the board within 100ms of the caption changing,
-    // same rule this file already follows for the other feedback state
-    // changes, not the pre-move position sitting still while only the text
-    // updates. `answer`/`played` are candidate objects straight out of
-    // `pendingCandidates` (real, known moves for this exact position), so
-    // applying just that one move on top of the card's own pre-move board
-    // is always legal -- never the case for "unknown" (no real move
-    // recognized), where there is nothing legitimate to paint.
-    const moveToShowUci = noAttemptMade ? answer.uci : (played ? played.uci : null);
-    if (moveToShowUci) {
-      paintBoard(applyUciMoves(boardForCard(currentCard), [moveToShowUci]));
-    }
-
-    let feedbackVerdict;
-    let feedbackText;
-    const why = answerReason(currentCard, answer);
-    if (noAttemptMade) {
-      feedbackVerdict = 'unknown';
-      feedbackText = why;
-    } else if (verdict === 'correct') {
-      feedbackVerdict = 'correct';
-      feedbackText = `Correct. ${why}`;
-      if (!currentEntry.requeued || currentEntry.extra) sessionRight += 1;
-    } else if (verdict === 'offmeta') {
-      feedbackVerdict = 'offmeta';
-      feedbackText = `People do play ${played.san} here, but it isn’t the move to learn. ${why}`;
-    } else {
-      feedbackVerdict = 'unknown';
-      feedbackText = `That one is rare here, or it isn’t legal. ${why}`;
-    }
-    setFeedback(feedbackVerdict, feedbackText);
-
-    const grade = gradeFromAttempt({
-      noAttemptMade,
-      usedReveal: isReveal,
-      correctOnFirstAttempt,
-      responseMs,
-    });
-
-    // Deviation (i), spec 2.3: schedule() is only called once per real
-    // attempt sequence for this card -- a re-queued instance (see below)
-    // skips it, since it's extra in-session practice, not a second graded
-    // event.
-    if (!currentEntry.requeued) {
-      deck = drillDeck.applyGrade(deck, currentCard.id, grade, new Date());
-      saveDeck(deck);
-    }
-
-    if (grade < 3 && !currentEntry.requeued) {
-      // Re-queue this card once more before the session ends (scheduler.js's
-      // documented deviation (i)) -- a few cards later, not immediately
-      // next, so it doesn't feel like an instant repeat.
-      const insertAt = Math.min(queue.length, 3);
-      queue.splice(insertAt, 0, { card: currentCard, requeued: true });
-    }
-
-    // A right answer moves on by itself. A miss waits, so there is time to
-    // read the answer and the table before the position disappears.
-    if (feedbackVerdict === 'correct' || !nextBtn) {
-      advanceTimer = window.setTimeout(advance, advanceDelayMs(feedbackText));
-    } else {
-      if (showAnswerBtn) showAnswerBtn.hidden = true;
-      nextBtn.hidden = false;
-      nextBtn.focus();
-    }
+    carryOn(mine, uci);
   }
 
-  // Board click/drag/keyboard/accessibility-form input all reach here via
-  // ensureBoardMounted()'s onMove callback (src/boardWidgetDrill.js) --
-  // one path for every input method, same shape as the previous
-  // handleSquareClick's "any two squares -> gradeAndAdvance" contract.
-
-  if (moveForm) {
-    moveForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      const value = moveInput ? moveInput.value.trim() : '';
-      if (!value) return;
-      if (moveInput) moveInput.value = '';
-      gradeAndAdvance(value, false);
-    });
+  /** After the right move is on the board: goes on by itself inside a line, and waits at the end of one. */
+  async function carryOn(mine, played, { stay = false } = {}) {
+    const s = session;
+    const { card, info, position } = s;
+    s.live.setLabel(`The board after ${moveText([...position.sans, position.legal[card.answerUci]])}`);
+    s.moves.replaceChildren(...movesTable(card, info, position, played));
+    const next = s.steps[s.at + 1];
+    if (next && !stay && deckOf.follows(card, next)) {
+      await wait(READ_FOR);
+      if (mine === turn) ask(s.at + 1, { keep: true });
+      return;
+    }
+    const onward = next
+      ? button(deckOf.follows(card, next) ? 'Keep going' : (s.slug ? 'Next line' : 'Next position'), () => ask(s.at + 1, { keep: false }), 'action-link action-link--primary')
+      : button('See how you did', finish, 'action-link action-link--primary');
+    s.said.append(el('div', { className: 'action-row' }, onward));
+    onward.focus({ preventScroll: true });
+    reveal(s.said);
   }
 
-  if (showAnswerBtn) {
-    showAnswerBtn.addEventListener('click', function () {
-      gradeAndAdvance(currentCard ? currentCard.answerUci : '', true);
-    });
+  function reveal(node) {
+    if (node.getBoundingClientRect().bottom > window.innerHeight) node.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  if (nextBtn) nextBtn.addEventListener('click', advance);
-
-  if (endSessionBtn) {
-    endSessionBtn.addEventListener('click', finishSession);
+  function movesTable(card, info, position, played) {
+    const rows = info.moves.filter((m) => m.games > 0 && m.score != null).slice(0, 6);
+    if (rows.length < 2) return [];
+    const after = position.sans.length > 0 ? `after ${moveText(position.sans).split(' ').slice(-3).join(' ').replace(/^(?!\d)\S+ (?=\d)/, '')}` : 'first';
+    const fen = new Chess(position.fen).fen().replace(/ /g, '_');
+    return [
+      el('table', {}, el('caption', {}, `What people play ${after}`),
+        el('thead', {}, el('tr', {}, ...['Move', 'Played', 'Score', 'Games'].map((h) => el('th', { scope: 'col' }, h)))),
+        el('tbody', {}, ...rows.map((m) => el('tr', { className: m.uci === card.answerUci ? 'is-answer' : '' },
+          el('td', {}, m.san, m.uci === played && played !== card.answerUci ? ' (you)' : ''), el('td', {}, `${(m.playedPct * 100).toFixed(0)}%`), el('td', {}, `${(m.score * 100).toFixed(1)}%`), el('td', {}, m.games.toLocaleString('en-US')))))),
+      el('p', {}, el('a', { href: `https://lichess.org/analysis/standard/${fen}?color=${card.side}`, rel: 'noopener noreferrer', target: '_blank' }, 'Look at this position on Lichess')),
+    ];
   }
 
-  if (startSessionBtn) {
-    startSessionBtn.addEventListener('click', function () {
-      const now = new Date();
-      const built = drillDeck.buildSessionQueue(deck, now, sessionLimit);
-      if (built.length === 0) return;
-      startSession(built.map((card) => ({ card, requeued: false })));
-    });
+  function goBack() {
+    const s = session;
+    if (s.state === 'wrong') {
+      turn += 1;
+      const mine = turn;
+      s.live.undo();
+      s.state = 'asking';
+      say('Try another move.');
+      tools();
+      s.heading.focus({ preventScroll: true });
+      s.live.ask(s.position.legal).then((uci) => answered(uci, mine));
+    } else if (s.state === 'right') ask(s.at);
+    else if (s.state === 'asking' && s.at > 0) ask(s.at - 1);
   }
 
-  // ---------------------------------------------------------------------
-  // Init
-  // ---------------------------------------------------------------------
-  // Opening pages link here as drill.html#opening=<slug>: preselect it.
-  // A fragment, not a query string, so it is never a second indexable URL.
-  const wanted = new URLSearchParams(window.location.hash.slice(1)).get('opening');
-  if (wanted && seedOpeningSelect && Array.from(seedOpeningSelect.options).some((o) => o.value === wanted)) {
-    seedOpeningSelect.value = wanted;
+  function giveHint() {
+    const s = session;
+    if (s.state !== 'asking') return;
+    s.hinted = s.card.id;
+    const from = s.card.answerUci.slice(0, 2);
+    s.live.hint(from);
+    const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+    say(`Move the ${names[s.position.board[from].toLowerCase()]} on ${from}.`);
   }
-  migrateLegacyIfNeeded().then(renderHub);
-  renderHub();
-})();
+
+  async function showAnswer() {
+    const s = session;
+    if (s.state !== 'asking' && s.state !== 'wrong') return;
+    turn += 1;
+    const mine = turn;
+    record('missed', 0);
+    s.live.cancel();
+    if (s.state === 'wrong') s.live.undo();
+    s.state = 'right';
+    tools();
+    say(el('b', {}, `It’s ${s.card.answerSan}.`), whyRight(s.card, s.info.moves, s.info.to && typographic(s.info.to)));
+    await s.live.play(s.card.answerUci);
+    if (mine === turn) carryOn(mine, null, { stay: true });
+  }
+
+  function startOver() {
+    begin({ ...session, said: '' }, session.cards);
+  }
+
+  function type(input) {
+    const s = session;
+    if (s.state !== 'asking' || !input.value.trim()) return;
+    const uci = findTyped(input.value, s.position.legal);
+    if (uci) s.live.answer(uci);
+    else say(`I can’t find a legal move called “${input.value.trim()}”. Write it like Nf3 or e4.`);
+    input.value = '';
+  }
+
+  function finish() {
+    turn += 1;
+    const s = session;
+    const firstTry = [...s.results.values()].filter((r) => r === 'right').length;
+    const missed = s.steps.slice(0, s.total).filter((c) => s.results.get(c.id) === 'missed');
+    const next = deckOf.nextReviewAt(deck, new Date());
+    const total = el('h2', { className: 'practice-score', tabindex: '-1', 'aria-label': `${firstTry} out of ${s.total}` }, `${firstTry}/${s.total}`);
+    const moreDue = s.name === 'Review' ? deckOf.dueCards(deck, new Date()).length : 0;
+    const again = (cards) => begin({ ...s, cards, said: '', all: true }, cards);
+    const actions = [
+      missed.length > 0 ? button(`Practice the ${missed.length === 1 ? 'one' : missed.length} you missed`, () => again(missed)) : null,
+      moreDue > 0 ? button(`Review ${moreDue} more`, route) : null,
+      button('Play it again', startOver),
+      button('Pick another opening', leave),
+      s.href ? el('a', { className: 'action-link', href: `/${s.href}` }, 'Read about it') : null,
+    ].filter(Boolean);
+    actions[0].classList.add('action-link--primary');
+    paint('white');
+    sessionBox.replaceChildren(...[
+      el('h1', { className: 'practice-name' }, typographic(s.name)),
+      total,
+      el('p', { className: 'subtitle' }, `${firstTry === s.total ? 'Every one right on the first try.' : 'Right on the first try.'}${next ? ` The next review is ready ${whenText(next)}.` : ''}`),
+      el('div', { className: 'action-row' }, ...actions),
+      missed.length > 0 ? el('ul', { className: 'practice-missed' }, ...missed.map((c) => el('li', {},
+        el('span', {}, c.play.length > 0 ? `${moveText(replay(c.play).sans)}: ` : 'First move: ', el('b', {}, c.answerSan)),
+        button('Try it again', () => again([c]), 'practice-link')))) : null,
+    ].filter(Boolean));
+    total.focus({ preventScroll: true });
+    root.scrollIntoView({ block: 'start' });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' || event.altKey || event.ctrlKey || event.metaKey || !session || sessionBox.querySelector('.practice-score')) return;
+    if (event.target.closest('input, select, textarea') || session.back.disabled) return;
+    event.preventDefault();
+    goBack();
+  });
+
+  // Also called when only the rest of the # changed, which route() handles.
+  let rating = bandState.readBandState().band;
+  bandState.onBandStateChange(async ({ band }) => {
+    if (band === rating) return;
+    rating = band;
+    if (!session) { renderHub(); return; }
+    if (!session.slug) return;
+    history.replaceState(null, '', `#opening=${session.slug}`);
+    turn += 1;
+    const mine = turn;
+    try {
+      const found = await openDeck(session.slug);
+      if (mine === turn) begin(found, found.cards);
+    } catch (err) { /* the one on the board still works */ }
+  });
+  window.addEventListener('hashchange', route);
+  route();
+}
+
+const root = document.getElementById('practice');
+if (root) start(root);

@@ -41,7 +41,6 @@ const { parsePgnSafe, parseFenSafe } = require('../pgnWrapper');
 const { Chess } = require('chess.js');
 
 const STORAGE_KEY = 'lichess-stats.eco-explorer.v1';
-const MAX_RESULTS_SCANNED = 2000; // safety valve: stop scanning a pathological query well before the full 3,810-row index
 const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of how many rows match
 
 (function () {
@@ -223,20 +222,32 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
 
   // --- search / filter ---------------------------------------------------------
 
+  // Other spellings people type, and what the list calls them.
+  const SPELLINGS = [[/\bpetroff?s?\b/g, 'petrov'], [/\bsicill?ian\b|\bsicillan\b/g, 'sicilian'], [/\bspanish\b/g, 'ruy lopez'], [/\bcaro ?can+\b/g, 'caro kann'], [/\bgruenfeld\b/g, 'grunfeld'], [/\bdefence\b/g, 'defense'], [/\bphilidors\b/g, 'philidor']];
+
+  /** Lower case, with no accents, apostrophes, hyphens, colons or move numbers. */
+  function plain(text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase()
+      .replace(/\d+\.+/g, ' ').replace(/[^a-z0-9+#=]+/g, ' ').trim();
+  }
+
+  const plainRows = new Map();
   function matchesQuery(row, needle) {
-    const [eco, name, family, sanText] = row;
-    return (
-      eco.toLowerCase().includes(needle)
-      || name.toLowerCase().includes(needle)
-      || family.toLowerCase().includes(needle)
-      || sanText.toLowerCase().includes(needle)
-    );
+    if (!plainRows.has(row)) {
+      const [eco, name, family, sanText] = row;
+      plainRows.set(row, [plain(eco), plain(name), plain(family), plain(sanText)]);
+    }
+    return plainRows.get(row).some((text) => text.includes(needle));
+  }
+
+  function needleFor(text) {
+    return SPELLINGS.reduce((found, [from, to]) => found.replace(from, to), plain(text));
   }
 
   function renderResults(rows, totalMatched) {
     resultsEl.replaceChildren();
     if (rows.length === 0) {
-      resultCountEl.textContent = totalMatched === 0 && searchInput.value.trim() ? 'No matches.' : '';
+      resultCountEl.textContent = totalMatched === 0 && searchInput.value.trim() ? 'No matches. Try the opening’s name on its own, or its first moves.' : '';
       return;
     }
     resultCountEl.textContent = totalMatched > rows.length
@@ -272,7 +283,12 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
       btn.type = 'button';
       btn.className = 'explorer-result-name';
       btn.textContent = name;
-      btn.addEventListener('click', () => mountLine(row));
+      btn.addEventListener('click', () => {
+        mountLine(row);
+        // On a phone the board is above the list, so picking a line looked like nothing happened.
+        const { top, bottom } = boardMount.getBoundingClientRect();
+        if (top < 0 || bottom > window.innerHeight) boardMount.scrollIntoView({ block: 'start' });
+      });
       nameTd.appendChild(btn);
       if (t0Map[name]) {
         nameTd.appendChild(document.createTextNode(' '));
@@ -302,7 +318,9 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
   }
 
   async function runSearch() {
-    const needle = searchInput.value.trim().toLowerCase();
+    const typed = searchInput.value.trim();
+    const needle = needleFor(typed);
+    window.history.replaceState(null, '', typed ? `#q=${encodeURIComponent(typed)}` : window.location.pathname);
     if (needle.length === 0) {
       renderResults([], 0);
       return;
@@ -313,18 +331,12 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     // awaited -- a newer input event already re-triggered runSearch for
     // whatever the field holds now, so a stale resolution here must not
     // clobber that newer render.
-    if (searchInput.value.trim().toLowerCase() !== needle) return;
+    if (searchInput.value.trim() !== typed) return;
     if (!lineIndex) {
       resultCountEl.textContent = 'Search is unavailable right now because the list of openings didn’t load. Try reloading, or browse by family below.';
       return;
     }
-    const matched = [];
-    let scanned = 0;
-    for (const row of lineIndex) {
-      scanned += 1;
-      if (matchesQuery(row, needle)) matched.push(row);
-      if (matched.length >= MAX_RESULTS_RENDERED && scanned >= MAX_RESULTS_SCANNED) break;
-    }
+    const matched = lineIndex.filter((row) => matchesQuery(row, needle));
     renderResults(matched.slice(0, MAX_RESULTS_RENDERED), matched.length);
   }
 
@@ -333,6 +345,11 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     if (searchDebounceHandle) clearTimeout(searchDebounceHandle);
     searchDebounceHandle = setTimeout(runSearch, 80);
   });
+  const searched = new URLSearchParams(window.location.hash.slice(1)).get('q');
+  if (searched) {
+    searchInput.value = searched;
+    runSearch();
+  }
 
   // --- localStorage: last-viewed position (validated on every read, per security-standards.md 4.4) --
 

@@ -63,6 +63,40 @@ function startServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+test('eco explorer search: openings are found however people spell them, and Back keeps the search', { timeout: 30000 }, async () => {
+  const server = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    const home = `http://127.0.0.1:${server.address().port}/`;
+    await page.goto(home);
+    const top = await page.locator('#explorer-search-input').evaluate((n) => n.getBoundingClientRect().top);
+    assert.ok(top < 800, 'on a phone the search box is on the first screen');
+    const finds = async (typed, name) => {
+      await page.locator('#explorer-search-input').fill('');
+      await page.waitForFunction(() => document.getElementById('explorer-result-count').textContent === '');
+      await page.locator('#explorer-search-input').fill(typed);
+      await page.locator('.explorer-result-name', { hasText: name }).first().waitFor({ timeout: 5000 });
+    };
+    await finds('kings indian', 'King');
+    await finds('caro kann', 'Caro-Kann');
+    await finds('petroff', 'Petrov');
+    await finds('sicillian', 'Sicilian');
+    await finds('gruenfeld', 'Gr');
+    await finds('1. e4 e5 2. Nf3', 'King');
+    assert.match(await page.locator('#explorer-result-count').textContent(), /Showing 100 of [1-9]\d\d matches/);
+    await page.locator('.explorer-result-name').nth(12).click();
+    await page.waitForFunction(() => { const r = document.getElementById('explorer-board-mount').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight / 2; });
+    await page.goto('about:blank');
+    await page.goBack();
+    await page.locator('.explorer-result-name').first().waitFor();
+    assert.equal(await page.locator('#explorer-search-input').inputValue(), '1. e4 e5 2. Nf3');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('eco explorer search: the externally-fetched line index actually loads and searching "Najdorf" returns the real Sicilian Najdorf row', { timeout: 30000 }, async () => {
   const server = await startServer();
   const { port } = server.address();

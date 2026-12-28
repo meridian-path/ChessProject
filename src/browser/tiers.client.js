@@ -45,6 +45,7 @@ function start() {
   let band = data.start;
   let open = null;
   let hashBefore = '';
+  let ownEntry = false; // the open panel has its own step in the browser history
 
   function ordered(side) {
     return data.openings
@@ -105,7 +106,7 @@ function start() {
     window.history.replaceState(null, '', hash || window.location.pathname + window.location.search);
   }
 
-  function show(slug) {
+  function show(slug, { fromClick = false } = {}) {
     const opening = bySlug.get(slug);
     if (!opening) return;
     open = slug;
@@ -113,6 +114,8 @@ function start() {
     if (!dialog.open) {
       hashBefore = window.location.hash === `#${slug}` ? '' : window.location.hash;
       dialog.showModal();
+      if (fromClick) window.history.pushState(null, '', `#${slug}`);
+      ownEntry = fromClick;
     }
     dialog.scrollTop = 0;
     setHash(`#${slug}`);
@@ -129,7 +132,7 @@ function start() {
   tiles.forEach((li, slug) => li.querySelector('a').addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !dialog.showModal) return;
     event.preventDefault();
-    show(slug);
+    show(slug, { fromClick: true });
   }));
   document.getElementById('tl-prev').addEventListener('click', () => step(-1));
   document.getElementById('tl-next').addEventListener('click', () => step(1));
@@ -145,7 +148,9 @@ function start() {
     const link = tiles.get(open) && tiles.get(open).querySelector('a');
     open = null;
     details.replaceChildren();
-    setHash(hashBefore);
+    if (ownEntry) window.history.back();
+    else setHash(hashBefore);
+    ownEntry = false;
     if (link && link.offsetParent) link.focus({ preventScroll: true });
   });
 
@@ -164,6 +169,12 @@ function start() {
     showSide(opening.side);
     show(opening.slug);
   }
+  window.addEventListener('popstate', () => {
+    if (!dialog.open || bySlug.has(window.location.hash.slice(1))) return;
+    ownEntry = false;
+    hashBefore = window.location.hash;
+    dialog.close();
+  });
   layOut((linkedBand() || {}).band || (readBandState() || {}).band || data.start);
   followLink();
   window.addEventListener('hashchange', () => {

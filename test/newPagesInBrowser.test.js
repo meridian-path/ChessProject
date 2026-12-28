@@ -186,6 +186,8 @@ test('the homepage switches color and rating, and the choice carries to the tier
   assert.equal(await page.locator('#hero-open').getAttribute('href'), 'scandinavian-defense.html');
   await page.goto(`${base}/chess-opening-tier-list.html`);
   assert.equal(await page.locator('.tl-controls [data-band][aria-pressed="true"]').textContent(), '2000+');
+  await page.goto(`${base}/`);
+  assert.equal(await page.locator('#hero [data-side="black"]').getAttribute('aria-pressed'), 'true', 'the color is still Black after coming back');
   await done();
 });
 
@@ -217,6 +219,20 @@ test('the tier list moves openings between tiers, opens one in a panel, and asks
   await page.keyboard.press('Escape');
   assert.equal(await panel.isVisible(), false);
   assert.doesNotMatch(page.url(), /#london-system/);
+  await done();
+});
+
+test('Back closes an open panel on the tier list and stays on the page', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list.html');
+  await page.locator('#tiers [data-slug="ruy-lopez"] a').click();
+  await page.locator('#tl-next').click();
+  assert.equal(await page.locator('#tl-dialog').evaluate((d) => d.open), true);
+  await page.goBack();
+  await page.waitForFunction(() => !document.getElementById('tl-dialog').open);
+  assert.equal(page.url(), `${base}/chess-opening-tier-list.html`);
+  await page.locator('#tiers [data-slug="ruy-lopez"] a').click();
+  await page.locator('#tl-close').click();
+  await page.waitForFunction(() => window.location.hash === '');
   await done();
 });
 
@@ -265,6 +281,22 @@ test('a visitor can make a tier list, keep it, move openings around and start ov
   await page.locator('#tm-fill').click();
   assert.match(await page.locator('#tm-verdict').textContent(), /on 8 of 8 /);
   assert.equal(await page.locator('#tm-name').textContent(), 'That’s all of them');
+  await done();
+});
+
+test('every wrong letter in the tier list maker can be undone, one at a time', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/chess-opening-tier-list-maker.html');
+  const name = () => page.locator('#tm-name').textContent();
+  const first = await name();
+  await page.locator('[data-put="S"]').click();
+  const second = await name();
+  await page.locator('[data-put="D"]').click();
+  await page.locator('#tm-undo').click();
+  assert.equal(await name(), second);
+  await page.locator('#tm-undo').click();
+  assert.equal(await name(), first);
+  assert.equal(await page.locator('#tm-rest li').count(), 8);
+  assert.equal(await page.locator('#tm-undo').isVisible(), false);
   await done();
 });
 

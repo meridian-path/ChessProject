@@ -407,7 +407,7 @@ async function buildContentPages({
     }));
     const drillFile = drillPages[entry.openingConfig.slug] || null;
     const variationPages = variationPagesForOpening(entry.openingConfig.name, familyIndex);
-    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, manifest, variationPages, bandTotals });
+    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, againstFile: drillPages[`vs-${entry.openingConfig.slug}`] || null, manifest, variationPages, bandTotals });
     const file = `${entry.openingConfig.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: entry.openingConfig.slug, title: extractTitle(html), description: extractDescription(html) });

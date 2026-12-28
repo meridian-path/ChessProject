@@ -154,20 +154,20 @@ test('findT0CrossLink: returns the matching T0 opening for an exact family-name 
 // findDrillCrossLink (site-audit item 5, 2026-08-26)
 // ---------------------------------------------------------------------------
 
-test('findDrillCrossLink: returns the matching drill only for the one family DRILL_PAGES actually maps, null for every other T0-matching family', () => {
+test('findDrillCrossLink: links a family to its practice deck, by its own slug or its opening page’s, and is null without one', () => {
   const { lines } = buildEcoDataset();
   const familyIndex = buildFamilyIndex(lines);
-  const drillPages = { 'italian-game': 'drill.html' };
+  const vienna = familyIndex.find((f) => f.family === 'Vienna Game');
+  const drillPages = { 'italian-game': 'drill.html#opening=italian-game', [vienna.slug]: 'drill.html#opening=vienna' };
 
   const italian = familyIndex.find((f) => f.family === 'Italian Game');
   assert.deepEqual(findDrillCrossLink(italian, drillPages), {
-    label: 'Italian Game drill',
-    href: 'drill.html',
-    note: 'Pick a move, then see whether it’s the usual one at your rating and what it scores.',
+    label: 'Practice the Italian Game',
+    href: 'drill.html#opening=italian-game',
+    note: 'Play it on the board against the moves people use at your rating.',
   });
+  assert.equal(findDrillCrossLink(vienna, drillPages).href, 'drill.html#opening=vienna');
 
-  // Sicilian Defense has a real T0 cross-link but no drill -- must not
-  // fabricate one just because a T0 match exists.
   const sicilian = familyIndex.find((f) => f.family === 'Sicilian Defense');
   assert.equal(findDrillCrossLink(sicilian, drillPages), null);
 });

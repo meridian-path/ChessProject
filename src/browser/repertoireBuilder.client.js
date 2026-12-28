@@ -48,7 +48,7 @@ const {
   MAX_TOTAL_BYTES,
 } = require('../repertoireModel');
 const { lookup: lookupBandData } = require('./bandData.client');
-const { readBandState } = require('./bandState.client');
+const { readBandState, onBandStateChange } = require('./bandState.client');
 const { COLOR } = require('../boardWidget');
 const { mountFreeBoard } = require('../boardWidgetFree');
 // buildPackCore.js, not buildPack.js -- see src/repertoireModel.js's own
@@ -76,7 +76,8 @@ const { Chess } = require('chess.js');
   let boardHandle = null;
   let orientation = COLOR.white;
   let lastLookup = null; // most recent 'in'-coverage bandData result, for the out-of-book panel
-  let undoSnapshot = null; // { repertoireJson, path } captured before the last mutating action
+  let undoSnapshots = []; // { repertoireJson, path } from before each change, the newest last
+  let startFrom = null; // { color, name, moves } from a link that opens the builder at a position
   let saveDebounce = null;
   let createBand = readDefaultBand();
   let activeMobilePanel = 'band';
@@ -91,6 +92,7 @@ const { Chess } = require('chess.js');
   // MAX_IMPORT_PGN_BYTES/MAX_PACK_JSON_BYTES, both 2 MB), so an obviously
   // oversized file is rejected without reading a single byte of it.
   const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+  const MAX_UNDO = 50;
 
   function readDefaultBand() {
     // Read-only use of the site-wide band state (spec: bandState.client.js
@@ -155,6 +157,11 @@ const { Chess } = require('chess.js');
   const flipBtn = document.getElementById('rb-flip-btn');
   const resetBtn = document.getElementById('rb-reset-btn');
   const undoBtn = document.getElementById('rb-undo-btn');
+  const backBtn = document.getElementById('rb-back-btn');
+  const ratingEl = document.getElementById('rb-rating');
+  const practiceLink = document.getElementById('rb-practice-link');
+  const createCancelBtn = document.getElementById('rb-create-cancel');
+  const startFromEl = document.getElementById('rb-start-from');
   const bandTableWrapper = document.getElementById('rb-band-table-wrapper');
   const treeRootEl = document.getElementById('rb-tree-root');
   const nodeCountEl = document.getElementById('rb-node-count');
@@ -217,6 +224,7 @@ const { Chess } = require('chess.js');
   }
 
   function persistNow() {
+    saveDebounce = null;
     const payload = JSON.stringify(repertoires);
     const bytes = size(repertoires);
     if (bytes > MAX_TOTAL_BYTES) {
@@ -239,6 +247,13 @@ const { Chess } = require('chess.js');
     saveDebounce = window.setTimeout(persistNow, 500);
   }
 
+  // Leaving right after a move must not lose it.
+  window.addEventListener('pagehide', () => {
+    if (!saveDebounce) return;
+    window.clearTimeout(saveDebounce);
+    persistNow();
+  });
+
   function downloadText(filename, text) {
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -252,22 +267,21 @@ const { Chess } = require('chess.js');
   }
 
   // ---------------------------------------------------------------------
-  // Undo (single level, spec 3.1: "with an undo")
+  // Undo
   // ---------------------------------------------------------------------
 
   function snapshotForUndo() {
     if (!current) return;
-    undoSnapshot = { repertoireJson: JSON.stringify(current), path: path.slice() };
+    undoSnapshots = [...undoSnapshots, { repertoireJson: JSON.stringify(current), path: path.slice() }].slice(-MAX_UNDO);
     undoBtn.disabled = false;
   }
 
   function performUndo() {
+    const undoSnapshot = undoSnapshots.pop();
     if (!undoSnapshot || !current) return;
-    const restored = JSON.parse(undoSnapshot.repertoireJson);
-    Object.assign(current, restored);
+    const { root } = JSON.parse(undoSnapshot.repertoireJson);
+    current.root = root;
     path = undoSnapshot.path;
-    undoSnapshot = null;
-    undoBtn.disabled = true;
     rebuildBoardAtPath();
     renderMovePath();
     renderTree();
@@ -306,7 +320,7 @@ const { Chess } = require('chess.js');
     } else {
       boardHandle = mountFreeBoard(boardEl, { fen: chess.fen(), orientation, onMove: onBoardMove });
     }
-    undoBtn.disabled = !undoSnapshot;
+    undoBtn.disabled = undoSnapshots.length === 0;
   }
 
   function onBoardMove(moveInfo) {
@@ -357,6 +371,8 @@ const { Chess } = require('chess.js');
   // ---------------------------------------------------------------------
 
   function renderMovePath() {
+    backBtn.disabled = path.length === 0;
+    practiceLink.hidden = countNodes(current.root) === 0;
     const ol = document.createElement('ol');
     const startLi = document.createElement('li');
     if (path.length === 0) {
@@ -570,6 +586,31 @@ const { Chess } = require('chess.js');
     renderBandRows(result);
   }
 
+  function dayText(isoDate) {
+    return new Date(`${isoDate}T12:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  /** Says which rating the numbers are for, with a way to use the one at the top of the page. */
+  function renderRating() {
+    ratingEl.replaceChildren(`Games ${atBand(current.band)}.`);
+    const wanted = readBandState().band;
+    if (wanted === current.band) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rb-crumb-link';
+    btn.textContent = `Show ${bandLabel(wanted)} instead`;
+    btn.addEventListener('click', () => useRating(wanted));
+    ratingEl.append(btn);
+  }
+
+  function useRating(band) {
+    current.band = band;
+    lastLookup = null;
+    renderRating();
+    refreshBandTable();
+    schedulePersist();
+  }
+
   function renderOutOfBook() {
     bandTableWrapper.replaceChildren();
     const div = document.createElement('div');
@@ -579,7 +620,7 @@ const { Chess } = require('chess.js');
     div.appendChild(h4);
     const p = document.createElement('p');
     p.textContent = lastLookup
-      ? `Too few games ${atBand(current.band)} get this far to show scores. The position before this one had ${lastLookup.games.toLocaleString()} (counted ${lastLookup.retrieved || 'on an unknown date'}).`
+      ? `Too few games ${atBand(current.band)} get this far to show scores. The position before this one had ${lastLookup.games.toLocaleString()} games.`
       : `Too few games ${atBand(current.band)} get this far to show scores.`;
     div.appendChild(p);
     const p2 = document.createElement('p');
@@ -593,7 +634,7 @@ const { Chess } = require('chess.js');
     const table = document.createElement('table');
     table.className = 'rb-band-table';
     const thead = document.createElement('thead');
-    thead.innerHTML = '<tr><th>Move</th><th class="num">Games</th><th class="num">Played</th><th class="num">Score</th><th></th></tr>';
+    thead.innerHTML = '<tr><th>Move</th><th class="num rb-games">Games</th><th class="num">Played</th><th class="num">Score</th><th><span class="sr-only">Add it</span></th></tr>';
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
 
@@ -609,7 +650,7 @@ const { Chess } = require('chess.js');
       tr.appendChild(sanTd);
 
       const gamesTd = document.createElement('td');
-      gamesTd.className = 'num';
+      gamesTd.className = 'num rb-games';
       gamesTd.textContent = m.games.toLocaleString();
       tr.appendChild(gamesTd);
 
@@ -635,7 +676,10 @@ const { Chess } = require('chess.js');
       btn.type = 'button';
       btn.className = 'rb-play-btn';
       btn.setAttribute('aria-pressed', isYours ? 'true' : 'false');
-      btn.textContent = isYours ? 'In your repertoire' : 'Play this move';
+      const more = document.createElement('span');
+      more.className = 'rb-wide';
+      more.textContent = isYours ? ' to your repertoire' : ' this move';
+      btn.append(isYours ? 'Added' : 'Play', more);
       btn.addEventListener('click', () => commitMove(normalized.uci));
       actionTd.appendChild(btn);
       tr.appendChild(actionTd);
@@ -646,7 +690,7 @@ const { Chess } = require('chess.js');
 
     const provenance = document.createElement('p');
     provenance.className = 'rb-provenance';
-    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)} (${current.pool}), retrieved ${result.retrieved || 'unknown date'}.`;
+    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)}${result.retrieved ? `, counted on ${dayText(result.retrieved)}` : ''}.`;
 
     bandTableWrapper.replaceChildren(table, provenance);
   }
@@ -659,9 +703,12 @@ const { Chess } = require('chess.js');
     if (repertoires.length === 0) {
       savedPanel.hidden = true;
       createPanel.hidden = false;
+      createCancelBtn.hidden = true;
       return;
     }
-    createPanel.hidden = true;
+    createPanel.hidden = !startFrom;
+    createCancelBtn.hidden = !startFrom;
+    newBtn.hidden = Boolean(startFrom);
     savedPanel.hidden = false;
     savedItemsEl.replaceChildren();
     for (const rep of repertoires) {
@@ -672,7 +719,7 @@ const { Chess } = require('chess.js');
       nameEl.textContent = rep.name;
       const metaLine = document.createElement('div');
       metaLine.className = 'rb-saved-item-meta';
-      metaLine.textContent = `${rep.side === 'white' ? 'White' : 'Black'} · ${bandLabel(rep.band)} · ${countNodes(rep.root)} moves`;
+      metaLine.textContent = `${rep.side === 'white' ? 'White' : 'Black'} · ${bandLabel(rep.band)} · ${countNodes(rep.root)} move${countNodes(rep.root) === 1 ? '' : 's'}`;
       meta.appendChild(nameEl);
       meta.appendChild(metaLine);
 
@@ -682,7 +729,12 @@ const { Chess } = require('chess.js');
       openBtn.type = 'button';
       openBtn.className = 'btn-primary';
       openBtn.textContent = 'Open';
-      openBtn.addEventListener('click', () => openRepertoire(rep.id));
+      openBtn.addEventListener('click', () => {
+        const moves = startFrom && startFrom.color === rep.side ? startFrom.moves : [];
+        clearStartFrom();
+        openRepertoire(rep.id);
+        followInto(moves);
+      });
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn-secondary';
@@ -711,11 +763,12 @@ const { Chess } = require('chess.js');
     current = rep;
     path = [];
     orientation = current.side === 'black' ? COLOR.black : COLOR.white;
-    undoSnapshot = null;
-    undoBtn.disabled = true;
+    undoSnapshots = [];
     libraryEl.hidden = true;
     workspaceEl.hidden = false;
     currentNameEl.textContent = current.name;
+    practiceLink.href = `drill.html#mine=${encodeURIComponent(current.id)}`;
+    renderRating();
     setSavedNote('idle', '');
     if (boardHandle) {
       boardHandle.destroy();
@@ -725,6 +778,25 @@ const { Chess } = require('chess.js');
     renderMovePath();
     renderTree();
     refreshBandTable();
+  }
+
+  /** Goes to a line in the open repertoire, adding what's missing but never replacing a move of yours. */
+  function followInto(moves) {
+    if (moves.length === 0) return;
+    snapshotForUndo();
+    let at = [];
+    let added = false;
+    for (const uci of moves) {
+      const { children } = nodeAtPath(current.root, at);
+      const mine = (at.length % 2 === 0) === (current.side === 'white');
+      if (mine && children.length > 0 && children[0].uci !== uci) break;
+      added = addMove(current, at, uci).changed || added;
+      at = [...at, uci];
+    }
+    if (added) schedulePersist();
+    else undoSnapshots.pop();
+    jumpToPath(at);
+    if (at.length < moves.length) setSavedNote('idle', 'You already have a different move from here, so the rest wasn’t added.');
   }
 
   function closeWorkspace() {
@@ -752,8 +824,11 @@ const { Chess } = require('chess.js');
     const rep = createRepertoire({ name, side, band });
     repertoires.push(rep);
     nameInput.value = '';
+    const moves = startFrom && startFrom.color === side ? startFrom.moves : [];
+    clearStartFrom();
     persistNow();
     openRepertoire(rep.id);
+    followInto(moves);
   }
 
   // ---------------------------------------------------------------------
@@ -985,8 +1060,55 @@ const { Chess } = require('chess.js');
 
   closeBtn.addEventListener('click', closeWorkspace);
   newBtn.addEventListener('click', () => {
-    savedPanel.hidden = true;
     createPanel.hidden = false;
+    createCancelBtn.hidden = false;
+    newBtn.hidden = true;
+    nameInput.focus();
+  });
+  createCancelBtn.addEventListener('click', () => {
+    clearStartFrom();
+    renderLibrary();
+    newBtn.focus();
+  });
+  backBtn.addEventListener('click', () => jumpToPath(path.slice(0, -1)));
+
+  /** #moves=e2e4,e7e5&color=white&name=Italian+Game: other pages link here with a position to start from. */
+  function readStartFrom() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const color = params.get('color');
+    if (!params.has('moves') || (color !== 'white' && color !== 'black')) return;
+    const moves = params.get('moves').split(',').filter(Boolean).slice(0, 40);
+    const chess = new Chess();
+    const sans = [];
+    try {
+      moves.forEach((uci) => sans.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san));
+    } catch (err) {
+      return; // not a real line, so start from scratch as usual
+    }
+    startFrom = { color, moves };
+    nameInput.value = (params.get('name') || '').slice(0, 80);
+    $$('input[name="rb-side"]', createForm).forEach((r) => { r.checked = r.value === color; });
+    if (sans.length > 0) {
+      startFromEl.textContent = `You’re adding ${sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ')}.${repertoires.some((r) => r.side === color) ? ' Open one of the repertoires above to put it there, or start a new one.' : ''}`;
+      startFromEl.hidden = false;
+    }
+  }
+
+  function clearStartFrom() {
+    startFrom = null;
+    startFromEl.hidden = true;
+    if (window.location.hash.includes('moves=')) window.history.replaceState(null, '', window.location.pathname);
+  }
+
+  function pressBand(band) {
+    $$('.rb-band-choice', bandChoiceGroup).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-band') === band)));
+  }
+  let rating = readBandState().band;
+  onBandStateChange((state) => {
+    if (state.band === rating) return;
+    rating = state.band;
+    pressBand(rating);
+    if (current) useRating(rating);
   });
 
   bandChoiceGroup.addEventListener('click', (e) => {
@@ -1009,6 +1131,7 @@ const { Chess } = require('chess.js');
       });
     }
     loadRepertoires();
+    readStartFrom();
     renderLibrary();
   }
 

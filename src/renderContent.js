@@ -110,7 +110,7 @@ function wideIntervalNote(halfWidthPct) {
 
 // PIECE_GLYPH removed: its one
 // remaining consumer was the Italian Game drill's own unicode-glyph board
-// (src/renderDrill.js's now-removed renderDrillBoard/pieceSpanHtml). Grep
+// (the old drill page's now-removed renderDrillBoard/pieceSpanHtml). Grep
 // confirmed zero remaining requires of this export before deleting it.
 
 // This module's pages are always part of the static build (never dynamic
@@ -270,11 +270,16 @@ function wdlBar(winPct, drawPct, lossPct, title, opts = {}) {
     <span class="wdl-label">${formatPct(winPct)}%${winCI} / ${formatPct(drawPct)}%${drawCI} / ${formatPct(lossPct)}%${lossCI}</span>${wideNote}`;
 }
 
+/** Opens the builder with an opening's moves already in. */
+function builderUrl({ name, side, line }) {
+  return `repertoire-builder.html#moves=${line.map((p) => p.uci).join(',')}&color=${side}&name=${encodeURIComponent(name)}`;
+}
+
 function renderBandsTable(model) {
   const rows = model.bands
     .map((b) => {
       if (!b.enoughData) {
-        return `<tr><td>${escapeHtml(bandLabel(b.band))}</td><td class="num">${gamesCountText(b.games)}</td><td colspan="4" class="rep-pct">Not enough games at this band yet.</td></tr>`;
+        return `<tr data-band="${escapeHtml(b.band)}"><td>${escapeHtml(bandLabel(b.band))}</td><td class="num">${gamesCountText(b.games)}</td><td colspan="4" class="rep-pct">Not enough games yet.</td></tr>`;
       }
       // buildOpeningModel only stores the Wilson HALF-WIDTH per band rate
       // (whiteCI/drawCI/blackCI), not the exact (slightly asymmetric) low/
@@ -310,7 +315,7 @@ function renderBandsTable(model) {
       // row displays (white/draw/black from the bar, plus scoreForSide),
       // so the row is flagged if ANY of its own figures is genuinely wide.
       const wideNote = wideIntervalNote(Math.max(b.whiteCI || 0, b.drawCI || 0, b.blackCI || 0, b.scoreForSideCI || 0));
-      return `<tr>
+      return `<tr data-band="${escapeHtml(b.band)}">
         <td>${escapeHtml(bandLabel(b.band))}</td>
         <td class="num">${b.games.toLocaleString()}</td>
         <td>${bar}</td>
@@ -457,7 +462,7 @@ function renderGamesTable(games, caption, { asMaster = false } = {}) {
  *   ecoFamilies.variationPagesForOpening() output. Empty for an opening whose
  *   family has no page of its own, which renders no section at all.
  */
-function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, manifest = null, variationPages = [], bandTotals = {} }) {
+function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, againstFile = null, manifest = null, variationPages = [], bandTotals = {} }) {
   const line = openingConfig.line;
   const mainBand = model.bands.find((b) => b.band === model.defaultBand) || model.bands[0];
   // Source-aware pool label, same branch renderMethodologyPage already uses
@@ -505,7 +510,8 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // this same bug.
   const drillCtaHtml = drillFile
     ? `<a class="action-link action-link--primary drill-cta" href="${escapeHtml(drillFile)}">Practice this opening</a>
-          `
+          ${againstFile ? `<a class="action-link" href="${escapeHtml(againstFile)}">Practice against it</a>
+          ` : ''}`
     : '';
 
   // Same reasoning as drillCtaHtml just above: renderRelated() legitimately
@@ -570,7 +576,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
       side: model.side,
       bands: model.bands,
       introHtml: bandVerdictHtml(model).trim(),
-      actionsHtml: `${drillCtaHtml}<a class="action-link" href="repertoire-builder.html">Build a repertoire</a>`,
+      actionsHtml: `${drillCtaHtml}<a class="action-link" href="${escapeHtml(builderUrl({ name: model.name, side: model.side, line }))}">Build a repertoire from it</a>`,
       captionHtml: `<a href="${lichessAnalysisUrl(line)}" rel="noopener noreferrer">Open on Lichess</a>`,
     })}
 
@@ -599,7 +605,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     <div class="two-up">${matchupsHtml}
       <section>
         <h2>More on this opening</h2>
-        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}">What else ${sideName(openingConfig.side)} plays ${escapeHtml(atBand(model.defaultBand))}</a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html">Its place on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
+        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}" data-rated>What else ${sideName(openingConfig.side)} plays <span>${escapeHtml(atBand(model.defaultBand))}</span></a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html#${escapeHtml(openingConfig.slug)}">Its place on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
       </section>
     </div>${relatedHtml}
 

@@ -10,7 +10,6 @@ const vm = require('vm');
 const {
   buildStatic,
   buildPlayerLookupBundle,
-  buildDrillBundle,
   buildRepertoireBundle,
   buildBandHeaderControlBundle,
   bundleBrowserEntry,
@@ -82,10 +81,10 @@ function runBundleInSandbox(bundleText) {
 // pipelines get a coherent fake. No live network calls are made anywhere in
 // this file.
 //
-// The drill build (src/buildDrill.js) additionally walks past the end of
+// The practice decks (src/buildDrillDecks.js) additionally walk past the end of
 // the italian-game line into positions makeSmartExplorerFetch has no
 // knowledge of, and unlike the repertoire/content pipelines its data does
-// get replayed onto a real board (src/renderDrill.js's server-rendered
+// get replayed onto a real board (the old drill page's server-rendered
 // board -- see src/chessPosition.js). The generic rootFixture's moves
 // (e2e4/d2d4/g1f3) are not legal replies to "1.e4 e5 2.Nf3 Nc6 3.Bc4" (that
 // square is already vacated), so this wrapper serves one extra, real,
@@ -500,15 +499,6 @@ test('buildPlayerLookupBundle esbuild-bundles fetchLichess.js, process.js, rende
   assert.doesNotThrow(() => runBundleInSandbox(bundle));
 });
 
-test('buildDrillBundle esbuild-bundles chessPosition.js, drillLogic.js, and the drill browser controller into one self-contained IIFE that runs with no global require/module/exports (file:// invariant)', () => {
-  const bundle = buildDrillBundle();
-  assert.match(bundle, /function applyUciMove/);
-  assert.match(bundle, /function gradeMove/);
-  assert.match(bundle, /function pickReply/);
-  assert.match(bundle, /function applyRoundResult/);
-  assert.doesNotThrow(() => runBundleInSandbox(bundle));
-});
-
 test('buildRepertoireBundle esbuild-bundles bandState.client.js, render.js, and the repertoire browser controller into one self-contained IIFE that runs with no global require/module/exports (file:// invariant)', () => {
   const bundle = buildRepertoireBundle();
   assert.match(bundle, /function readBandState/);
@@ -768,7 +758,7 @@ test('buildStatic writes italian-game-drill.html as a redirect stub to drill.htm
     // Real now (Drill Engine v2 shipped this task) -- no longer noindexed.
     assert.doesNotMatch(drillHtml, /<meta name="robots" content="noindex">/);
 
-    // See buildDrillBundle's own test above for why this is a sandboxed
+    // See the bundle tests above for why this is a sandboxed
     // execution check rather than a textual require()/module.exports ban.
     const drillHubJs = fs.readFileSync(path.join(outDir, 'drill-hub.js'), 'utf8');
     assert.doesNotThrow(() => runBundleInSandbox(drillHubJs));

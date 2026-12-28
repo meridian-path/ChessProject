@@ -7,7 +7,7 @@ const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 
 /**
  * The single call site every WS-3.1-migrated builder (buildRepertoire.js,
- * buildContent.js, buildDrill.js, buildEcoPages.js) routes its lichess-
+ * buildContent.js, buildDrillDecks.js, buildEcoPages.js) routes its lichess-
  * database move lookups through, in place of calling
  * fetchOpeningExplorer.js's fetchExplorerMoves() directly. Returns the SAME
  * response shape (spec section 1.9), so every existing consumer funnelling

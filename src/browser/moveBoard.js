@@ -35,6 +35,7 @@ function createMoveBoard(root, { board, flip, blackFirst, label }) {
   let selected = null;
   let hold = null;
   let suppressClick = false;
+  let stopAsking = null;
 
   const now = () => applyUciMoves(board, played);
   const linesHtml = (ucis) => diagramLines(ucis, { flip, blackFirst });
@@ -72,6 +73,23 @@ function createMoveBoard(root, { board, flip, blackFirst, label }) {
     return `${'abcdefgh'[flip ? 7 - col : col]}${flip ? row + 1 : 8 - row}`;
   }
 
+  let answer = () => {};
+
+  /** Stops waiting for a move. The promise from ask() then never settles. */
+  function cancel() {
+    if (stopAsking) stopAsking();
+    stopAsking = null;
+    answer = () => {};
+    selected = null;
+    hold = null;
+    layer.replaceChildren();
+  }
+
+  /** Points out the piece on a square, while a move is being asked for. */
+  function hint(square) {
+    layer.querySelectorAll('.move-from').forEach((node) => node.classList.toggle('is-hint', node.dataset.square === square));
+  }
+
   /** Waits for one legal move. @param {Record<string,string>} moves uci to its written name */
   function ask(moves) {
     return new Promise((resolve) => {
@@ -80,10 +98,11 @@ function createMoveBoard(root, { board, flip, blackFirst, label }) {
       Object.keys(moves).forEach((uci) => byPiece.set(uci.slice(0, 2), [...(byPiece.get(uci.slice(0, 2)) || []), uci]));
 
       function finish(uci, opts) {
-        layer.replaceChildren();
-        document.removeEventListener('keydown', onKey);
+        cancel();
         play(uci, opts).then(() => resolve(uci));
       }
+      stopAsking = () => document.removeEventListener('keydown', onKey);
+      answer = (uci) => finish(uci);
 
       function select(square) {
         layer.querySelectorAll('.move-to').forEach((node) => node.remove());
@@ -165,7 +184,7 @@ function createMoveBoard(root, { board, flip, blackFirst, label }) {
     });
   }
 
-  return { play, undo, ask, setLabel: (text) => svg.setAttribute('aria-label', text) };
+  return { play, undo, ask, cancel, hint, answer: (uci) => answer(uci), setLabel: (text) => svg.setAttribute('aria-label', text) };
 }
 
 module.exports = { createMoveBoard, wait };
