@@ -8,13 +8,14 @@ const {
   ecoVolumeFilename,
   ecoIndexPageFilename,
   ecoRangeLabel,
-  renderVariationTree,
   renderFamilyHubPage,
   renderEcoVolumeIndexPage,
   renderEcoIndexPage,
 } = require('../src/renderEcoPages');
 const { buildFamilyIndex } = require('../src/ecoFamilies');
 const { buildFamilyBandStats } = require('../src/processEcoFamilies');
+const { countLines } = require('../src/lineResults');
+const { family, indexOf } = require('./helpers/namedLines');
 
 const NAV = { repertoire: '/', openings: 'openings.html', eco: 'eco-openings.html' };
 
@@ -50,37 +51,6 @@ test('ecoVolumeFilename / ecoIndexPageFilename: stable, predictable filenames', 
 test('ecoRangeLabel: a single code prints bare; more than one prints a min-max range', () => {
   assert.equal(ecoRangeLabel(['B20']), 'B20');
   assert.equal(ecoRangeLabel(['B20', 'B50', 'B99']), 'B20–B99');
-});
-
-// ---------------------------------------------------------------------------
-// renderVariationTree
-// ---------------------------------------------------------------------------
-
-test('renderVariationTree: renders one <li> per line, with an eco-chip, and every family line represented', () => {
-  const root = makeLine({ eco: 'B20', name: 'Sicilian Defense', family: 'Sicilian Defense', variation: null, segments: [] });
-  const najdorf = makeLine({ eco: 'B90', name: 'Sicilian Defense: Najdorf Variation', family: 'Sicilian Defense', variation: 'Najdorf Variation', segments: ['Najdorf Variation'] });
-  const entry = { family: 'Sicilian Defense', slug: 'sicilian-defense', lines: [root, najdorf] };
-  const html = renderVariationTree(entry);
-  assert.match(html, /<ul class="repertoire-tree">/);
-  const chipCount = (html.match(/class="eco-chip"/g) || []).length;
-  assert.equal(chipCount, 2);
-  assert.match(html, /B20/);
-  assert.match(html, /B90/);
-  assert.match(html, /Najdorf Variation/);
-});
-
-// Craft-audit instance 8, accepted item 3: the ECO family/variation-tree
-// pages (eco-volume-c/d/e.html, kings-gambit-accepted-variations.html, etc.)
-// were the worst offenders in the sitewide straight-vs-curly apostrophe
-// count (up to 53 straight apostrophes on one page) -- every row label here
-// comes straight from the vendored ECO dataset's raw ASCII apostrophe.
-test('renderVariationTree renders an intra-word apostrophe in a family/line label as the typographic character, not escapeHtml\'s straight &#39;', () => {
-  const root = makeLine({ eco: 'C30', name: "King's Gambit", family: "King's Gambit", variation: null, segments: [] });
-  const accepted = makeLine({ eco: 'C33', name: "King's Gambit Accepted", family: "King's Gambit", variation: 'Accepted', segments: ['Accepted'] });
-  const entry = { family: "King's Gambit", slug: 'kings-gambit', lines: [root, accepted] };
-  const html = renderVariationTree(entry);
-  assert.match(html, /King&rsquo;s Gambit/);
-  assert.doesNotMatch(html, /King&#39;s/);
 });
 
 // ---------------------------------------------------------------------------
@@ -153,8 +123,89 @@ test('renderFamilyHubPage: mainLineSide override changes which side the bands ta
   const bandStats = buildFamilyBandStats({ side: 'black', bandResponses: { '1600-1800': { white: 900, draws: 100, black: 1000 } } });
   const html = renderFamilyHubPage({ familyEntry: entry, bandStats, nav: NAV, mainLineSide: 'black' });
   assert.match(html, /played by Black/);
-  assert.match(html, /Score for Black by rating/);
+  assert.match(html, /<h2>Results by rating<\/h2>\s*<p>Blitz games only, after 1\.\u00a0d4 Nf6 2\.\u00a0c4, for Black\.<\/p>/);
   assert.match(html, /52\.5/); // (1000 + 100 / 2) / 2000, not White's 47.5
+});
+
+// ---------------------------------------------------------------------------
+// renderFamilyHubPage with results for its lines
+// ---------------------------------------------------------------------------
+
+const PETROV = [
+  ["Petrov's Defense", 'e4 e5 Nf3 Nf6', 12000, 1000, 11000],
+  ["Petrov's Defense: Three Knights Game", 'e4 e5 Nf3 Nf6 Nc3', 5000, 500, 4500],
+  ["Petrov's Defense", 'e4 e5 Nf3 Nf6 Nxe5 d6', 1100, 100, 800],
+  ["Petrov's Defense: Stafford Gambit", 'e4 e5 Nf3 Nf6 Nxe5 Nc6', 900, 100, 1200],
+  ["Petrov's Defense: Damiano Variation", 'e4 e5 Nf3 Nf6 Nxe5 Nxe4', 1000, 100, 500],
+  ["Petrov's Defense: Classical Attack, Marshall Variation", 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6'],
+];
+
+function hub(rows, side, opts = {}) {
+  const entry = family(rows);
+  const results = countLines(entry, side, indexOf(rows));
+  return renderFamilyHubPage({ familyEntry: entry, bandStats: buildFamilyBandStats({ side, bandResponses: {} }), results, sample: { minGames: 50, maxPlies: 16 }, nav: NAV, mainLineSide: side, ...opts });
+}
+
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+
+test('variations page: the first screen names the most played variation and the best scoring one, with the board of the first', () => {
+  const html = hub(PETROV, 'black');
+  const facts = text(/<dl class="line-facts">[\s\S]*?<\/dl>/.exec(html)[0]);
+  assert.match(facts, /Played most Three Knights Game 10,000 games after 1\. e4 e5 2\. Nf3 Nf6 3\. Nc3\. Black scores 47\.5%/);
+  assert.match(facts, /Best score for Black Stafford Gambit 56\.8% \(±\d\.\d\) in 2,200 games/);
+  assert.match(facts, /Next is 1\. e4 e5 2\. Nf3 Nf6 3\. Nxe5 d6, 42\.5%/, 'a line without a name goes by its moves');
+  assert.match(html, /id="line-diagram" data-line="e2e4 e7e5 g1f3 g8f6 b1c3"/);
+  assert.match(html, /<title>Petrov’s Defense Variations by Win Rate \|/);
+});
+
+test('variations page: a gap inside the margins is called too close, and the description says so too', () => {
+  const rows = PETROV.map((row) => (row[0].includes('Damiano') ? [row[0], row[1], 910, 100, 1190] : row));
+  const html = hub(rows, 'black');
+  assert.match(html, /Too close to call/);
+  assert.match(html, /That gap is inside the margins/);
+  assert.match(html, /<meta name="description" content="[^"]*no variation is clearly best\.">/);
+});
+
+test('variations page: every line is on it once, with results in the table or without them in the fold', () => {
+  const html = hub(PETROV, 'black');
+  const table = /<table class="lines-table"><thead>[\s\S]*?<\/table>/.exec(html)[0];
+  assert.equal((table.match(/<tr><th scope="row">/g) || []).length, 5);
+  assert.ok(table.indexOf('Three Knights Game') < table.indexOf('Stafford Gambit'), 'most played first');
+  assert.match(text(table), /3\.\.\. d6 [A-E]\d\d &middot; 1\. e4 e5 2\. Nf3 Nf6 3\. Nxe5 d6 2,000 40\.0% 42\.5%/);
+  const fold = /<ul class="line-list">[\s\S]*?<\/ul>/.exec(html)[0];
+  assert.equal((fold.match(/<li>/g) || []).length, 1);
+  assert.match(fold, /Classical Attack, Marshall Variation/);
+  assert.match(text(html), /The other named line It didn&rsquo;t get 50 games at any one rating and speed\./);
+});
+
+test('variations page: rows past the first thirty wait in a closed fold', () => {
+  const firsts = ['a3', 'a4', 'b3', 'b4', 'c3', 'c4', 'd3', 'd4', 'f3', 'f4', 'g3', 'g4', 'h3', 'h4', 'Na3', 'Nc3', 'Nf3', 'Nh3'];
+  const rows = [['Test Game', 'e4 e5', 9000, 0, 9000], ...firsts.flatMap((first) => ['a6', 'h6'].map((reply, i) => [`Test Game: ${first} ${reply}`, `e4 ${reply} ${first}`, 2000 - i, 0, 2000]))];
+  const html = hub(rows, 'white');
+  const [open, folded] = html.split('<details class="lines-more"><summary>Show ');
+  assert.equal((/<table class="lines-table"><thead>[\s\S]*?<\/table>/.exec(open)[0].match(/<th scope="row">/g) || []).length, 30);
+  assert.equal(parseInt(folded, 10), rows.length - 30);
+  assert.doesNotMatch(html, /<details class="lines-more" open/);
+});
+
+test('variations page: without counted games it lists the lines and claims no results', () => {
+  const html = renderFamilyHubPage({ familyEntry: family(PETROV), bandStats: buildFamilyBandStats({ side: 'black', bandResponses: {} }), nav: NAV });
+  assert.match(html, /<h2>All 6 named lines<\/h2>/);
+  assert.equal((/<ul class="line-list">[\s\S]*?<\/ul>/.exec(html)[0].match(/<li>/g) || []).length, 6);
+  assert.doesNotMatch(html, /class="line-facts|class="lines-table|by Win Rate/);
+});
+
+test('variations page: names are escaped with a curly apostrophe, and nothing on the page is an inline style', () => {
+  const html = hub(PETROV, 'black');
+  assert.match(html, /Petrov&rsquo;s Defense/);
+  assert.doesNotMatch(html, / style="/);
+});
+
+test('variations page: the title stays under 70 characters and the description under 160', () => {
+  const entry = family([['Pterodactyl Defense', 'e4 g6 d4 Bg7 Nc3 c5'], ['Pterodactyl Defense: Eastern, Benoni', 'e4 g6 d4 Bg7 Nc3 c5 d5']]);
+  const html = renderFamilyHubPage({ familyEntry: entry, bandStats: buildFamilyBandStats({ side: 'black', bandResponses: {} }), nav: NAV });
+  assert.ok(/<title>([^<]*)/.exec(html)[1].length < 70);
+  assert.ok(/name="description" content="([^"]*)/.exec(html)[1].length < 160);
 });
 
 test('renderFamilyHubPage: noindex defaults to false -- no robots meta tag unless the caller explicitly passes noindex:true', () => {

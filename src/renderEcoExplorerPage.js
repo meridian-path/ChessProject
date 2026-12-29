@@ -25,9 +25,9 @@
  * (crawlable, works with JavaScript disabled) -- the full 3,810-line list
  * itself does not need to be duplicated here as static HTML, since every
  * one of those lines is already server-rendered somewhere crawlable: 94.7%
- * of them inside a T1 family hub's variation tree (src/renderEcoPages.js's
- * renderVariationTree, which -- verified in test/buildEcoPages.test.js --
- * loses zero rows), the rest inside the T2 browse index. Design-standards
+ * of them on a T1 family's variations page (src/renderEcoPages.js, which --
+ * verified in test/buildEcoPages.test.js -- loses zero rows), the rest
+ * inside the T2 browse index. Design-standards
  * section 6's "T3's full row list must exist either in the initial HTML or
  * in a crawlable T2 index" is satisfied by that OR, not by this page
  * duplicating ~400 KB of markup nobody would read.

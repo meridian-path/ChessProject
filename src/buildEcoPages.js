@@ -2,7 +2,8 @@
 
 /**
  * Orchestrates the T1 family hub + T2 ECO volume/browse index build:
- * fetch (main-line-only, 4-band Explorer stats for the ~64 T1 families) ->
+ * fetch (main-line-only, 4-band Explorer stats for the ~64 T1 families) and
+ * look up every named line in the counted games (src/lineResults.js) ->
  * model -> render -> write, mirroring src/buildContent.js's own
  * fetchImpl-injection convention -- no live network call happens anywhere
  * except when the real build is actually run, and every test in
@@ -26,7 +27,9 @@ const { withThe } = require('./withThe');
 const { FAMILY_STRATEGY, VOLUME_STRATEGY, assertFamilyStrategyComplete } = require('./ecoFamilyStrategy');
 const { buildFamilyBandStats } = require('./processEcoFamilies');
 const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
-const { fetchMoves, AGGREGATES_DIR, countedOn } = require('./explorerSource');
+const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, countedOn } = require('./explorerSource');
+const { loadAggregates } = require('./aggregateSource');
+const { indexPositions, countLines, hasEnoughResults } = require('./lineResults');
 const { OPENINGS } = require('./openings');
 const {
   VOLUME_LABELS,
@@ -80,11 +83,22 @@ function findT0CrossLink(familyEntry) {
   return match ? { label: match.name, href: `${match.slug}.html` } : null;
 }
 
-/** The link to practice this family, when it has a deck. `drillPages` maps an opening's slug to its page. */
+/** The Queen's Gambit page, for its Accepted and Declined: the full page of the opening whose name this family's starts with. */
+function findParentLink(familyEntry) {
+  const match = OPENINGS.find((o) => familyEntry.family.startsWith(`${o.name} `));
+  return match ? { label: match.name, href: `${match.slug}.html` } : null;
+}
+
+/**
+ * The link to practice this family, or to practice against it when that's the
+ * only deck. `drillPages` maps an opening's slug to its page.
+ */
 function findDrillCrossLink(familyEntry, drillPages) {
   const match = OPENINGS.find((o) => o.name === familyEntry.family);
-  const drillFile = drillPages[match ? match.slug : familyEntry.slug];
-  return drillFile ? { label: `Practice ${withThe(familyEntry.family)}`, href: drillFile, note: 'Play it on the board against the moves people use at your rating.' } : null;
+  const slug = match ? match.slug : familyEntry.slug;
+  const href = drillPages[slug] || drillPages[`vs-${slug}`];
+  const verb = drillPages[slug] ? 'Practice' : 'Practice against';
+  return href ? { label: `${verb} ${withThe(familyEntry.family)}`, href, note: 'Play it on the board against the moves people use at your rating.' } : null;
 }
 
 /**
@@ -101,6 +115,29 @@ function findDrillCrossLink(familyEntry, drillPages) {
 function resolveMainLineSide(familyEntry) {
   const match = OPENINGS.find((o) => o.name === familyEntry.family);
   return match ? match.side : familyEntry.mainLineSide;
+}
+
+/**
+ * Whose opening a variations page is about. A defense is Black's and a game,
+ * opening, attack or system is White's, whatever move the main line happens
+ * to stop on: the Old Indian Defense is filed under 2. c4. Anything else goes
+ * by resolveMainLineSide(). The ranking on openings.html leaves those few
+ * families out (src/winRates.js), so familyStats keeps the plain answer.
+ */
+function pageSide(familyEntry) {
+  const [name] = familyEntry.family.split(',');
+  if (/ (Defense|Countergambit)$/.test(name)) return 'black';
+  if (/ (Game|Opening|Attack|System)$/.test(name)) return 'white';
+  return resolveMainLineSide(familyEntry);
+}
+
+/**
+ * Search engines get a page when it can answer something: either the main
+ * line has a percentage at one rating or more, or enough of its named lines
+ * have results of their own. Without counted games only the first can hold.
+ */
+function worthIndexing(bandStats, results) {
+  return bandStats.bands.some((b) => b.enoughData) || (results !== null && hasEnoughResults(results));
 }
 
 /** Up to 3 sibling T1 families: same primary ECO volume first, then any others. */
@@ -199,34 +236,32 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
   const written = [];
   const familyStats = [];
   const dataDate = countedOn(aggregatesDir);
+  const aggregates = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }) : null;
+  const index = aggregates && indexPositions(aggregates);
+  const sample = aggregates && { minGames: aggregates.manifest.minGames, maxPlies: aggregates.manifest.maxPlies };
 
   // --- T1: family hub pages ---------------------------------------------
   for (const familyEntry of t1) {
-    const mainLineSide = resolveMainLineSide(familyEntry);
+    const side = pageSide(familyEntry);
     // eslint-disable-next-line no-await-in-loop -- serial by design, see header comment
     const bandResponses = await fetchFamilyBandResponses(familyEntry.mainLine, { fetchImpl, familySlug: familyEntry.slug, aggregatesDir });
-    const bandStats = buildFamilyBandStats({ side: mainLineSide, bandResponses });
-    const t0CrossLink = findT0CrossLink(familyEntry);
-    const drillCrossLink = findDrillCrossLink(familyEntry, drillPages);
-    const relatedFamilies = pickRelatedFamilies(familyEntry, t1);
-    // Noindexed when the main line has fewer than minGamesForPct games at
-    // EVERY rating band: every row of the one table this page exists to
-    // show (renderBandsTable, src/renderContent.js) then reads "Not enough
-    // games at this band yet", while the page's own meta description still
-    // promises "real Lichess win rates" -- a page that delivers none of
-    // what it promises shouldn't count toward how a crawler judges the rest
-    // of the site. The ECO/move data further down the page is still real
-    // and the page stays reachable, just out of the crawl/index set (same
-    // treatment as a still-PLACEHOLDER pack page below). `.every()` on an
-    // empty `bands` array (a test double with no bandResponses) is `true`,
-    // which is the right call too: no data was even attempted.
-    const noindex = bandStats.bands.every((b) => !b.enoughData);
-    const strategy = FAMILY_STRATEGY[familyEntry.slug];
-    const html = renderFamilyHubPage({ dataDate, familyEntry, bandStats, nav, t0CrossLink, drillCrossLink, relatedFamilies, mainLineSide, noindex, strategy });
+    const bandStats = buildFamilyBandStats({ side, bandResponses });
+    const results = index && countLines(familyEntry, side, index);
+    const noindex = !worthIndexing(bandStats, results);
+    const html = renderFamilyHubPage({
+      dataDate, familyEntry, bandStats, results, sample, nav, noindex,
+      mainLineSide: side,
+      t0CrossLink: findT0CrossLink(familyEntry),
+      parentLink: findParentLink(familyEntry),
+      drillCrossLink: findDrillCrossLink(familyEntry, drillPages),
+      relatedFamilies: pickRelatedFamilies(familyEntry, t1),
+      strategy: FAMILY_STRATEGY[familyEntry.slug],
+    });
     const file = familyHubFilename(familyEntry.slug);
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: familyEntry.slug, title: extractTitle(html), description: extractDescription(html), noindex });
-    familyStats.push({ slug: familyEntry.slug, family: familyEntry.family, side: mainLineSide, eco: familyEntry.mainLine.eco, line: familyEntry.mainLine.plies, bands: bandStats.bands, href: file });
+    const statsSide = resolveMainLineSide(familyEntry);
+    familyStats.push({ slug: familyEntry.slug, family: familyEntry.family, side: statsSide, eco: familyEntry.mainLine.eco, line: familyEntry.mainLine.plies, bands: buildFamilyBandStats({ side: statsSide, bandResponses }).bands, href: file });
   }
 
   // --- T2: ECO volume index pages (A-E) -----------------------------------
@@ -259,7 +294,10 @@ module.exports = {
   buildEcoPages,
   fetchFamilyBandResponses,
   findT0CrossLink,
+  findParentLink,
   findDrillCrossLink,
+  pageSide,
+  worthIndexing,
   pickRelatedFamilies,
   buildVolumeCodeRows,
   dominantVariation,

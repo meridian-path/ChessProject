@@ -12,7 +12,6 @@ const {
   sideForLine,
   buildFamilyIndex,
   t1Families,
-  buildVariationTree,
 } = require('../src/ecoFamilies');
 const { buildEcoDataset } = require('../src/ecoData');
 const { OPENINGS } = require('../src/openings');
@@ -147,60 +146,6 @@ test('t1Families: none of the 64 T1 family hub filenames collide with an existin
   for (const f of t1) {
     assert.ok(!t0Filenames.has(familyHubFilename(f.slug)), `${f.slug}'s hub filename must not collide with a T0 page`);
   }
-});
-
-// ---------------------------------------------------------------------------
-// buildVariationTree
-// ---------------------------------------------------------------------------
-
-test('buildVariationTree: a family-root line attaches directly to the tree root', () => {
-  const root = line({ eco: 'C50', name: 'Italian Game', variation: null, segments: [] });
-  const tree = buildVariationTree([root]);
-  assert.deepEqual(tree.lines, [root]);
-  assert.equal(tree.children.size, 0);
-});
-
-test('buildVariationTree: more than one family-root line (real transposition rows) both attach to the root, neither overwriting the other', () => {
-  const a = line({ eco: 'B20', name: 'Sicilian Defense', variation: null, segments: [], sourceRow: 2 });
-  const b = line({ eco: 'B27', name: 'Sicilian Defense', variation: null, segments: [], sourceRow: 3 });
-  const tree = buildVariationTree([a, b]);
-  assert.deepEqual(tree.lines, [a, b]);
-});
-
-test('buildVariationTree: nests lines by their segments path, sharing intermediate grouping nodes', () => {
-  const najdorf = line({ eco: 'B90', name: 'Sicilian Defense: Najdorf Variation', variation: 'Najdorf Variation', segments: ['Najdorf Variation'] });
-  const najdorfEnglish = line({ eco: 'B90', name: 'Sicilian Defense: Najdorf Variation, English Attack', variation: 'Najdorf Variation', subvariation: 'English Attack', segments: ['Najdorf Variation', 'English Attack'] });
-  const dragon = line({ eco: 'B70', name: 'Sicilian Defense: Dragon Variation', variation: 'Dragon Variation', segments: ['Dragon Variation'] });
-  const tree = buildVariationTree([najdorf, najdorfEnglish, dragon]);
-  assert.deepEqual(tree.lines, []); // no family-root line in this fixture
-  assert.equal(tree.children.size, 2); // "Najdorf Variation" and "Dragon Variation"
-  const najdorfNode = tree.children.get('Najdorf Variation');
-  assert.deepEqual(najdorfNode.lines, [najdorf]); // the grouping node IS itself a real line
-  assert.equal(najdorfNode.children.size, 1);
-  assert.deepEqual(najdorfNode.children.get('English Attack').lines, [najdorfEnglish]);
-  assert.deepEqual(tree.children.get('Dragon Variation').lines, [dragon]);
-});
-
-test('buildVariationTree: two lines sharing the exact same segments path (a real transposition pair) both survive, not last-write-wins', () => {
-  const orderA = line({ eco: 'B21', name: 'Sicilian Defense: Smith-Morra Gambit', variation: 'Smith-Morra Gambit', segments: ['Smith-Morra Gambit'], sourceRow: 10 });
-  const orderB = line({ eco: 'B21', name: 'Sicilian Defense: Smith-Morra Gambit', variation: 'Smith-Morra Gambit', segments: ['Smith-Morra Gambit'], sourceRow: 11 });
-  const tree = buildVariationTree([orderA, orderB]);
-  const node = tree.children.get('Smith-Morra Gambit');
-  assert.deepEqual(node.lines, [orderA, orderB]);
-});
-
-test('buildVariationTree: against the real Sicilian Defense data, produces a tree covering all 391 lines with no orphans and none dropped to a last-write-wins collision', () => {
-  const { lines } = buildEcoDataset();
-  const sicilianLines = lines.filter((l) => l.family === 'Sicilian Defense');
-  assert.equal(sicilianLines.length, 391);
-  const tree = buildVariationTree(sicilianLines);
-
-  function countLines(node) {
-    let count = node.lines.length;
-    for (const child of node.children.values()) count += countLines(child);
-    return count;
-  }
-  assert.equal(countLines(tree), 391);
 });
 
 // ---------------------------------------------------------------------------

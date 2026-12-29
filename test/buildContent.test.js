@@ -482,7 +482,7 @@ test('buildContentPages: once real aggregate data is present on disk (manifest.j
   })
 );
 
-test('buildContentPages: the FAQ page\'s "are these stats from blitz or classical games" answer is manifest-aware too, not hardcoded -- fixture aggregates dir present means blitz-only wording, and it must not silently omit rapid/bullet from the excluded clause', () =>
+test('buildContentPages: the FAQ page\'s "are these stats from blitz or classical games" answer is manifest-aware too, not hardcoded -- fixture aggregates dir present means blitz wording with its exceptions, and it must not silently omit rapid/bullet from the excluded clause', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl } = makeSmartExplorerFetch();
     const aggregatesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-faq-aggregates-'));
@@ -492,7 +492,8 @@ test('buildContentPages: the FAQ page\'s "are these stats from blitz or classica
     const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir });
     const faqPage = written.find((p) => p.file === 'chess-opening-faq.html');
     assert.ok(faqPage, 'chess-opening-faq.html should be written');
-    assert.match(faqPage.html, /<p>Blitz\. I leave out bullet/, 'manifest present should give the blitz-only FAQ answer');
+    assert.match(faqPage.html, /<p>Blitz, nearly everywhere\. I leave out bullet/, 'manifest present should give the blitz FAQ answer');
+    assert.match(faqPage.html, /lists of variations and the traps count every speed/, 'the pages that add up every speed must be named as the exception');
     assert.match(faqPage.html, /I leave out bullet, rapid and classical/, 'the excluded clause must name all three excluded pools, not silently omit one');
     assert.doesNotMatch(faqPage.html, /Blitz and rapid games from the Lichess database/, 'must not claim rapid data this build never drew from');
 
@@ -852,7 +853,7 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
     variationPages: [{ family: 'Italian Game', href: 'italian-game-variations.html', lineCount: 187, ecoCodes: ['C50', 'C59'] }],
   });
   assert.match(withLink, /<h2>Every named variation<\/h2>\s*<p>The Italian Game has 187 named lines, ECO C50 to C59\./);
-  assert.match(withLink, /<a href="italian-game-variations\.html">All Italian Game variations, with moves &rarr;<\/a>/);
+  assert.match(withLink, /<a href="italian-game-variations\.html">Italian Game variations by win rate &rarr;<\/a>/);
 });
 
 test('guides say when the numbers were retrieved, not when the page was built, and keep their own publish date', () =>

@@ -563,7 +563,7 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
     ${variationPages.map((v) => {
       const codes = v.ecoCodes.length > 1 ? `${v.ecoCodes[0]} to ${v.ecoCodes[v.ecoCodes.length - 1]}` : v.ecoCodes[0];
       return `<p>The ${displayName(v.family)} has ${v.lineCount} named lines, ECO ${escapeHtml(codes)}.
-      <a href="${escapeHtml(v.href)}">All ${displayName(v.family)} variations, with moves &rarr;</a></p>`;
+      <a href="${escapeHtml(v.href)}">${displayName(v.family)} variations by win rate &rarr;</a></p>`;
     }).join('\n    ')}`
     : '';
 
@@ -891,7 +891,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
       <li><strong>Score.</strong> This is the average result, with a win as 1 and a draw as 0.5. The margin of error is worked out from how spread out the results are, because a Wilson interval only works for a plain share.</li>
     </ul>
     <p>The small &plusmn; next to a number is its 95% margin of error. If it&rsquo;s wide enough to change how you&rsquo;d read the number, there&rsquo;s a note beside it.</p>
-    <p>If an opening has fewer than ${minGamesForPct.toLocaleString()} games at a rating, it gets no percentage there.</p>`;
+    <p>If an opening has fewer than ${minGamesForPct.toLocaleString()} games at a rating, it gets no percentage there. The lists of variations go lower, because most named lines are rare. They add up every rating and speed, and print the margin next to every score.</p>`;
 
   const uncontrolledSection = `<ul>
       <li><strong>Who plays what.</strong> The people who choose the London and the people who choose the Scotch aren&rsquo;t the same, and some of the difference between two openings is down to that. Balanced games fix the rating difference but not this.</li>
