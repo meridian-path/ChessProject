@@ -28,6 +28,7 @@ const {
 } = require('./render');
 const { SITE_NAME, absoluteUrl, pageTitle } = require('./site');
 const { breadcrumbJsonLd } = require('./structuredData');
+const { RATING_BAND_KEYS, bandLabel } = require('./ratingBands');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 
 const OPENING_REPORT_FILE = 'opening-report.html';
@@ -242,7 +243,7 @@ const HIDE_USERNAME_SCRIPT = "(function(){var q=new URLSearchParams(location.sea
  */
 function renderOpeningReportPage({ nav, legalLinks = OPENING_REPORT_LEGAL_LINKS }) {
   const title = pageTitle('Your opening leak report');
-  const description = 'Enter your Lichess or Chess.com username to see the five biggest gaps between what you play and what scores better at your rating, ranked by cost per 100 games.';
+  const description = 'Enter your Lichess or Chess.com username to find the opening moves you keep playing that score worse than another move at your rating, up to five.';
   const canonical = absoluteUrl(OPENING_REPORT_FILE);
 
   const breadcrumbItems = [
@@ -261,7 +262,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
     <section class="sheet sheet--canary">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'Find your five biggest opening leaks',
+      title: 'Find your opening leaks',
       subtitle: 'Enter a Lichess or Chess.com username. The report looks for opening moves you keep playing that score worse than another move at your rating, and works out what each one costs you per 100 games.',
     })}
 
@@ -277,6 +278,13 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
         <span>Username</span>
         <input type="text" id="report-username" name="username" placeholder="e.g. DrNykterstein" autocomplete="off" maxlength="30" required>
       </label>
+      <label class="report-field">
+        <span>Compare me with</span>
+        <select id="report-band">
+          <option value="" selected>Players at my rating</option>
+          ${RATING_BAND_KEYS.map((band) => `<option value="${escapeHtml(band)}">${escapeHtml(bandLabel(band).replace('-', ' to '))}</option>`).join('\n          ')}
+        </select>
+      </label>
       <button type="submit">Get my report</button>
     </form>
     </section>
@@ -289,6 +297,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
         play is ever sent to ${escapeHtml(SITE_NAME)}&rsquo;s servers, because this site has none.</p>
     </noscript>
 
+    <div id="report-top"></div>
     <div id="report-status" role="status" aria-live="polite"></div>
     <div id="report-result"></div>
 

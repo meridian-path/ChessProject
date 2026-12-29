@@ -33,7 +33,7 @@ function buildRankedPages({ entries, families = [], totals = {}, nav, legalLinks
       { file: TRAP_QUIZ_FILE, slug: 'chess-opening-trap-quiz', html: renderTrapQuizPage({ ...shared, traps }) },
     ] : []),
     ...MATCHUPS.filter((m) => bySlug.has(m.a) && bySlug.has(m.b)).map((m) => ({
-      file: matchupFile(m), slug: m.slug, html: renderMatchupPage({ ...shared, matchup: m, a: bySlug.get(m.a), b: bySlug.get(m.b) }),
+      file: matchupFile(m), slug: m.slug, html: renderMatchupPage({ ...shared, matchup: m, a: bySlug.get(m.a), b: bySlug.get(m.b), drillPages }),
     })),
   ];
   const files = [

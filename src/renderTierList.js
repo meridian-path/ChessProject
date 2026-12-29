@@ -15,7 +15,7 @@ const { diagramPieces, diagramLines, renderLineDiagram } = require('./lineDiagra
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { breadcrumbJsonLd, itemListJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml } = require('./site');
-const { BANDS, PRIOR_GAMES, TIERS, tierList, tierFor, sanText, withThe } = require('./winRates');
+const { BANDS, PRIOR_GAMES, TIERS, tierList, bestOpenings, tierFor, sanText, withThe } = require('./winRates');
 const { SWITCH_CSS } = require('./ratingSwitch');
 const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
 const { OPENINGS } = require('./openings');
@@ -149,8 +149,7 @@ function tieredRows(winRates) {
 }
 
 function topOf(winRates, band, side) {
-  const tier = tierList(winRates, band, side).find((t) => t.rows.length > 0);
-  return tier ? tier.rows[0] : null;
+  return bestOpenings(winRates, band, side).best;
 }
 
 /** Short names for a narrow column: "<1200", "1200", ... "2000+". */
@@ -171,11 +170,18 @@ function emptyBoardHtml() {
   return `<svg class="sprite-defs-hidden" aria-hidden="true" focusable="false"><defs><g id="tl-empty">${renderLineDiagram([], {}).match(/<path class="diagram-paper"[^>]*><path class="diagram-dark"[^>]*>/)[0]}</g></defs></svg>`;
 }
 
+/** Who comes out on top at a rating, for the line under the heading. */
+function leadFor(winRates, band) {
+  const [white, black] = SIDES.map((side) => topOf(winRates, band, side));
+  if (!white || !black) return '';
+  return `${atBand(band, true)} ${displayName(withThe(white.name))} does best for White and ${displayName(withThe(black.name))} for Black, out of the ones people play a lot.`;
+}
+
 /** Everything the page's script needs to lay out another rating and fill the panel. */
-function tierData(rows, drillPages) {
+function tierData(rows, drillPages, winRates) {
   return {
     start: HEADER_BAND_DEFAULT,
-    bands: BANDS.map((band) => ({ band, label: bandLabel(band), short: shortBand(band), at: atBand(band) })),
+    bands: BANDS.map((band) => ({ band, label: bandLabel(band), short: shortBand(band), at: atBand(band), lead: leadFor(winRates, band) })),
     openings: rows.map((r) => ({
       slug: r.slug,
       name: r.name,
@@ -231,9 +237,9 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
     if (!w || !b) return '';
     return `<tr><th scope="row">${escapeHtml(bandLabel(band))}</th><td><a href="${escapeHtml(w.href)}">${displayName(w.name)}</a>, ${formatPct(w.bands[band].score)}%</td><td><a href="${escapeHtml(b.href)}">${displayName(b.name)}</a>, ${formatPct(b.bands[band].score)}%</td></tr>`;
   }).filter(Boolean).join('');
-  const [bestWhite, bestBlack] = SIDES.map((side) => topOf(winRates, HEADER_BAND_DEFAULT, side));
-  const answer = bestWhite && bestBlack
-    ? `At ${HEADER_BAND_DEFAULT} ${displayName(withThe(bestWhite.name))} comes out on top for White and ${displayName(withThe(bestBlack.name))} for Black. The tiers are worked out from win rates, so don&rsquo;t blame me for where yours landed.`
+  const lead = leadFor(winRates, HEADER_BAND_DEFAULT);
+  const answer = lead
+    ? `<span id="tl-lead">${lead}</span> The tiers are worked out from win rates, so don&rsquo;t blame me for where yours landed.`
     : 'The tiers are worked out from win rates.';
   const first = listed[0];
   const listHtml = first
@@ -251,7 +257,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
       <div id="tl-details"></div>
     </div>
   </dialog>
-  <script type="application/json" id="tl-data">${JSON.stringify(tierData(everyone, drillPages)).replace(/</g, '\\u003c')}</script>`
+  <script type="application/json" id="tl-data">${JSON.stringify(tierData(everyone, drillPages, winRates)).replace(/</g, '\\u003c')}</script>`
     : '';
   const tablesHtml = answers
     ? `<h2>The best opening at each rating</h2>

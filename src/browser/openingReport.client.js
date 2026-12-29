@@ -135,6 +135,7 @@ function formatSanLineFromUci(play) {
   const resultEl = $('report-result');
   const form = $('report-form');
   const usernameInput = $('report-username');
+  const bandSelect = $('report-band');
   const platformSelect = $('report-platform'); // optional: a stale cached HTML shell without it just always reads as 'lichess' below, never crashes
   if (!statusEl || !resultEl || !form || !usernameInput) return;
 
@@ -773,6 +774,16 @@ function formatSanLineFromUci(play) {
       return;
     }
 
+    // "Players at my rating" is the rating Lichess has for them. Every other
+    // page then starts at that rating too.
+    const ownBand = bandSelect.value ? null : bandOf(await profilePromise, readBandState().pool);
+    if (controller !== activeController) return;
+    const wanted = bandSelect.value || ownBand;
+    if (wanted && wanted !== readBandState().band) {
+      writeBandState({ ...readBandState(), band: wanted });
+      window.history.replaceState(null, '', `${window.location.pathname}${usernameFragment(window.location.hash, username, platform)}`);
+    }
+
     lastRun = { username, platform, lines, chessComGames, cancelled, profilePromise };
     await analyse(lastRun);
   }
@@ -864,6 +875,12 @@ function formatSanLineFromUci(play) {
     count('report-done');
   }
 
+  /** The rating group a Lichess profile falls in, or null without a rating at that speed. */
+  function bandOf(profile, pool) {
+    const rating = profile && profile.perfs ? inferRatingForPool(profile.perfs, pool) : null;
+    return rating == null ? null : bandForPlayerRating(rating);
+  }
+
   function loadFromLocalStorage() {
     let raw;
     try {
@@ -890,6 +907,12 @@ function formatSanLineFromUci(play) {
       const platform = currentPlatform();
       window.history.replaceState(null, '', `${window.location.pathname}${usernameFragment(window.location.hash, username, platform)}`);
       runReport(username, platform);
+      // On a phone the form fills the screen, and the answer appears under it.
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('report-top').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    });
+    bandSelect.addEventListener('change', () => {
+      if (bandSelect.value && shownReport) writeBandState({ ...readBandState(), band: bandSelect.value });
     });
 
     const shared = loadFromShareFragment();

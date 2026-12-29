@@ -144,6 +144,12 @@ function fromLocalStorage() {
   return isValidState(parsed) ? { band: parsed.band, pool: parsed.pool, color: parsed.color } : null;
 }
 
+/** The rating this visitor has chosen, or null if they never have. */
+function savedBand() {
+  var saved = fromFragment() || fromLocalStorage();
+  return saved && saved.band;
+}
+
 /** @returns {{band:string, pool:string, color:string}} */
 function readBandState() {
   return fromFragment() || fromLocalStorage() || {
@@ -234,6 +240,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 module.exports = {
   readBandState,
+  savedBand,
   writeBandState,
   onBandStateChange,
   BANDS,

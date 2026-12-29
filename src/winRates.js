@@ -54,6 +54,41 @@ function bandCell(b, side) {
   return { games: b.games, win, draw: b.drawPct, loss, score: b.scoreForSide, half: round1(scoreHalfWidth(win, b.drawPct, b.games)) };
 }
 
+// An opening needs a score at this many of the six ratings to be ranked over
+// all of them. Fewer, and it would be judged on a different crowd.
+const RATINGS_FOR_ALL = 4;
+
+/** Every rating together: each one counts for as many games as it has. */
+function allRatings(bands) {
+  const cells = BANDS.map((b) => bands[b]).filter((c) => c.score != null);
+  const games = cells.reduce((n, c) => n + c.games, 0);
+  if (cells.length < RATINGS_FOR_ALL) return { games, score: null };
+  const mean = (key) => cells.reduce((sum, c) => sum + c[key] * c.games, 0) / games;
+  const [win, draw] = [round1(mean('win')), round1(mean('draw'))];
+  return { games, win, draw, loss: round1(100 - win - draw), score: round1(mean('score')), half: round1(scoreHalfWidth(win, draw, games)) };
+}
+
+// "The best opening" on any page is the highest score among the ones people
+// play this much at that rating. A rare one can sit above it in the tables,
+// and pages say so, but 1,300 lucky games don't get the headline.
+const POPULAR_GAMES = 3000;
+
+/** Every page that names a best opening gets it here, so no two of them can disagree. */
+function bestOpenings(winRates, view, side) {
+  const rows = rankedRows(winRates, view, side).filter((r) => !FIRST_MOVES[r.name]);
+  const popular = rows.filter((r) => r.bands[view].games >= POPULAR_GAMES);
+  const best = popular.length > 0 ? popular : rows;
+  return { best: best[0] || null, close: levelWithFirst(best, view), rarer: rows.slice(0, rows.indexOf(best[0])) };
+}
+
+/** The openings right behind the first whose gap to it is no more than chance. */
+function levelWithFirst(rows, band) {
+  if (rows.length === 0) return [];
+  const [first, ...rest] = rows.map((r) => r.bands[band]);
+  const close = rest.findIndex((c) => first.score - c.score > Math.hypot(first.half, c.half));
+  return rows.slice(1, close === -1 ? undefined : close + 1);
+}
+
 /**
  * @param {object} opts
  * @param {Array<{openingConfig:object, model:object}>} opts.entries the
@@ -93,10 +128,10 @@ function buildWinRates({ entries, families = [], totals = {} }) {
       bands: Object.fromEntries(BANDS.map((band) => [band, bandCell(f.bands.find((b) => b.band === band), f.side)])),
     });
   }
+  const games = Object.fromEntries(BANDS.map((band) => [band, totals[band] ? totals[band].white + totals[band].draws + totals[band].black : 0]));
   const average = Object.fromEntries(BANDS.map((band) => {
     const t = totals[band];
-    const games = t ? t.white + t.draws + t.black : 0;
-    const white = games > 0 ? round1(((t.white + t.draws / 2) / games) * 100) : 50;
+    const white = games[band] > 0 ? round1(((t.white + t.draws / 2) / games[band]) * 100) : 50;
     return [band, { white, black: round1(100 - white) }];
   }));
   for (const row of rows) {
@@ -105,7 +140,9 @@ function buildWinRates({ entries, families = [], totals = {} }) {
       cell.edge = cell.score == null ? null : (cell.score - average[band][row.side]) * (cell.games / (cell.games + PRIOR_GAMES));
     }
   }
-  return { rows, average, bands: BANDS };
+  for (const row of rows) row.bands.all = allRatings(row.bands);
+  games.all = BANDS.reduce((n, band) => n + games[band], 0);
+  return { rows, average, games, bands: BANDS };
 }
 
 /** Openings with enough games at `band`, highest score first. */
@@ -149,4 +186,4 @@ function winRatesCsv(winRates) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { BANDS, FIRST_MOVES, PRIOR_GAMES, TIERS, buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv };
+module.exports = { BANDS, FIRST_MOVES, POPULAR_GAMES, PRIOR_GAMES, TIERS, buildWinRates, rankedRows, tierFor, tierList, bestOpenings, withThe, sanText, scoreHalfWidth, winRatesCsv };

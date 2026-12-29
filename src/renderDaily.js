@@ -80,7 +80,7 @@ ${renderDocumentHead({
     <p>The first one is easy and the fifth is hard. The positions and answers come from the <a href="https://database.lichess.org/#puzzles" rel="noopener noreferrer">Lichess puzzle database</a>, where a computer checked every answer. If there&rsquo;s more than one way to checkmate, they all count.</p>
     <p>Everyone gets the same five on the same day, so you can compare with a friend. Your streak goes up on every day you play, and you can miss up to two days in a row without losing it.</p>
     <p>It&rsquo;s saved in this browser and nowhere else. Clearing your browser data resets it, and Safari can clear it by itself if you don&rsquo;t come back for a week or so.</p>
-    <div class="action-row"><a class="action-link" href="drill.html">Practice an opening</a><a class="action-link" href="chess-opening-tier-list.html">See the tier list</a></div>
+    <div class="action-row"><a class="action-link" href="drill.html">Practice an opening</a><a class="action-link" href="chess-opening-trap-quiz.html">Try the trap quiz</a><a class="action-link" href="chess-opening-tier-list.html">See the tier list</a></div>
   </main>
   ${renderFooter(`Positions from the <a href="https://database.lichess.org/#puzzles" rel="noopener noreferrer">Lichess puzzle database</a>. ${pieceAttributionHtml()}`, legalLinks)}
   ${spriteDefsHtml()}

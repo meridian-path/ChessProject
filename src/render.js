@@ -2044,7 +2044,7 @@ const BRAND_MARK_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden=
 // site's single most useful personalized surface, not an equal peer of
 // the ECO index it used to sit next to.
 //
-// 'builder' and 'faq' are deliberately NOT in this list -- dropping them
+// 'faq' is deliberately NOT in this list -- dropping entries
 // from NAV_ORDER would silently orphan their pages (repertoire-builder.html
 // had no OTHER inbound link anywhere on the site), so this task also adds a
 // homepage CTA for the builder tool (buildStatic.js's indexPage(), "Build
@@ -2052,12 +2052,12 @@ const BRAND_MARK_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden=
 // legal-links row (renderFooter() below), the same "reachable from every
 // page, just not the top nav" treatment this site already gives Privacy/
 // About/Contact/Methodology.
-const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'player', 'guides'];
+const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'builder', 'player', 'guides'];
 const NAV_LABELS = {
   // Kept (unused by NAV_ORDER above, but still real page destinations other
   // code links to directly): builder, repertoire, eco, faq. Not deleted --
   // see the site-audit item 1 comment above for where each is still reachable.
-  builder: 'Repertoire builder',
+  builder: 'Builder',
   repertoire: 'Repertoire explorer',
   openings: 'Openings',
   tiers: 'Tier list',

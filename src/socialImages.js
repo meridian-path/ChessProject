@@ -16,6 +16,8 @@ const SOCIAL_IMAGE_SLUGS = [
   'chess-opening-tier-list',
   'chess-opening-tier-list-maker',
   'daily',
+  'chess-opening-traps',
+  'chess-opening-trap-quiz',
   'openings',
 ];
 

@@ -69,7 +69,12 @@ function start() {
       row.dataset.name = opening.name;
       row.innerHTML = openingMarkSvg(opening.line, { flip: opening.side === 'black' });
       row.append(text('span', 'hero-name', typographic(opening.name)), text('span', 'hero-score', at ? `${at[0].toFixed(1)}%` : 'too few games'));
-      row.addEventListener('click', () => choose(opening, { animate: true }));
+      row.addEventListener('click', () => {
+        // On a narrow screen the board is under the whole list, so a tap that
+        // only changed the board would look like nothing happened.
+        if (window.matchMedia('(max-width: 959px)').matches) window.location.href = opening.href;
+        else choose(opening, { animate: true });
+      });
       const item = document.createElement('li');
       item.append(row);
       return item;

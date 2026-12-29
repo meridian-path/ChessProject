@@ -26,7 +26,7 @@ const { escapeHtml, renderDocumentHead, renderHeader, renderFooter, KOFI_URL, PA
 const { SITE_NAME, absoluteUrl, longDate } = require('./site');
 
 // The day the policy itself last changed. Bump it with any change to its text.
-const PRIVACY_EFFECTIVE = '2026-12-27';
+const PRIVACY_EFFECTIVE = '2026-12-29';
 
 /**
  * @param {{nav: object, legalLinks: {privacy:string, about:string, contact:string}}} opts
@@ -34,7 +34,7 @@ const PRIVACY_EFFECTIVE = '2026-12-27';
  */
 function renderPrivacyPage({ nav, legalLinks }) {
   const title = `Privacy Policy | ${SITE_NAME}`;
-  const description = `What ${SITE_NAME} collects, why, and what it does not: analytics, third-party links, and advertising (Google AdSense).`;
+  const description = `What ${SITE_NAME} counts, what stays in your browser, what the ads can see, and how to turn the counting off.`;
   const canonical = absoluteUrl('privacy.html');
 
   return `<!DOCTYPE html>
@@ -50,66 +50,43 @@ ${renderDocumentHead({ title, description, canonical })}
     </section>
     <div class="prose">
 
-    <h2>What this site is</h2>
-    <p>${escapeHtml(SITE_NAME)} is a set of static pages showing chess opening and rating
-      statistics computed from Lichess&rsquo;s public API and Opening Explorer. There are no user
-      accounts, no logins, and no forms that collect personal information anywhere on this
-      site (the player-lookup page sends only the Lichess username you type directly to
-      Lichess&rsquo;s own public API, from your browser. This site&rsquo;s own servers never see or
-      store it).</p>
+    <h2>The short version</h2>
+    <p>There are no accounts here, and I don&rsquo;t collect names or email addresses. Visits are counted without cookies. The ads come from Google, which does use cookies. Everything the site remembers about you is kept in your own browser.</p>
 
-    <h2>Analytics</h2>
-    <p>This site uses <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a>,
-      a privacy-focused analytics tool, to count page views. GoatCounter&rsquo;s default
-      configuration does not use tracking cookies and does not collect personally
-      identifying information; it records aggregate counts of visits, pages viewed, and
-      referring sites. See
-      <a href="https://www.goatcounter.com/privacy" target="_blank" rel="noopener noreferrer">GoatCounter&rsquo;s own privacy policy</a>
-      for exactly what it collects and retains.</p>
+    <h2>Looking up your games</h2>
+    <p>If you type in a Lichess or Chess.com username, your browser asks Lichess or Chess.com for that player&rsquo;s public games and works out the report itself. The username isn&rsquo;t sent to me, to the visit counter or to the ads.</p>
+    <p>A report link that you copy has the report inside it, with the username. Anyone you give the link to can read it.</p>
 
-    <h2>Advertising</h2>
-    <p>This site runs <a href="https://www.google.com/adsense/" target="_blank" rel="noopener noreferrer">Google AdSense</a>.
-      Google and its advertising partners may use cookies or similar identifiers to show ads
-      based on your visits to this and other sites. You can see and control what Google knows
-      for ad personalization at
-      <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google&rsquo;s Ad Settings</a>,
-      and read more about how this works at
-      <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses information from sites that use its services</a>
-      and <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">how Google uses data in advertising</a>.
-      This site&rsquo;s own code does not read, set, or have access to any AdSense cookie or
-      identifier. That data goes directly between your browser and Google.</p>
+    <h2>Counting visits</h2>
+    <p>I use <a href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">GoatCounter</a> to see which pages get read and where people come from. It doesn&rsquo;t use cookies or follow anyone from site to site. Its <a href="https://www.goatcounter.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a> says what it keeps.</p>
+    <p>It also counts a few things people do here, like finishing the daily five or copying a report link. It gets the name of the action and nothing about you.</p>
+    <p>To see how many people come back, your browser remembers the date of your first visit. The first time you&rsquo;re back within a week, it tells GoatCounter that somebody who first came that week has returned. It doesn&rsquo;t say who.</p>
+    <p>You can <a href="privacy.html#toggle-goatcounter">turn all of this counting off</a> in your browser. Use the same link again to turn it back on.</p>
 
-    <h2>Third-party links</h2>
-    <p>Pages on this site link out to <a href="https://lichess.org" target="_blank" rel="noopener noreferrer">lichess.org</a>
-      for game analysis and data, to X, and to two voluntary support links
-      (<a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">PayPal</a> and
-      <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>).
-      Each is run by its own company under its own privacy policy. Payments happen on their
-      sites, and this site never sees your payment details. See the disclosure note in this
-      site&rsquo;s footer for more on the support links.</p>
-    <p>The <a href="chess-opening-tier-list.html">tier list</a> and the opening pages have video lessons from YouTube. Nothing loads from
-      YouTube until you press play on one. After that, YouTube can see your visit and may set cookies under
-      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&rsquo;s privacy policy</a>.</p>
+    <h2>Ads</h2>
+    <p>The ads come from <a href="https://www.google.com/adsense/" target="_blank" rel="noopener noreferrer">Google AdSense</a>. Google and its partners may use cookies to choose ads based on your visits to this site and others. That goes straight between your browser and Google, and I can&rsquo;t see it.</p>
+    <p>You can turn off personalized ads in <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google&rsquo;s ad settings</a>. Google also explains <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how it uses information from sites like this one</a> and <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">how its ads use cookies</a>.</p>
 
-    <h2>Cookies</h2>
-    <p>This site&rsquo;s own code does not set any cookies. GoatCounter&rsquo;s default configuration
-      (described above) is cookieless. Google AdSense (described above under Advertising)
-      does use cookies or similar identifiers, set directly by Google, not by this site.
-      See the Advertising section above for how to control that.</p>
-    <p>Some pages remember things for you in your own browser, using local storage: the
-      positions you have practiced and when they are due for review, the rating and color you
-      last chose, the last position you explored, your last opening report, your own tier list, and your answers and
-      streak in the daily five. That data never
-      leaves your device, is not a cookie, is not sent to us or anyone else, and clearing your
-      browser data removes it.</p>
+    <h2>What your browser remembers</h2>
+    <p>The site saves some things in your browser so they&rsquo;re there when you come back:</p>
+    <ul>
+      <li>the positions you&rsquo;ve practiced and when to see them again</li>
+      <li>your answers, scores and streak in the daily five, and your best score in the trap quiz</li>
+      <li>the repertoires you build and your own tier list</li>
+      <li>your last opening report</li>
+      <li>the rating and color you last picked, light or dark mode, and the date of your first visit</li>
+    </ul>
+    <p>None of that is a cookie, and none of it is sent to me. Clearing your browser data deletes it. Safari may delete it by itself if you don&rsquo;t come back for a week or so, so export a repertoire you want to keep.</p>
+
+    <h2>Other sites</h2>
+    <p>The <a href="chess-opening-tier-list.html">tier list</a> and the opening pages have YouTube videos. Nothing loads from YouTube until you press play on one. After that YouTube knows about your visit and may set cookies, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&rsquo;s privacy policy</a>.</p>
+    <p>If you sign up for emails, that happens on Substack, which keeps your address under its own privacy policy. Donations happen on <a href="${escapeHtml(PAYPAL_URL)}" target="_blank" rel="noopener noreferrer">PayPal</a> or <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer">Ko-fi</a>, and I never see your payment details.</p>
 
     <h2>Children&rsquo;s privacy</h2>
-    <p>This site is not directed at children and does not knowingly collect information from
-      anyone under 13.</p>
+    <p>This site isn&rsquo;t aimed at children under 13, and I don&rsquo;t knowingly collect anything from them.</p>
 
     <h2>Changes to this policy</h2>
-    <p>This policy may be updated as the site changes (for example, if advertising or new
-      analytics are added). The effective date above reflects the most recent update.</p>
+    <p>I&rsquo;ll update this page when something changes. The date at the top is the last time I did.</p>
 
     <h2>Contact</h2>
     <p>Questions about this policy? See the <a href="${escapeHtml(legalLinks.contact)}">Contact page</a>.</p>

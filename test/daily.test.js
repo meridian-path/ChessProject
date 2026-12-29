@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Chess } = require('chess.js');
-const { SLOTS, IDEAS, DAYS_PER_FILE, QUESTIONS_PER_DAY, dayNumber, placeOfDay, isRight, shareText, nextRecord } = require('../src/daily');
+const { SLOTS, IDEAS, DAYS_PER_FILE, QUESTIONS_PER_DAY, dayNumber, placeOfDay, isRight, shareText, readChallenge, streakOn, nextRecord } = require('../src/daily');
 const { questionFrom, dailySummary, buildDailyPuzzles } = require('../src/dailyPuzzles');
 const { dailyTeaser } = require('../src/dailyTeaser');
 const { tagFor, playable } = require('../scripts/pickDailyPuzzles');
@@ -86,16 +86,35 @@ test('openings are matched to their Lichess tag, and positions that can promote 
   assert.equal(playable('4k3/P7/8/8/8/8/8/4K3 b - - 0 1', ['e8e7', 'e1e2']), false);
 });
 
-test('the streak grows on consecutive days, resets after a missed one, and replaying a day changes nothing', () => {
+test('the streak grows by one a day played, survives two missed days, and replaying a day changes nothing', () => {
   let record = nextRecord(null, 5, [true, false, true, true, true]);
   assert.equal(record.streak, 1);
   record = nextRecord(record, 6, [true]);
   assert.deepEqual([record.streak, record.best], [2, 2]);
   assert.deepEqual(nextRecord(record, 6, [false]), record);
-  record = nextRecord(record, 8, [true]);
-  assert.deepEqual([record.streak, record.best], [1, 2]);
+  record = nextRecord(record, 9, [true]);
+  assert.deepEqual([record.streak, record.best], [3, 3], 'days 7 and 8 were missed');
+  assert.deepEqual([streakOn(record, 12), streakOn(record, 13)], [3, 0]);
+  record = nextRecord(record, 13, [true]);
+  assert.deepEqual([record.streak, record.best], [1, 3], 'three missed days end it');
+});
+
+test('playing an older day keeps its score and leaves the streak alone', () => {
+  const record = nextRecord(nextRecord(null, 9, [true]), 4, [true, false], 9);
+  assert.deepEqual(record, { days: { 4: [1, 0], 9: [1] }, streak: 1, best: 1, last: 9 });
+});
+
+test('a record from before "last" was kept still counts from its newest day', () => {
+  assert.equal(nextRecord({ days: { 5: [1], 6: [1] }, streak: 2, best: 2 }, 7, [true]).streak, 3);
+});
+
+test('a shared link asks for its own day and score, and anything odd in it is ignored', () => {
+  const link = shareText(3, [true, false, true, true, true]).split('#')[1];
+  assert.deepEqual(readChallenge(`#${link}`, 8), { day: 3, vs: 4 });
+  for (const hash of ['', '#', '#day=9&vs=2', '#day=0', '#day=-1', '#day=1e3', '#vs=3', '#day=<b>']) assert.deepEqual(readChallenge(hash, 8), { day: 8, vs: null }, hash);
+  assert.deepEqual(readChallenge('#day=2&vs=6', 8), { day: 2, vs: null });
 });
 
 test('shared text gives the score away but not the answers', () => {
-  assert.equal(shareText(3, [true, false, true, true, true]), 'Find the best move, the daily five No. 3: 4/5\n■□■■■\nhttps://repertoire-builder.com/daily.html');
+  assert.equal(shareText(3, [true, false, true, true, true]), 'Find the best move, the daily five No. 3: 4/5\n■□■■■\nhttps://repertoire-builder.com/daily.html#day=3&vs=4');
 });

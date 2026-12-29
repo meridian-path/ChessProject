@@ -110,7 +110,7 @@ function homeData(entries) {
   };
 }
 
-function heroHtml(entries) {
+function heroHtml(entries, builderFile) {
   const head = renderPageHead({
     title: 'Build a chess repertoire from what wins at your rating',
     subtitle: 'The scores come from Lichess blitz games, split by rating. Pick yours and see which openings do best.',
@@ -130,6 +130,7 @@ function heroHtml(entries) {
           </div>
           <ol class="hero-list" id="hero-list">${list}</ol>
           <p class="footnote">A win counts as 1 and a draw as half, so 50% is breaking even.</p>
+          <div class="hero-actions"><a class="action-link action-link--primary" href="${escapeHtml(builderFile)}">Build your own repertoire</a><a class="action-link" href="openings.html">See every opening ranked</a></div>
         </div>
         <div class="hero-board">
           ${renderLineDiagram(first.entry.openingConfig.line, { id: 'hero-diagram', label: `${first.entry.model.name}: ${sanText(first.entry.openingConfig.line)}` })}
@@ -138,7 +139,7 @@ function heroHtml(entries) {
             ${escapeHtml(sanText(first.entry.openingConfig.line))}
           </div>
           <div class="hero-actions">
-            <a class="action-link action-link--primary" id="hero-open" href="${escapeHtml(first.entry.openingConfig.slug)}.html">See its numbers</a>
+            <a class="action-link" id="hero-open" href="${escapeHtml(first.entry.openingConfig.slug)}.html">See its numbers</a>
             <button type="button" class="action-link" id="hero-play" hidden>Play the moves</button>
           </div>
         </div>
@@ -214,6 +215,7 @@ function workHtml(drillFile, builderFile) {
   const items = [
     ...(drillFile ? [[drillFile, 'Practice an opening', 'You get a position, you play the move. The ones you get wrong come back later.']] : []),
     [builderFile, 'Build your repertoire', 'Pick your moves on the board with the scores next to them, then export them as a PGN.'],
+    ['chess-opening-trap-quiz.html', 'Try the trap quiz', 'Twelve famous opening traps. See which ones you&rsquo;d fall for.'],
     ['chess-opening-tier-list.html', 'Check the tier list', 'Every opening in a tier from S to D, for each rating.'],
     ['compare-openings.html', 'Compare two openings', 'Any two openings side by side, at any rating.'],
   ];
@@ -226,7 +228,7 @@ function workHtml(drillFile, builderFile) {
 function renderHomePage({ entries = [], drillFile = null, nav, legalLinks, reportFile, builderFile, repertoireHref }) {
   const description = 'Build a chess opening repertoire from what players at your rating play. Win rates from Lichess games, from under 1200 to 2000+. Free to use.';
   const sections = [
-    heroHtml(entries),
+    heroHtml(entries, builderFile),
     reportHtml(reportFile),
     dailyHtml(),
     posterHtml(entries),

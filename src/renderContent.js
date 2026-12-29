@@ -29,6 +29,7 @@ const { OPENING_VIDEOS } = require('./openingVideos');
 const { VIDEO_CSS, lessonHtml } = require('./videoLesson');
 const { embedSnippet } = require('./renderEmbed');
 const { MATCHUPS, matchupFile, matchupsFor } = require('./matchups');
+const { TRAPS } = require('./openingTraps');
 const { socialImageUrl } = require('./socialImages');
 
 // Half-width (percentage points) at or above which a confidence interval is
@@ -549,6 +550,12 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
       </section>`
     : '';
 
+  const traps = TRAPS.filter((t) => t.href === `${openingConfig.slug}.html`);
+  const trapsHtml = traps.length > 0
+    ? `\n\n    <h2>${traps.length > 1 ? 'Traps' : 'A trap'} to know</h2>
+    <p>${traps.map((t) => `<a href="chess-opening-traps.html#${t.slug}">${escapeHtml(t.name)}</a>`).join(' and ')}. I counted how many people fall for ${traps.length > 1 ? 'them' : 'it'} at each rating. <a href="chess-opening-trap-quiz.html">Would you?</a></p>`
+    : '';
+
   // Precomputed with its own leading newline, same whitespace-only-line
   // reasoning as relatedHtml above.
   const variationsHtml = variationPages.length > 0
@@ -596,7 +603,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     <div class="table-fits">${renderTopRepliesTable(model)}</div>${variationsHtml}
 
     <h2>Common mistakes ${escapeHtml(atBand(model.defaultBand))}</h2>
-    ${renderMistakesSection(model)}
+    ${renderMistakesSection(model)}${trapsHtml}
 
     <h2>Model games</h2>
     <p>Games by strong players from this position, from the Lichess masters database.</p>
@@ -840,7 +847,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
   const datasetName = 'Repertoire Builder opening aggregate dataset';
   const datasetDescription = manifest
     ? `Position and move aggregates computed from Lichess database dump(s) ${(manifest.dumpMonths || []).join(', ')}, ${(manifest.gamesUsed || 0).toLocaleString()} games used.`
-    : 'Position and move aggregates computed from the live Lichess Opening Explorer API (blitz + rapid, keyless).';
+    : 'Position and move aggregates computed from the live Lichess Opening Explorer API (blitz and rapid).';
   const jsonLd = [
     breadcrumbJsonLd(breadcrumbItems),
     articleJsonLd({
@@ -889,7 +896,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
   const uncontrolledSection = `<ul>
       <li><strong>Who plays what.</strong> The people who choose the London and the people who choose the Scotch aren&rsquo;t the same, and some of the difference between two openings is down to that. Balanced games fix the rating difference but not this.</li>
       <li><strong>Clock settings.</strong> Blitz covers several time controls and they&rsquo;re all counted together.</li>
-      <li><strong>The date.</strong> The sample is only the first part of a month, as described above.</li>
+      <li><strong>The date.</strong> The games come from the start of one month, as described above.</li>
       <li><strong>Rating is not everything.</strong> Two players with the same rating can understand very different things about a position.</li>
     </ul>`;
 

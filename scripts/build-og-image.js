@@ -120,6 +120,12 @@ function dailyHtml() {
   return page(`<div class="boxes"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i></div><h1 style="padding:0 60px;font-size:150px">The daily five</h1><div class="foot" style="position:absolute;bottom:0;width:100%"><span style="font:bold condensed 46px/1 var(--font-display)">Find the best move</span>${brand}</div>`);
 }
 
+function trapHtml(headline) {
+  // The Fried Liver, after White's knight takes on f7.
+  const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5', 'f6d5', 'g5f7'].map((uci) => ({ uci }));
+  return page(`<div class="one">${openingMarkSvg(line)}<div><h1 style="font-size:104px">${headline}</h1>${brand}</div></div>`);
+}
+
 function packHtml(def) {
   const flip = def.color === 'black';
   return page(`<div class="one">${openingMarkSvg([def.firstMoveUci], { flip })}<div><h1 style="font-size:84px">${typographic(def.title).replace(/-/g, '\u2011')}</h1><p style="font-size:34px;line-height:1.35">Printable repertoire pack</p>${brand}</div></div>`, flip ? 'pink' : '');
@@ -138,6 +144,8 @@ function pictures() {
     [socialImageFile('chess-opening-tier-list'), tierListHtml()],
     [socialImageFile('chess-opening-tier-list-maker'), tierMakerHtml()],
     [socialImageFile('daily'), dailyHtml()],
+    [socialImageFile('chess-opening-traps'), trapHtml('Opening traps, and who falls for them')],
+    [socialImageFile('chess-opening-trap-quiz'), trapHtml('Would you fall for it?')],
     ...PACK_CATALOGUE.map((def) => [packOgImageFilename(def.id), packHtml(def)]),
   ];
 }

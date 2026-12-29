@@ -50,6 +50,7 @@ function runClientWith({ search = '', hash = '', localStorageGet = () => null, i
     'report-result': resultEl,
     'report-form': formEl,
     'report-username': usernameInput,
+    'report-band': { value: '', addEventListener: noop },
     'report-platform': platformSelect,
   };
 

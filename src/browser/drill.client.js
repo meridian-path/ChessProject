@@ -575,6 +575,7 @@ function start(root) {
       missed.length > 0 ? el('ul', { className: 'practice-missed' }, ...missed.map((c) => el('li', {},
         el('span', {}, c.play.length > 0 ? `${moveText(replay(c.play).sans)}: ` : 'First move: ', el('b', {}, c.answerSan)),
         button('Try it again', () => again([c]), 'practice-link')))) : null,
+      el('p', {}, 'Something different? ', el('a', { href: '/daily.html' }, 'Play the daily five'), ' or ', el('a', { href: '/chess-opening-trap-quiz.html' }, 'see which traps you’d fall for'), '.'),
     ].filter(Boolean));
     total.focus({ preventScroll: true });
     root.scrollIntoView({ block: 'start' });

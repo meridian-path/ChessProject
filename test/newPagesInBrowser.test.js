@@ -109,7 +109,7 @@ test('the daily five plays through, right and wrong, and remembers the round and
     }
   }
   assert.equal(await page.locator('.daily-result').textContent(), '4/5');
-  assert.match(await page.locator('#daily-play .subtitle').textContent(), /Day one of a new streak/);
+  assert.match(await page.locator('#daily-play .subtitle').textContent(), /^Your streak is 1\. Five new ones tomorrow\.$/);
   await page.reload();
   assert.equal(await page.locator('.daily-result').textContent(), '4/5', 'a finished day stays finished');
   await page.locator('.daily-again').nth(1).click();
@@ -163,12 +163,14 @@ test('the homepage loads today’s first position when it comes into view', { ti
   await done();
 });
 
-test('the ranking re-sorts for another rating and keeps to one color', { timeout: 30000 }, async () => {
+test('the ranking starts with every rating, re-sorts for one, says so in words, and keeps to one color', { timeout: 30000 }, async () => {
   const { page, done } = await open('/openings.html');
   const names = () => page.locator('#rank-body tr b').allTextContents();
   assert.equal((await names())[0], 'Scotch Game');
+  assert.equal(await page.locator('#rank-tools [data-band="all"]').getAttribute('aria-pressed'), 'true');
   await page.locator('#rank-tools [data-band="2000+"]').click();
   assert.equal((await names())[0], 'Scandinavian Defense');
+  assert.match(await page.locator('#rank-answer').textContent(), /^At 2000\+: For White .* For Black it’s the Scandinavian Defense/);
   await page.locator('#rank-tools [data-side="white"]').click();
   assert.deepEqual(await names(), ['London System', 'Italian Game', 'Ruy Lopez', 'Scotch Game']);
   await done();

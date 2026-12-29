@@ -9,7 +9,7 @@
 const { absoluteUrl } = require('./site');
 const { CSV_FILE } = require('./renderOpenings');
 
-const LISTED_FIRST = ['openings.html', 'chess-opening-tier-list.html', 'daily.html'];
+const LISTED_FIRST = ['openings.html', 'chess-opening-tier-list.html', 'chess-opening-traps.html', 'chess-opening-trap-quiz.html', 'daily.html'];
 
 function llmsTxtContent(pages) {
   const link = (p) => `- [${p.title.replace(/ \| Repertoire Builder$/, '')}](${absoluteUrl(p.file)}): ${p.description}`;

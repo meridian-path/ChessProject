@@ -47,6 +47,7 @@ function runClientWith({ search = '', hash = '', localStorageGet = () => null } 
     'report-result': resultEl,
     'report-form': formEl,
     'report-username': usernameInput,
+    'report-band': { value: '', addEventListener: noop },
   };
 
   global.document = {
