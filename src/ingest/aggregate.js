@@ -1,8 +1,14 @@
 'use strict';
 
 /**
- * In-memory counter builder + shard finalizer for the position/move
- * aggregate dataset (see src/ingest/writeShards.js for the on-disk shape).
+ * The counting rules of the position/move aggregate dataset: what one game
+ * adds to a position, and which shard a position goes to (see
+ * src/ingest/writeShards.js for the on-disk shape).
+ *
+ * Everything added here stays in memory. A real count therefore only passes in
+ * the positions that make the cut: src/ingest/countVisits.js finds those
+ * first, one part of the data at a time, and gives each part its own builder.
+ * assembleShards() puts the parts together.
  *
  * A class with mutating methods, not a pure reducer over an immutable map --
  * disclosed deliberately (the rest of this project's process*.js modules are
@@ -48,8 +54,9 @@ const RESULT_LETTERS = ['w', 'd', 'l'];
 const UNCLASSIFIED_FAMILY_SLUG = 'unclassified';
 const ROOT_MAX_PLY = 3;
 
-function emptyPositionRecord() {
+function emptyPositionRecord(order) {
   return {
+    order,
     w: 0, d: 0, l: 0, bw: 0, bd: 0, bl: 0,
     moves: new Map(),
   };
@@ -67,20 +74,10 @@ class AggregateBuilder {
     // Map<band, Map<pool, Map<posKey, record>>>
     this.counts = new Map();
     // Map<posKey, {minPly: number, familyVotes: Map<slug, count>}>
-    //
-    // Deliberately does NOT retain the position's EPD string here (it did,
-    // until the 2026-08-15 full-scale-ingest OOM fix -- see this class's
-    // header comment and scripts/ingestDump.js's header comment for the
-    // incident). Nothing downstream ever reads it: _familyForPosKey and
-    // _shardForPosKey only use minPly/familyVotes, and _toJsonRecord (the
-    // only thing that reaches writeShards.js) never touches posMeta at all.
-    // At millions of distinct positions, that was one dead ~30-70 byte
-    // string retained per entry for the entire run's lifetime for no reason
-    // -- real waste, not a rounding error, though on its own not the whole
-    // OOM story (see the workflow's heap-ceiling change for the rest).
     this.posMeta = new Map();
     // Map<path (comma-joined uci list), posKey> -- ply 1..ROOT_MAX_PLY only.
     this.pathIndex = new Map();
+    this.visits = 0;
   }
 
   _bucket(band, pool) {
@@ -90,16 +87,12 @@ class AggregateBuilder {
     return byPool.get(pool);
   }
 
-  _record(bucket, posKey) {
-    if (!bucket.has(posKey)) bucket.set(posKey, emptyPositionRecord());
-    return bucket.get(posKey);
-  }
-
   _touchMeta(posKey, ply, familySlug) {
-    if (!this.posMeta.has(posKey)) {
-      this.posMeta.set(posKey, { minPly: ply, familyVotes: new Map() });
+    let meta = this.posMeta.get(posKey);
+    if (!meta) {
+      meta = { minPly: ply, familyVotes: new Map() };
+      this.posMeta.set(posKey, meta);
     }
-    const meta = this.posMeta.get(posKey);
     if (ply < meta.minPly) meta.minPly = ply;
     if (familySlug) {
       meta.familyVotes.set(familySlug, (meta.familyVotes.get(familySlug) || 0) + 1);
@@ -107,47 +100,57 @@ class AggregateBuilder {
   }
 
   /**
-   * Records one game's full walked path: every position along the path gets
-   * a "reached" count, and every edge between consecutive positions gets
-   * its own move count.
+   * Records one game passing through one position: the position gets a
+   * "reached" count, and the move played there (if any) its own count.
    *
    * @param {{band: string, pool: string, balanced: boolean, avgElo: number,
-   *   resultLetter: 'w'|'d'|'l', nodes: Array, familySlug: string|null}} args
-   *   `nodes` is src/ingest/positionWalk.js's walkPositions() output.
+   *   resultLetter: 'w'|'d'|'l', posKey: string, ply: number,
+   *   uci: string|null, familySlug: string|null, order: number}} visit
+   *   `order` grows from visit to visit through the whole count. Shards list
+   *   positions in the order they were first seen, and this is how that order
+   *   survives counting the parts separately.
    */
-  addGame({ band, pool, balanced, avgElo, resultLetter, nodes, familySlug }) {
+  addVisit({ band, pool, balanced, avgElo, resultLetter, posKey, ply, uci, familySlug, order }) {
     if (!RESULT_LETTERS.includes(resultLetter)) {
-      throw new Error(`AggregateBuilder.addGame: invalid resultLetter "${resultLetter}"`);
+      throw new Error(`AggregateBuilder.addVisit: invalid resultLetter "${resultLetter}"`);
     }
     const bucket = this._bucket(band, pool);
-
-    for (let i = 0; i < nodes.length; i += 1) {
-      const node = nodes[i];
-      const record = this._record(bucket, node.posKey);
-      record[resultLetter] += 1;
-      if (balanced) record[`b${resultLetter}`] += 1;
-      this._touchMeta(node.posKey, node.ply, familySlug);
-
-      if (i > 0) {
-        const prev = nodes[i - 1];
-        const prevRecord = this._record(bucket, prev.posKey);
-        if (!prevRecord.moves.has(node.move.uci)) {
-          prevRecord.moves.set(node.move.uci, emptyMoveRecord());
-        }
-        const moveRecord = prevRecord.moves.get(node.move.uci);
-        moveRecord[resultLetter] += 1;
-        if (balanced) moveRecord[`b${resultLetter}`] += 1;
-        if (Number.isFinite(avgElo)) {
-          moveRecord.ratingSum += avgElo;
-          moveRecord.ratingCount += 1;
-        }
-      }
-
-      if (node.ply >= 1 && node.ply <= ROOT_MAX_PLY) {
-        const path = nodes.slice(1, i + 1).map((n) => n.move.uci).join(',');
-        this.pathIndex.set(path, node.posKey);
-      }
+    let record = bucket.get(posKey);
+    if (!record) {
+      record = emptyPositionRecord(order);
+      bucket.set(posKey, record);
     }
+    record[resultLetter] += 1;
+    if (balanced) record[`b${resultLetter}`] += 1;
+    this._touchMeta(posKey, ply, familySlug);
+    if (!uci) return;
+
+    let move = record.moves.get(uci);
+    if (!move) {
+      move = emptyMoveRecord();
+      record.moves.set(uci, move);
+    }
+    move[resultLetter] += 1;
+    if (balanced) move[`b${resultLetter}`] += 1;
+    if (Number.isFinite(avgElo)) {
+      move.ratingSum += avgElo;
+      move.ratingCount += 1;
+    }
+  }
+
+  /**
+   * Records one game's full walked path.
+   * @param {object} game addVisit()'s fields for the whole game, plus `nodes`:
+   *   src/ingest/positionWalk.js's walkPositions() output.
+   */
+  addGame({ nodes, ...game }) {
+    nodes.forEach(({ posKey, ply }, i) => {
+      this.addVisit({ ...game, posKey, ply, uci: i + 1 < nodes.length ? nodes[i + 1].move.uci : null, order: this.visits });
+      this.visits += 1;
+      if (ply >= 1 && ply <= ROOT_MAX_PLY) {
+        this.pathIndex.set(nodes.slice(1, i + 1).map((n) => n.move.uci).join(','), posKey);
+      }
+    });
   }
 
   /** Plurality-vote family slug for a posKey, tie-broken alphabetically. */
@@ -192,48 +195,71 @@ class AggregateBuilder {
   }
 
   /**
-   * @param {{minGames?: number}} [opts]
-   * @returns {{root: {positions: object, pathIndex: object},
-   *   families: Map<string, {positions: object}>,
-   *   positionCount: number, filteredCount: number}}
+   * The positions with at least `minGames` games in their band and pool.
+   * @returns {Array<{band: string, pool: string, posKey: string, order: number,
+   *   shard: 'root'|'family', slug?: string, record: Array}>}
    */
-  finalize({ minGames = 50 } = {}) {
-    const root = { positions: {}, pathIndex: Object.fromEntries(this.pathIndex) };
-    const families = new Map();
-    let positionCount = 0;
-    let filteredCount = 0;
-
+  kept({ minGames }) {
+    const kept = [];
     for (const [band, byPool] of this.counts.entries()) {
       for (const [pool, byPosKey] of byPool.entries()) {
         for (const [posKey, record] of byPosKey.entries()) {
-          const total = record.w + record.d + record.l;
-          if (total < minGames) {
-            filteredCount += 1;
-            continue;
-          }
-          positionCount += 1;
-
-          const target = this._shardForPosKey(posKey);
-          let destination;
-          if (target.shard === 'root') {
-            destination = root.positions;
-          } else {
-            if (!families.has(target.slug)) families.set(target.slug, { positions: {} });
-            destination = families.get(target.slug).positions;
-          }
-          if (!destination[band]) destination[band] = {};
-          if (!destination[band][pool]) destination[band][pool] = {};
-          destination[band][pool][posKey] = this._toJsonRecord(record);
+          if (record.w + record.d + record.l < minGames) continue;
+          kept.push({ band, pool, posKey, order: record.order, ...this._shardForPosKey(posKey), record: this._toJsonRecord(record) });
         }
       }
     }
-
-    return { root, families, positionCount, filteredCount };
+    return kept;
   }
+
+  /**
+   * @param {{minGames?: number}} [opts]
+   * @returns {object} assembleShards()'s result plus filteredCount, the number of positions left out.
+   */
+  finalize({ minGames = 50 } = {}) {
+    const kept = this.kept({ minGames });
+    let positions = 0;
+    const cells = [];
+    for (const [band, byPool] of this.counts.entries()) {
+      for (const [pool, byPosKey] of byPool.entries()) {
+        cells.push({ band, pool });
+        positions += byPosKey.size;
+      }
+    }
+    return { ...assembleShards({ kept, cells, pathIndex: this.pathIndex }), filteredCount: positions - kept.length };
+  }
+}
+
+/**
+ * @param {{kept: Array<object>, cells: Array<{band: string, pool: string}>, pathIndex: Map<string, string>}} args
+ *   `kept`: AggregateBuilder.kept() of every part together, in any order.
+ *   `cells`: every band and pool in the order the shards should list them.
+ * @returns {{root: {positions: object, pathIndex: object},
+ *   families: Map<string, {positions: object}>, positionCount: number}}
+ */
+function assembleShards({ kept, cells, pathIndex }) {
+  const root = { positions: {}, pathIndex: Object.fromEntries(pathIndex) };
+  const families = new Map();
+  const rank = new Map(cells.map(({ band, pool }, i) => [`${band}|${pool}`, i]));
+  const ranked = kept.map((position) => ({ position, cell: rank.get(`${position.band}|${position.pool}`) }));
+  ranked.sort((a, b) => a.cell - b.cell || a.position.order - b.position.order);
+
+  for (const { position: { band, pool, posKey, shard, slug, record } } of ranked) {
+    let destination = root.positions;
+    if (shard === 'family') {
+      if (!families.has(slug)) families.set(slug, { positions: {} });
+      destination = families.get(slug).positions;
+    }
+    if (!destination[band]) destination[band] = {};
+    if (!destination[band][pool]) destination[band][pool] = {};
+    destination[band][pool][posKey] = record;
+  }
+  return { root, families, positionCount: kept.length };
 }
 
 module.exports = {
   AggregateBuilder,
+  assembleShards,
   ROOT_MAX_PLY,
   UNCLASSIFIED_FAMILY_SLUG,
 };

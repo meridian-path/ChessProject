@@ -15,7 +15,7 @@ const MAX_SHARD_BYTES = 5 * 1024 * 1024; // 5 MB -- GitHub blocks any single pus
 
 class ShardTooLargeError extends Error {
   constructor(file, bytes) {
-    super(`writeShards: shard "${file}" is ${bytes} bytes, over the ${MAX_SHARD_BYTES}-byte budget -- reduce maxPlies before reducing minGames (position-tree depth costs more bytes than breadth)`);
+    super(`writeShards: shard "${file}" is ${bytes} bytes, over the ${MAX_SHARD_BYTES}-byte budget -- raise minGames in step with the number of games, or reduce maxPlies`);
     this.name = 'ShardTooLargeError';
     this.file = file;
     this.bytes = bytes;
