@@ -86,6 +86,15 @@ function lookupPosition(args) {
   return known.get(key);
 }
 
+/**
+ * (band, play) => {total, moves}, for a page that wants to look something up.
+ * Scores are for the side to move, as shares of 1.
+ */
+function positionReader(aggregates) {
+  const families = familySlugs(aggregates);
+  return (band, play) => lookupPosition({ aggregates, families, band, play });
+}
+
 function readPosition({ aggregates, families, band, play }) {
   const familySlug = familyHolding({ aggregates, families, band, posKey: posKeyFor(play).posKey });
   const response = explorerShapedResponse({ aggregates, play, band, pool: DECK_POOL, familySlug });
@@ -116,6 +125,12 @@ function card({ kind, play, answer, moves }) {
   };
 }
 
+/** The move worth teaching: the best score among moves enough people play, or null. */
+function bestAnswer(moves) {
+  const common = moves.filter((m) => m.games >= MIN_MOVE_GAMES && m.playedPct >= MIN_MOVE_SHARE);
+  return common.length > 0 ? common.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a)) : null;
+}
+
 /** @returns {object[]} up to DECK_SIZE cards for one opening at one band. */
 function buildDeckForBand({ aggregates, families = familySlugs(aggregates), opening, band }) {
   const line = opening.line.map((p) => p.uci);
@@ -135,9 +150,8 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
     const eligible = moves.filter((m) => m.games >= MIN_MOVE_GAMES);
     if (eligible.length === 0) continue;
     if (sideToMove(play) === opening.side) {
-      const common = eligible.filter((m) => m.playedPct >= MIN_MOVE_SHARE);
-      if (common.length === 0) continue;
-      const best = common.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a));
+      const best = bestAnswer(moves);
+      if (!best) continue;
       cards.push(card({ kind: 'reply', play, answer: best, moves }));
       frontier.push({ play: [...play, best.uci], games: total });
     } else {
@@ -227,4 +241,4 @@ function buildDrillDecks({ aggregates, openings, names = new Map() }) {
     .filter((d) => Object.keys(d.bands).length >= MIN_DECK_BANDS);
 }
 
-module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_MOVE_SHARE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };
+module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, bestAnswer, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_MOVE_SHARE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };

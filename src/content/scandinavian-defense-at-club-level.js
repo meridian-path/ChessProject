@@ -1,6 +1,8 @@
 'use strict';
 
 const { atBand, bandLabel } = require('../ratingBands');
+const { bestOpenings, withThe } = require('../winRates');
+const { level } = require('../ratingFacts');
 const SLUG = 'scandinavian-defense-at-club-level';
 
 const meta = {
@@ -12,7 +14,7 @@ const meta = {
 };
 
 function render(ctx) {
-  const { entries, rankOpeningsByScore, escapeHtml, formatPct, wrapTable } = ctx;
+  const { entries, winRates = null, escapeHtml, displayName, formatPct, wrapTable } = ctx;
   const entry = entries.find((e) => e.openingConfig.slug === 'scandinavian-defense');
   if (!entry) {
     return '<p class="empty-note">Scandinavian Defense data was not available in this build.</p>';
@@ -27,14 +29,16 @@ function render(ctx) {
     )
     .join('');
 
-  const rankedAtMain = rankOpeningsByScore(
-    entries.filter((e) => e.model.side === 'black'),
-    model.defaultBand
-  );
-  const position = rankedAtMain.findIndex((r) => r.slug === 'scandinavian-defense');
-  const shown = (r) => (r.scoreForSideBalanced != null ? r.scoreForSideBalanced : r.scoreForSide);
-  const topMain = position >= 0 ? shown(rankedAtMain[0]) : null;
-  const ownMain = position >= 0 ? shown(rankedAtMain[position]) : null;
+  // Next to the best opening for Black at that rating, as openings.html has it.
+  const comparedHtml = () => {
+    const own = winRates && winRates.rows.find((r) => r.slug === 'scandinavian-defense');
+    const best = winRates && bestOpenings(winRates, model.defaultBand, 'black').best;
+    if (!own || !best || own.bands[model.defaultBand].score == null) return '';
+    const when = escapeHtml(atBand(model.defaultBand, true));
+    if (own === best) return `\n\n    <p>${when} no other opening people play a lot does better for Black.</p>`;
+    const [mine, top] = [own, best].map((r) => r.bands[model.defaultBand]);
+    return `\n\n    <p>${when} the best opening for Black is <a href="${escapeHtml(best.href)}">${displayName(withThe(best.name))}</a>, and this one is ${formatPct(top.score - mine.score)} points behind it.${level(mine, top) ? ' That&rsquo;s too close to call.' : ''}</p>`;
+  };
 
   const mainBand = model.bands.find((b) => b.band === model.defaultBand);
   const topTries = (model.topReplies || []).slice(0, 5);
@@ -46,11 +50,7 @@ function render(ctx) {
     <p>1...d5 has a bad name because the queen comes out on move two and has to run from a knight on move three. ${mainBand && mainBand.enoughData ? `<strong>It still scores ${formatPct(mainBand.scoreForSide)}% for Black ${escapeHtml(atBand(model.defaultBand))}</strong>, and 50% would be breaking even.` : 'The table shows how it does at each rating.'}</p>
 
     <h2>How it scores at each rating</h2>
-    ${wrapTable(`<table><caption class="sr-only">Scandinavian Defense score for Black by rating</caption><thead><tr><th scope="col">Rating</th><th scope="col">Games</th><th scope="col">Score for Black</th></tr></thead><tbody>${bandRows}</tbody></table>`, 'Scandinavian Defense score for Black by rating band')}
-
-    ${position >= 0
-      ? `<p>${escapeHtml(atBand(model.defaultBand, true))} it&rsquo;s ${formatPct(topMain - ownMain)} points behind the best-scoring of the <a href="openings.html">main Black openings</a>.</p>`
-      : ''}
+    ${wrapTable(`<table><caption class="sr-only">Scandinavian Defense score for Black by rating</caption><thead><tr><th scope="col">Rating</th><th scope="col">Games</th><th scope="col">Score for Black</th></tr></thead><tbody>${bandRows}</tbody></table>`, 'Scandinavian Defense score for Black by rating band')}${comparedHtml()}
 
     <h2>What White plays against it</h2>
     <p>Learn an answer to the first two and you can start playing it. The others come up now and then.</p>

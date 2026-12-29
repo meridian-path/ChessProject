@@ -22,6 +22,8 @@ const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
 const { countTraps, countMissed } = require('./openingTraps');
+const { positionReader } = require('./buildDrillDecks');
+const { bestOpenings, withThe } = require('./winRates');
 const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
 const {
   buildOpeningModel,
@@ -433,13 +435,13 @@ async function buildContentPages({
   // extra Explorer requests, no hand-typed statistics (spec 1.6's "ground
   // this in actual research, not assumption", applied to the numbers
   // themselves, not just topic selection).
-  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir });
+  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir, winRates: ranked.winRates, drillPages, look: aggregates ? positionReader(aggregates) : null });
   written.push(...guideWritten);
 
   const guidesHubEntry = buildGuidesHubPage(guideSummaries, { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   written.push(guidesHubEntry);
 
-  const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest });
+  const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest, winRates: ranked.winRates });
   written.push(faqEntry);
 
   assertPageMetadata(written);
@@ -455,16 +457,26 @@ async function buildContentPages({
  * circular require; renderContent.js doesn't depend on buildContent.js
  * either way, but the ctx-injection keeps the direction one-way and the
  * modules trivially testable with a hand-built ctx).
+ *
+ * `winRates` is openings.html's own table: a guide that names a best opening
+ * takes it from there (winRates.js's bestOpenings), never from `entries`.
+ * `look` reads any position in the counted games and is null without them.
  */
-function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR }) {
+function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR, winRates = null, drillPages = {}, look = null }) {
   // Same real, build-time pool figure src/buildPack.js/renderPackPages.js
   // already disclose on the Repertoire Packs product -- so a guide that
   // discusses time controls can state which speed pool(s) this exact
   // build's own numbers came from, never a hand-typed guess (see
   // src/explorerSource.js's actualPoolSpeeds()/poolDisclosure() doc).
   const poolSpeeds = actualPoolSpeeds(aggregatesDir);
+  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
+  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null;
   const ctx = {
     entries,
+    winRates,
+    drillPages,
+    look,
+    dataDate,
     rankOpeningsByScore,
     aggregateMistakesAcrossOpenings,
     scoreRangeAcrossBands,
@@ -497,8 +509,6 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
 
   const written = [];
   const summaries = [];
-  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
-  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null;
   for (const guide of GUIDES) {
     const related = (guide.meta.related || [])
       .map((slug) => entries.find((e) => e.openingConfig.slug === slug))
@@ -516,7 +526,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
     // pages), so this is additive and changes nothing for them.
     const description = typeof guide.describeResult === 'function' ? guide.describeResult(ctx) : guide.meta.description;
     const meta = { ...guide.meta, description, datePublished: publishedDateFor(guide.meta.slug) || BUILD_DATE };
-    const html = renderArticlePage({ meta, bodyHtml, nav, related, hasBoard: guide.meta.hasBoard === true, dataDate });
+    const headHtml = typeof guide.renderHead === 'function' ? guide.renderHead(ctx) : '';
+    const html = renderArticlePage({ meta, bodyHtml, headHtml, nav, related, hasBoard: guide.meta.hasBoard === true, dataDate });
     const file = `${guide.meta.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: guide.meta.slug, title: extractTitle(html), description: extractDescription(html) });
@@ -548,9 +559,8 @@ function buildGuidesHubPage(summaries, { nav, outDir, dataDate = null }) {
  *   list -- the same bug class as the opening-page subtitle/footer this
  *   file's own callers already fixed.
  */
-function buildFaqEntries(entries, { manifest = null } = {}) {
-  const rankedBeginnerBand = rankOpeningsByScore(entries, 'u1200');
-  const topBeginner = rankedBeginnerBand[0] || null;
+function buildFaqEntries(entries, { manifest = null, winRates = null } = {}) {
+  const topBeginner = winRates ? bestOpenings(winRates, 'u1200', 'white').best : null;
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
 
   return [
@@ -565,7 +575,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'What is the best first move for beginners?',
       answerHtml: topBeginner
-        ? `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. If you want to go by results in games between evenly matched players, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> has the highest score ${atBand('u1200')}, and the <a href="best-chess-openings-for-beginners.html">beginners&rsquo; ranking</a> has the others.</p>`
+        ? `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. If you want to go by results, <a href="${escapeHtml(topBeginner.href)}">${displayName(withThe(topBeginner.name))}</a> does best for White ${atBand('u1200')}, and it starts with 1.${topBeginner.line[0].san}. The <a href="best-chess-openings-for-beginners.html">beginners&rsquo; page</a> has more to choose from, for both colors.</p>`
         : `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. There&rsquo;s a <a href="best-chess-openings-for-beginners.html">ranking of openings for beginners</a>.</p>`,
     },
     {
@@ -609,8 +619,8 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
   ];
 }
 
-function buildFaqPageFile(entries, { nav, outDir, manifest = null }) {
-  const faqs = buildFaqEntries(entries, { manifest });
+function buildFaqPageFile(entries, { nav, outDir, manifest = null, winRates = null }) {
+  const faqs = buildFaqEntries(entries, { manifest, winRates });
   const html = renderFaqPage({ faqs, nav, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   fs.writeFileSync(path.join(outDir, 'chess-opening-faq.html'), html, 'utf8');
   return { file: 'chess-opening-faq.html', html, slug: 'faq', title: extractTitle(html), description: extractDescription(html) };

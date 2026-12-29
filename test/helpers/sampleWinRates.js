@@ -37,4 +37,14 @@ function sampleEntries(scores = SCORES) {
   });
 }
 
-module.exports = { BANDS, sampleEntries };
+/** Positions typed as {'e2e4 e7e5': [[uci, san, games, score out of 100]]}, the same at every rating unless `byBand` says otherwise. */
+function lookAt(positions, byBand = {}) {
+  return (band, play) => {
+    const list = (byBand[band] || {})[play.join(' ')] || positions[play.join(' ')] || [];
+    const total = list.reduce((n, [, , games]) => n + games, 0);
+    const moves = list.map(([uci, san, games, score]) => ({ uci, san, games, score: score / 100, half: 1 / Math.sqrt(games), scoreLo: score / 100 - 1 / Math.sqrt(games), playedPct: games / total }));
+    return { total, moves: moves.sort((a, b) => b.games - a.games) };
+  };
+}
+
+module.exports = { BANDS, sampleEntries, lookAt };

@@ -7,10 +7,10 @@ const path = require('path');
 const os = require('os');
 
 const { buildContentPages, fetchLineWithValidation, GUIDES } = require('../src/buildContent');
-const { buildOpeningModel, rankOpeningsByScore } = require('../src/processOpenings');
+const { buildOpeningModel } = require('../src/processOpenings');
 const { renderOpeningPage, renderGuidesHub, formatGamesAbbrev } = require('../src/renderContent');
-const { MATCHUPS } = require('../src/matchups');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
+const { MATCHUPS } = require('../src/matchups');
 const { OPENINGS } = require('../src/openings');
 const { RATING_BAND_KEYS } = require('../src/ratingBands');
 const { makeSmartExplorerFetch, fakeResponse } = require('./helpers/fakeExplorer');
@@ -107,7 +107,7 @@ test('the best-openings-by-band guides each carry a real, distinct top-opening f
         /^The (white|black)-side openings this site tracks, ranked by measured score at .+, with the sample size for every number shown\.$/,
         `${page.file}'s description must not be the old fixed template verbatim`
       );
-      assert.match(page.description, /scores best for (White|Black) (at|under) .+: [\d.]+%/, `${page.file} should name a real top opening and score`);
+      assert.match(page.description, /is best for (White|Black) (at|under) .+: it wins [\d.]+% and scores [\d.]+%/, `${page.file} should name a real top opening and score`);
     }
     // All of them must be genuinely distinct from each other (not just distinct
     // from the old template) -- assertPageMetadata's own global uniqueness
@@ -585,8 +585,8 @@ test('the upgrade-your-repertoire guide computes its top-by-band and score-range
     // states rather than crashing.
     const guide = require('../src/content/upgrade-your-repertoire-as-you-improve');
     const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
-    const { rankOpeningsByScore, scoreRangeAcrossBands } = require('../src/processOpenings');
-    const emptyHtml = guide.render({ entries: [], rankOpeningsByScore, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable });
+    const { scoreRangeAcrossBands } = require('../src/processOpenings');
+    const emptyHtml = guide.render({ entries: [], scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable });
     assert.match(emptyHtml, /not enough data/);
     assert.doesNotMatch(emptyHtml, /NaN|undefined/);
   })
@@ -627,7 +627,7 @@ test('phase 2: the guides hub links to every guide article, and every guide has 
       assert.ok(page, `${file} should be written`);
       const h1Matches = page.html.match(/<h1[ >]/g) || [];
       assert.equal(h1Matches.length, 1, `${file} should have exactly one H1`);
-      assert.match(page.html, /class="prose"/, `${file} should use the shared .prose article wrapper`);
+      assert.match(page.html, /class="prose[ "]/, `${file} should use the shared .prose article wrapper`);
     }
 
     // best-chess-openings-for-beginners ranks openings by real score data --
@@ -777,54 +777,42 @@ test('buildContentPages: only the opening named in drillPages gets a drill CTA; 
   })
 );
 
-// Regression for the same 2026-08-16 production bug already fixed on
-// openings.html: an opening under-sampled at a given
-// rating band is correctly left out of rankOpeningsByScore()'s `ranked`
-// array, but best-chess-openings-for-beginners.js used to build its table
-// rows exclusively from `ranked`, so the excluded opening silently vanished
-// from the table while the intro paragraph (which counts unfiltered
-// `entries.length`) kept claiming the true total. This calls the content
-// module's render() directly with a hand-built ctx (same pattern as the
-// "degrades gracefully with no data" test above) so it fails if the
-// ranked-vs-entries split ever regresses here too.
-test('best-chess-openings-for-beginners: an opening excluded from `ranked` for insufficient data still gets a real row, never silently dropped', () => {
+test('best-chess-openings-for-beginners: each pick is openings.html\'s, with a board, its moves and practice', () => {
   const guide = require('../src/content/best-chess-openings-for-beginners');
+  const { buildWinRates, bestOpenings, sanText } = require('../src/winRates');
+  const { sampleEntries } = require('./helpers/sampleWinRates');
+  // The sample has no games under 1200, so this one's 1400-1600 row stands in.
+  const entries = sampleEntries({ 'italian-game': [51, 9000], 'scotch-game': [55, 5000], 'ruy-lopez': [54.5, 5000], 'caro-kann-defense': [50, 5000], 'french-defense': [46, 6000] })
+    .map((e) => ({ ...e, model: { ...e.model, bands: [{ ...e.model.bands[0], band: 'u1200' }] } }));
+  const winRates = buildWinRates({ entries, totals: { u1200: { white: 50000, draws: 4000, black: 46000 } } });
+  const ctx = { entries, winRates, drillPages: { 'scotch-game': 'drill.html#opening=scotch-game' }, look: null };
+  const html = guide.render(ctx);
+  const head = guide.renderHead(ctx);
+  for (const side of ['white', 'black']) {
+    const { best } = bestOpenings(winRates, 'u1200', side);
+    assert.match(head, new RegExp(`<strong><a href="${best.href}">`), `${best.name} leads for ${side}`);
+    assert.match(html, new RegExp(`id="board-${best.slug}"[\\s\\S]*?<figcaption><span>${sanText(best.line).replace(/[.]/g, '\\.')}</span>`));
+  }
+  assert.match(html, /id="board-ruy-lopez"/, 'the one close behind gets a board too');
+  assert.match(html, /href="drill\.html#opening=scotch-game&amp;band=u1200">Practice it</);
+  assert.doesNotMatch(html, /NaN|undefined|null/);
+  assert.match(guide.render({ entries: [] }), /not enough games/, 'and it says so with nothing to rank');
+});
 
-  const makeEntry = (slug, name, side, games, enoughGames) => ({
-    openingConfig: { slug, name, side },
-    model: {
-      name,
-      side,
-      bands: [{
-        band: 'u1200',
-        games,
-        scoreForSide: enoughGames ? 54 : null,
-        scoreForSideCI: enoughGames ? 1.1 : null,
-        scoreForSideBalanced: null,
-        scoreForSideBalancedCI: null,
-        enoughData: enoughGames,
-      }],
-    },
-  });
+test('best-chess-openings-for-beginners: the ideas are for openings that exist', () => {
+  const { IDEAS } = require('../src/content/best-chess-openings-for-beginners');
+  const { FAMILY_STRATEGY } = require('../src/ecoFamilyStrategy');
+  for (const slug of Object.keys(IDEAS)) assert.ok(OPENINGS.some((o) => o.slug === slug) || FAMILY_STRATEGY[slug], `${slug} is not an opening on the site`);
+});
 
-  const entries = [
-    makeEntry('popular-opening', 'Popular Opening', 'white', 6000, true),
-    makeEntry('under-sampled-opening', 'Under-Sampled Opening', 'black', 518, false), // real King's Indian count, 2026-08 aggregate dataset
-  ];
-
-  const html = guide.render({ entries, rankOpeningsByScore, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
-
-  assert.match(html, /Start with|This is how the main openings score/, 'the page leads with an answer');
-  assert.match(html, /href="under-sampled-opening\.html"/, 'the under-sampled opening must still be a real link in the table');
-  assert.match(html, /href="popular-opening\.html"/);
-
-  const rowMatch = html.match(/<tr><td><\/td><td><a href="under-sampled-opening\.html">[\s\S]*?<\/tr>/);
-  assert.ok(rowMatch, 'expected a full table row for the under-sampled opening, with an empty (not omitted) rank cell so columns still line up with the header');
-  assert.match(rowMatch[0], />518<\/td>/, 'real game count is shown, not hidden');
-  assert.match(rowMatch[0], />n\/a<\/td>/, 'score is honestly "n/a", never a fabricated number');
-
-  const trCount = (html.match(/<tr>/g) || []).length;
-  assert.equal(trCount, 3, 'header row + 2 data rows -- both entries present exactly once');
+test('the FAQ and the beginners\' page name the same best opening for White', () => {
+  const { buildFaqEntries } = require('../src/buildContent');
+  const { buildWinRates } = require('../src/winRates');
+  const { sampleEntries } = require('./helpers/sampleWinRates');
+  const entries = sampleEntries({ 'italian-game': [51, 9000], 'scotch-game': [55, 5000] }).map((e) => ({ ...e, model: { ...e.model, bands: [{ ...e.model.bands[0], band: 'u1200' }] } }));
+  const winRates = buildWinRates({ entries, totals: { u1200: { white: 50000, draws: 4000, black: 46000 } } });
+  const answer = buildFaqEntries(entries, { winRates }).find((f) => /best first move/.test(f.question)).answerHtml;
+  assert.match(answer, /href="scotch-game\.html">the Scotch Game<\/a> does best for White under 1200, and it starts with 1\.e4/);
 });
 
 test('renderOpeningPage: title and description use "win rate" with the plain win percentage, and the variations section appears only when there is a page to link', () => {

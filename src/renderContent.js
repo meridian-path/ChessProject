@@ -653,10 +653,11 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
  * @param {string|null} [opts.dataDate] the day the numbers were retrieved, which
  *   is not the build date when a build reuses an earlier dataset.
  */
-function renderArticlePage({ meta, bodyHtml, nav, related = [], hasBoard = false, dataDate = null }) {
-  const title = pageTitle(meta.title);
+function renderArticlePage({ meta, bodyHtml, headHtml = '', nav, related = [], hasBoard = false, dataDate = null }) {
+  const title = meta.seoTitle || pageTitle(meta.title);
   const canonical = absoluteUrl(`${meta.slug}.html`);
-  const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Guides', href: nav.guides }, { label: meta.title, href: `${meta.slug}.html` }];
+  const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Guides', href: nav.guides }, { label: meta.crumb || meta.title, href: `${meta.slug}.html` }];
+  const sheet = meta.sheet || 'canary';
   const jsonLd = [
     breadcrumbJsonLd(breadcrumbItems),
     articleJsonLd({
@@ -678,23 +679,35 @@ function renderArticlePage({ meta, bodyHtml, nav, related = [], hasBoard = false
   const relatedSection = renderRelated(related, 'Related');
   const relatedHtml = relatedSection ? `\n    ${relatedSection}` : '';
 
+  const breadcrumb = renderBreadcrumb(breadcrumbItems);
+  const sheetHtml = headHtml
+    ? `<section class="sheet sheet--${sheet}">
+      ${breadcrumb}
+      ${headHtml}
+    </section>`
+    : renderSheetHead({
+      breadcrumb,
+      title: displayName(meta.title),
+      meta: `<p class="article-meta">Numbers updated ${longDate(dataDate || BUILD_DATE)}</p>`,
+    });
+  // A guide with a head of its own draws its boards on the site's diagrams,
+  // which need the pieces on the page once.
+  const pieces = headHtml ? `\n  ${spriteDefsHtml()}` : '';
+  const script = meta.script ? `\n  <script src="${escapeHtml(meta.script)}" defer></script>` : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description: meta.description, canonical, ogType: 'article', jsonLd })}
+${renderDocumentHead({ title, description: meta.description, canonical, ogType: 'article', jsonLd, extraCss: meta.css })}
 <body>
 <div class="page">
-  ${renderHeader(nav, 'guides', { sheet: 'canary' })}
+  ${renderHeader(nav, 'guides', { sheet })}
   <main id="main-content">
-    ${renderSheetHead({
-    breadcrumb: renderBreadcrumb(breadcrumbItems),
-    title: displayName(meta.title),
-    meta: `<p class="article-meta">Numbers updated ${longDate(dataDate || BUILD_DATE)}</p>`,
-  })}
-    <article class="prose">
+    ${sheetHtml}
+    <article class="prose${meta.wide ? ' prose--wide' : ''}">
       ${bodyHtml.trim()}
     </article>${relatedHtml}
   </main>
-  ${renderFooter(`${dataSourceHtml(dataDate)}${hasBoard ? ` ${pieceAttributionHtml()}` : ''}`, CONTENT_LEGAL_LINKS)}
+  ${renderFooter(`${dataSourceHtml(dataDate)}${hasBoard ? ` ${pieceAttributionHtml()}` : ''}`, CONTENT_LEGAL_LINKS)}${pieces}${script}
 </div>
 </body>
 </html>
@@ -883,7 +896,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
 
   const bucketingSection = `<p>By <strong>rating</strong>, using the average of the two players at the time of the game. The Lichess Opening Explorer does it the same way, so you can check my numbers against theirs. The groups go from under 1200 to 2000+.</p>
     <p>By <strong>speed</strong>. Everything is blitz unless a page says otherwise. I leave out correspondence games, because people are allowed to look up the opening in those.</p>
-    <p>There&rsquo;s also a smaller set of <strong>balanced</strong> games, where the two ratings are within ${balancedEloWindow} points. If one player is a lot stronger, they&rsquo;ll win whatever the opening was. The rankings and the mistakes pages use balanced games when there are enough of them.</p>`;
+    <p>There&rsquo;s also a smaller set of <strong>balanced</strong> games, where the two ratings are within ${balancedEloWindow} points. If one player is a lot stronger, they&rsquo;ll win whatever the opening was. The mistakes pages use these when there are enough of them. The rankings and win rates use every game.</p>`;
 
   const computationSection = `<p>There are two kinds of number on the site.</p>
     <ul>

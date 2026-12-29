@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, DECK_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS, MIN_DECK_BANDS } = require('../src/buildDrillDecks');
+const { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, DECK_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS, MIN_DECK_BANDS } = require('../src/buildDrillDecks');
 const { posKeyFor } = require('../src/bandShards');
 const { seedFromOpeningDeck } = require('../src/drillDeck');
 const { buildEcoDataset } = require('../src/ecoData');
@@ -42,6 +42,15 @@ function fixtureAggregates({ family = 'some-other-family', bands = DECK_BANDS } 
     family: (slug) => (slug === family ? data : null),
   };
 }
+
+test('positionReader: any counted position, scored for the side to move', () => {
+  const look = positionReader(fixtureAggregates());
+  const { total, moves } = look('1600-1800', LINE);
+  assert.equal(total, 1625);
+  assert.deepEqual(moves.map((m) => m.san), ['Bc5', 'Nf6', 'a6']);
+  assert.ok(Math.abs(moves[0].score - 0.475) < 1e-9, 'Black won 450 and drew 50 of 1000');
+  assert.deepEqual(look('1600-1800', ['a2a3']).moves, []);
+});
 
 test('buildDeckForBand: the opening\'s own moves first, then the best-supported answer to each common reply', () => {
   const cards = buildDeckForBand({ aggregates: fixtureAggregates(), opening: OPENING, band: '1600-1800' });
