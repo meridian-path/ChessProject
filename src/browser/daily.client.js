@@ -15,6 +15,9 @@ const { createMoveBoard, wait } = require('./moveBoard');
 const { reducedMotion } = require('./playLine');
 
 const STORE = 'rb.daily.v1';
+// A streak this long is worth a word about keeping it, and again every so often.
+const KEEP_FROM = 3;
+const KEEP_EVERY = 10;
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -196,6 +199,7 @@ function start(root, questions, { day, today, vs, jumped, openDay }) {
       total,
       el('p', { className: 'subtitle' }, `${friend}${late ? `That was ${dateOfDay(day)}.` : `Your streak is ${record.streak}.${record.best > record.streak ? ` Your best is ${record.best}.` : ''} Five new ones tomorrow.`}`),
       el('div', { className: 'action-row' }, share, more),
+      ...(!late && record.streak >= KEEP_FROM && record.streak % KEEP_EVERY === KEEP_FROM ? [el('p', {}, 'Your streak only lives in this browser. ', el('a', { href: '/keep.html' }, 'Keep a copy'), ' so you can’t lose it.')] : []),
       el('ul', { className: 'daily-review' }, ...review)
     );
     if (moveFocus) {

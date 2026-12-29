@@ -167,7 +167,7 @@ ${renderDocumentHead({
 
       <h2>Where the moves come from</h2>
       <p>I counted the blitz games in a sample of 1.8 million that people played on Lichess on November 1, 2026. The other side plays the most common replies. Your answer is the move that scored best out of the ones people play often, and if another common move does just as well, that counts too.</p>
-      <p>You see a position again the next day if you missed it. If you knew it, the wait gets longer each time. All of this is only saved in this browser. <span id="practice-clear"></span></p>
+      <p>You see a position again the next day if you missed it. If you knew it, the wait gets longer each time. All of this is only saved in this browser, so <a href="keep.html">keep a copy</a> if you&rsquo;d hate to lose it. <span id="practice-clear"></span></p>
       <div class="action-row"><a class="action-link" href="drill-reference.html">Read every line</a><a class="action-link" href="opening-principles-by-win-rate.html">Do the opening rules hold up?</a><a class="action-link" href="daily.html">Play the daily five</a></div>
     </div>
     <script type="application/json" id="practice-data">${JSON.stringify(data)}</script>

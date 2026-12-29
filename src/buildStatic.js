@@ -73,6 +73,7 @@ const { buildFamilyIndex } = require('./ecoFamilies');
 const { ECO_INDEX_FILE } = require('./renderEcoPages');
 const { buildEcoExplorerPage, REVERSE_LOOKUP_FILE, LINE_INDEX_FILE } = require('./buildEcoExplorer');
 const { withExplorerCache } = require('./explorerCache');
+const { KEEP_FILE, renderKeepPage } = require('./renderKeep');
 const { renderPrivacyPage, renderAboutPage, renderContactPage, render404Page, adsTxtContent, cloudflareHeadersContent } = require('./renderCompliance');
 const { renderSitemapXml, robotsTxtContent, OLD_REPERTOIRE_BANDS } = require('./sitemap');
 const { indexNowKeyFileName, indexNowKeyFileContent } = require('./indexNow');
@@ -440,6 +441,7 @@ const PAGE_SCRIPTS = {
   'visit.js': 'visit.client.js',
   'traps.js': 'traps.client.js',
   'trap-quiz.js': 'trapQuiz.client.js',
+  'keep.js': 'keep.client.js',
 };
 
 function buildPageScript(entry) {
@@ -950,6 +952,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(path.join(OUT_DIR, 'privacy.html'), renderPrivacyPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'about.html'), renderAboutPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'contact.html'), renderContactPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, KEEP_FILE), renderKeepPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'ads.txt'), adsTxtContent(), 'utf8');
 
   // /methodology.html (spec WS-3.3 section 3.5): the public page documenting
@@ -1058,6 +1061,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     'privacy.html',
     'about.html',
     'contact.html',
+    KEEP_FILE,
     'methodology.html',
     '404.html',
     drillFile, // DRILL_HUB_FILE

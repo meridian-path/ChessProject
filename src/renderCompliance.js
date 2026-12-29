@@ -76,7 +76,7 @@ ${renderDocumentHead({ title, description, canonical, ads: false })}
       <li>your last opening report, with your username and the moves of the games it counted</li>
       <li>the rating and color you last picked, light or dark mode, and the date of your first visit</li>
     </ul>
-    <p>None of that is a cookie, and none of it is sent to me. Clearing your browser data deletes it. Safari may delete it by itself if you don&rsquo;t come back for a week or so, so export a repertoire you want to keep.</p>
+    <p>None of that is a cookie, and none of it is sent to me. Clearing your browser data deletes it. Safari may delete it by itself if you don&rsquo;t come back for a week or so. You can <a href="keep.html">keep a copy</a> as a link or a file. The copy is inside the link, so anyone you give it to can open it.</p>
 
     <h2>Other sites</h2>
     <p>The <a href="chess-opening-tier-list.html">tier list</a> and the opening pages have YouTube videos. Nothing loads from YouTube until you press play on one. After that YouTube knows about your visit and may set cookies, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google&rsquo;s privacy policy</a>.</p>
