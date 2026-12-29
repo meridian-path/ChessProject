@@ -463,16 +463,68 @@ test('fromPgn: a malformed/empty variation is skipped, not fatal to the whole im
   assert.equal(result.moveCount, 3);
 });
 
-test('fromPgn: a large number of top-level sibling variations is bounded and completes quickly (DoS discipline, security-standards.md)', () => {
-  let pgn = '1. e4 e5';
-  for (let i = 0; i < 500; i += 1) pgn += ' (1. d4 d5)';
-  pgn += ' 2. Nf3 *';
+test('fromPgn: brackets that make no sense are counted and skipped, however many there are, without holding up the page', () => {
+  // A bracket after 1...e5 stands in for 1...e5, so "1. d4" can't be read there.
   const start = Date.now();
-  const result = fromPgn(pgn);
-  const elapsedMs = Date.now() - start;
+  const result = fromPgn(`1. e4 e5${' (1. d4 d5)'.repeat(500)} 2. Nf3 *`);
   assert.equal(result.ok, true);
-  assert.ok(result.skippedVariations > 0); // over MAX_IMPORT_VARIATIONS, the excess is skipped rather than processed
-  assert.ok(elapsedMs < 5000, `expected under 5s, took ${elapsedMs}ms`);
+  assert.equal(result.moveCount, 3);
+  assert.equal(result.skippedVariations, 500);
+  assert.ok(Date.now() - start < 5000);
+});
+
+/** Every reply a few moves deep, with one answer to each: the shape of a big repertoire. */
+function bigRepertoire(side, { replies, plies }) {
+  const rep = createRepertoire({ name: 'The "big" one', side, band: '1600-1800' });
+  const add = (chess, path) => {
+    if (path.length === plies) return;
+    const mine = (path.length % 2 === 0) === (side === 'white');
+    // The last moves on the list include castling and captures, not only a3.
+    const moves = chess.moves({ verbose: true }).slice(mine ? -1 : -replies);
+    for (const m of moves) {
+      addMove(rep, path, m.lan);
+      chess.move(m.san);
+      add(chess, [...path, m.lan]);
+      chess.undo();
+    }
+  };
+  add(new Chess(), []);
+  return rep;
+}
+
+const inOrder = (node) => ({ uci: node.uci, children: node.children.map(inOrder).sort((a, b) => a.uci.localeCompare(b.uci)) });
+
+test('a saved PGN brings back a repertoire of hundreds of branches, with its name and side', () => {
+  for (const side of ['white', 'black']) {
+    const rep = bigRepertoire(side, { replies: 4, plies: 9 });
+    assert.ok(countNodes(rep.root) > 500);
+    const back = fromPgn(toPgn(rep));
+    assert.equal(back.ok, true);
+    assert.equal(back.skippedVariations, 0);
+    assert.equal(back.side, side);
+    assert.equal(back.name, 'The "big" one');
+    assert.deepEqual(inOrder(back.root), inOrder(rep.root));
+  }
+});
+
+test('fromPgn reads comments, glyphs and glued-on move numbers, and knows no name or side for someone else’s game', () => {
+  const back = fromPgn('[Event "Club night"]\n[White "Ann"]\n[Black "Bob"]\n\n1.e4! {best (they say)} e5 $1 (1...c5?! 2.Nf3 (2.c3 d5)) 2.Nf3 Nc6 3.Bc4 Nf6 4.O-O 1/2-1/2');
+  assert.equal(back.ok, true);
+  assert.equal(back.skippedVariations, 0);
+  assert.deepEqual([back.name, back.side], [null, null]);
+  const e4 = back.root.children[0];
+  assert.deepEqual(e4.children.map((c) => c.uci), ['e7e5', 'c7c5']);
+  assert.deepEqual(e4.children[1].children.map((c) => c.uci), ['g1f3', 'c2c3']);
+  let last = e4.children[0];
+  while (last.children.length > 0) [last] = last.children;
+  assert.equal(last.uci, 'e1g1');
+});
+
+test('fromPgn turns down a game from a set-up position, which the builder could never replay', () => {
+  const moves = '\n\n1. e4 *';
+  assert.match(fromPgn(`[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]${moves}`).message, /starts from a position someone set up/);
+  assert.equal(fromPgn(`[SetUp "1"]\n[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]${moves}`).ok, true);
+  assert.match(fromPgn('[Event "x"]\n\n*').message, /no moves/);
 });
 
 test('fromPgn refuses empty input with a friendly message, not a throw', () => {

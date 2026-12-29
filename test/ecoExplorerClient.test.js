@@ -52,6 +52,11 @@ function startServer() {
       res.end(result.lineIndexJson);
       return;
     }
+    if (url === `/${result.reverseLookupFile}`) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(result.reverseLookupJson);
+      return;
+    }
     if (url === `/${SITE_CSS_FILE}`) {
       res.writeHead(200, { 'Content-Type': 'text/css' });
       res.end(SITE_CSS_SHIPPED);
@@ -86,7 +91,7 @@ test('eco explorer search: openings are found however people spell them, and Bac
     await finds('1. e4 e5 2. Nf3', 'King');
     assert.match(await page.locator('#explorer-result-count').textContent(), /Showing 100 of [1-9]\d\d matches/);
     await page.locator('.explorer-result-name').nth(12).click();
-    await page.waitForFunction(() => { const r = document.getElementById('explorer-board-mount').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight / 2; });
+    await page.waitForFunction(() => { const r = document.getElementById('explorer-current-line').getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight / 2; });
     await page.goto('about:blank');
     await page.goBack();
     await page.locator('.explorer-result-name').first().waitFor();
@@ -148,6 +153,47 @@ test('eco explorer search: clicking a real search result mounts that line on the
     );
     const currentLine = await page.locator('#explorer-current-line').textContent();
     assert.match(currentLine, /Italian Game/);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('naming an opening: a pasted game, bare moves, a position and moves on the board all get their name', { timeout: 30000 }, async () => {
+  const server = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const problems = [];
+    page.on('pageerror', (err) => problems.push(err.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const box = page.locator('#explorer-search-input');
+    const named = (text) => page.waitForFunction((t) => document.getElementById('explorer-current-line').textContent.includes(t), text, { timeout: 8000 });
+    const note = () => page.locator('#explorer-identify-status').textContent();
+
+    // The end of a real game has no name, so the name comes from earlier in it.
+    await box.fill('[White "<img src=x>"]\n[Black "B"]\n[Result "0-1"]\n\n1. e4 {best by test} e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. h3 Bd7 9. a4 b4 10. a5 h6 0-1');
+    await named('Ruy Lopez');
+    assert.match(await note(), /Named by its first \d moves: 1\. e4 e5 2\. Nf3 Nc6 3\. Bb5/);
+    assert.equal(await page.locator('img').count(), 0, 'a player name is never markup');
+    assert.equal(await page.locator('#explorer-identify-status a').first().getAttribute('href'), 'ruy-lopez.html');
+    assert.equal(await page.evaluate(() => location.hash), '', 'a whole game stays out of the address');
+
+    await box.fill('e4, c5, Nf3, d6, d4, cxd4, Nxd4, Nf6, Nc3, a6');
+    await named('Najdorf');
+    await box.fill('rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
+    await named('Caro-Kann');
+    await box.fill('rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR');
+    await named('French');
+
+    await box.fill('1. e4 e5 2. Nf7');
+    await page.waitForFunction(() => /valid PGN/.test(document.getElementById('explorer-result-count').textContent));
+    await box.fill('');
+    await page.reload();
+    await page.locator('#explorer-board-mount rect.square[data-square="d2"]').click();
+    await page.locator('#explorer-board-mount rect.square[data-square="d4"]').click();
+    await named('Queen');
+    assert.deepEqual(problems, []);
   } finally {
     await browser.close();
     server.close();

@@ -1,445 +1,292 @@
 'use strict';
 
 /**
- * /repertoire-builder.html -- the Repertoire Builder v1 (spec section 3.1).
- * This file's whole reason to exist as its own module is unchanged from the
- * placeholder it replaces (see git history / WS-1 spec section 6.2): src/
- * buildStatic.js requires `renderRepertoireBuilderPage` and reads
- * `IS_PLACEHOLDER` from HERE -- neither buildStatic.js nor src/render.js
- * change as part of this task.
- *
- * This module is NEVER bundled into the browser (same discipline
- * src/renderContent.js/src/boardSvg.js document for themselves) -- it may
- * freely require() render.js, site.js, structuredData.js, boardSvg.js, and
- * (read-only, build-time) fs. The interactive client is entirely
- * src/browser/repertoireBuilder.client.js; this file only emits the
- * server-rendered shell that client mounts into.
- *
- * NO-JS INVARIANT (this site's standing rule -- see the old drill page's own
- * header comment for the precedent): a crawler or a visitor with JS
- * disabled must see a complete, honest description of the tool, never a
- * blank app div. Since the actual repertoire-building loop genuinely
- * requires script (live band data, a stateful tree, localStorage), the
- * real-content half of that promise here is a substantive "how this works"
- * section citing the site's own committed band-shard manifest (real
- * position counts, real retrieval date -- Non-Negotiable 1: no number
- * without a sample size, source, and date) plus a `<noscript>` notice next
- * to every interactive mount point.
+ * repertoire-builder.html: a board you can play on at once, what people at your
+ * rating play in each position, and the repertoire you're making from it. This
+ * file writes the page; src/browser/repertoireBuilder.client.js runs it.
+ * Without scripts you get the starting position, what the tool does and where
+ * its numbers come from.
  */
 
-const { DEFAULT_BAND, bandLabel } = require('./ratingBands');
 const fs = require('fs');
 const path = require('path');
+const { DEFAULT_BAND, RATING_BAND_KEYS, bandLabel } = require('./ratingBands');
 const { escapeHtml, renderDocumentHead, renderHeader, renderFooter } = require('./render');
-const { SITE_NAME, absoluteUrl, pageTitle, longDate } = require('./site');
+const { absoluteUrl, pageTitle, longDate } = require('./site');
 const { breadcrumbJsonLd, jsonLdScript } = require('./structuredData');
-const { spriteDefsHtml } = require('./boardSvg');
-const { RATING_BANDS } = require('./processRepertoire');
+const { spriteDefsHtml, renderBoardDiagram, pieceAttributionHtml } = require('./boardSvg');
+const { applyUciMoves, START_BOARD } = require('./chessPosition');
+const { SWITCH_CSS } = require('./ratingSwitch');
+const { OPENINGS } = require('./openings');
 
 const IS_PLACEHOLDER = false;
 
 const CANONICAL_FILE = 'repertoire-builder.html';
 
-/**
- * Reads the committed band-shard manifest (data/rep/manifest.json --
- * scripts/buildBandShards.js's output, W0 spec section 2.1) for the real
- * numbers this page's no-JS copy cites. Read-only, build-time only; this
- * module never writes here. Falls back to a null summary (copy below
- * degrades to a still-true, just less specific sentence) rather than
- * failing the build if the manifest is ever absent from a given checkout --
- * a defensive fallback, not an expected state on the real committed repo.
- */
+/** What data/rep holds, for the sentence on where the numbers come from. Null if it isn't there. */
 function readManifestSummary() {
-  const manifestPath = path.join(__dirname, '..', 'data', 'rep', 'manifest.json');
   try {
-    const raw = fs.readFileSync(manifestPath, 'utf8');
-    const manifest = JSON.parse(raw);
-    const totalPositions = (manifest.bands || []).reduce((sum, b) => sum + (b.positions || 0), 0);
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'rep', 'manifest.json'), 'utf8'));
     return {
-      totalPositions,
-      bandCount: (manifest.bands || []).length,
+      positions: manifest.bands.reduce((sum, b) => sum + (b.positions || 0), 0),
+      ratings: manifest.bands.length,
       retrieved: manifest.retrieved,
-      pool: manifest.pool,
     };
   } catch (err) {
     return null;
   }
 }
 
-/**
- * The rating-band choices this page offers at repertoire creation --
- * RATING_BANDS' own keys, in that module's own order, so this page and the
- * repertoire explorer (src/buildStatic.js's bandPickerHtml) never drift
- * into offering a different band set. Pool is fixed to 'blitz' here (not
- * offered as a choice): the committed shard crawl (data/rep/manifest.json)
- * only covers the blitz pool today -- offering bullet/rapid_classical
- * picker options with no data behind them would be exactly the "locked
- * content that pretends to exist" Non-Negotiable 4 forbids. Widening the
- * picker is a data-availability change (a future crawl), not a UI change.
- */
-const BAND_CHOICES = Object.keys(RATING_BANDS);
-const FIXED_POOL = 'blitz';
-
-/**
- * Reused, minimal design system additions this page needs -- zero new
- * design tokens (design-standards.md), every value below a `var(--...)`
- * reference. Emitted via renderDocumentHead's `extraCss` param (the same
- * mechanism the old drill page already uses) so no other page's <head>
- * changes by one byte.
- */
 const BUILDER_CSS = `
-  .rb-create-panel, .rb-saved-panel { margin: var(--space-6) 0; }
-  .rb-saved-panel { border-top: 2px solid var(--color-text); padding-top: var(--space-4); }
-  .rb-create-panel h2, .rb-saved-panel h2 { margin-top: 0; }
-  .rb-field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); max-width: 40ch; }
-  .rb-field label { font-weight: var(--weight-bold); font-size: var(--text-sm); }
-  .rb-field input[type="text"] {
-    font: inherit; padding: var(--space-2) var(--space-3);
-    border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-bg); color: var(--color-text);
-  }
-  .rb-radio-group { display: flex; gap: var(--space-4); }
-  .rb-radio-group label { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); }
-  fieldset.rb-fieldset { border: none; padding: 0; margin: 0 0 var(--space-4); }
-  fieldset.rb-fieldset legend { font-weight: var(--weight-bold); font-size: var(--text-sm); padding: 0 0 var(--space-2); }
+${SWITCH_CSS}
+.switch { --sheet: var(--color-bg); --on-sheet: var(--color-text); }
+html:not(.js) .rb-controls, html:not(.js) .rb-side, html:not(.js) .rb-board-buttons, html:not(.js) .rb-below, #rb-workspace [hidden] { display: none; }
+main > .rb-head.sheet { padding-block: var(--space-4) var(--space-5); }
+main .rb-head .subtitle { margin-top: var(--space-2); }
+main > #rb-workspace { margin-top: 0; }
+.rb-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); align-items: end; margin: var(--space-4) 0; }
+.rb-controls .switch button { min-height: 41px; }
+.rb-control { display: grid; gap: 2px; font: var(--type-label); }
+.rb-control select, .rb-control input[type="text"], .rb-load textarea, .rb-load select {
+  min-height: 44px; font: inherit; font-size: 1rem; padding: 0 var(--space-3); border: 1.5px solid var(--color-text);
+  border-radius: 0; background: var(--color-bg); color: var(--color-text); max-width: 100%;
+}
+.rb-notice { margin: 0 0 var(--space-4); padding: var(--space-3) 0; border-block: 2px solid var(--color-text); }
+.rb-notice p { margin: 0 0 var(--space-2); }
+.rb-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rb-button {
+  min-height: 44px; padding: 0 var(--space-3); border: 1.5px solid var(--color-text); border-radius: 0; background: none; color: inherit;
+  font: var(--weight-medium) var(--text-sm)/1.2 var(--font-sans); cursor: pointer;
+}
+.rb-button:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
+.rb-button:disabled { opacity: 0.4; box-shadow: none; cursor: default; }
+.rb-link { min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 
-  .rb-band-choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); max-width: 40ch; }
-  @media (min-width: 480px) { .rb-band-choice-grid { grid-template-columns: repeat(3, 1fr); } }
-  .rb-band-choice {
-    min-height: 44px; font: inherit; padding: var(--space-2) var(--space-3);
-    border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-surface); cursor: pointer; text-align: center;
-    white-space: nowrap;
-  }
-  .rb-band-choice[aria-pressed="true"] {
-    background: var(--color-text); border-color: var(--color-text); color: var(--color-bg);
-  }
+.rb-board-col { min-width: 0; }
+.rb-board-col .board, #rb-board { width: 100%; }
+#rb-board { aspect-ratio: 1; }
+.rb-board-buttons { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: var(--space-2); }
+.rb-board-buttons .rb-button { padding: 0 var(--space-1); margin-left: -1.5px; }
+.rb-board-buttons .rb-button:first-child { margin-left: 0; }
+.rb-note { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
+.rb-note:empty { display: none; }
+.rb-note[data-state="error"], .rb-saved[data-state="error"] { color: var(--color-loss-text); font-weight: var(--weight-bold); }
 
-  .btn-primary {
-    min-height: 44px; font: inherit; font-weight: var(--weight-bold); text-decoration: none;
-    padding: var(--space-3) var(--space-5); border: none; border-radius: var(--radius-md);
-    background: var(--color-text); color: var(--color-bg); cursor: pointer;
-  }
-  .btn-secondary {
-    min-height: 44px; font: inherit; padding: var(--space-2) var(--space-4);
-    border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-surface); color: var(--color-text); cursor: pointer;
-  }
-  .btn-secondary:hover, .btn-primary:hover { filter: brightness(0.96); }
+.rb-where { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; }
+.rb-name { margin: 0; font-weight: var(--weight-bold); }
+.rb-line { font-size: var(--text-sm); }
+.rb-line button { min-width: 24px; min-height: 28px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rb-line button:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.rb-line button[aria-current] { font-weight: var(--weight-bold); }
+.rb-num { color: var(--color-muted); font-weight: var(--weight-regular); }
+.rb-starters { margin: 0 0 var(--space-4); }
+.rb-starters p { margin: 0 0 var(--space-2); }
+.rb-starters .rb-button { display: inline-flex; align-items: center; text-decoration: none; }
+.rb-side h2, .rb-tree-panel h2, .rb-below h2 { margin: 0; font: var(--type-section); }
+.rb-side #rb-turn { margin-top: var(--space-2); }
+.rb-about { margin: var(--space-1) 0 var(--space-2); }
+.rb-about p { margin: 0; }
+.rb-about strong { white-space: nowrap; }
 
-  .rb-saved-items { list-style: none; padding: 0; margin: 0 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
-  .rb-saved-item {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
-    border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
-  }
-  .rb-saved-item-meta { color: var(--color-muted); font-size: var(--text-xs); }
-  .rb-saved-item-actions { display: flex; gap: var(--space-2); }
+.rb-moves { min-width: 0; font-size: 1rem; }
+.rb-moves th { font-size: var(--text-xs); vertical-align: bottom; white-space: nowrap; }
+.rb-moves :is(th, td) { padding: var(--space-1) var(--space-2); }
+.rb-moves :is(th, td):first-child { padding-left: 0; }
+.rb-moves tbody tr { cursor: pointer; }
+/* A finger leaves the row it tapped looking picked, and by then it's another move's row. */
+@media (hover: none) { .rb-moves tbody tr:not(.is-yours):hover td { background: none; } }
+@media (hover: hover) { .rb-move:not([aria-current]):hover { background: var(--color-hover); } }
+.rb-moves tbody tr.is-yours { box-shadow: inset 4px 0 0 var(--color-text); }
+.rb-moves tbody tr.is-yours td:first-child { padding-left: var(--space-3); }
+.rb-moves tbody + tbody { border-top: 2px solid var(--color-text); }
+.rb-moves .rb-pick { min-width: 44px; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: var(--weight-bold) 1.125rem/1 var(--font-sans); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; cursor: pointer; }
+.rb-moves small { display: block; color: var(--color-muted); font-size: var(--text-xs); line-height: 1.2; }
+.rb-tag { display: inline-block; padding: 3px 6px; background: var(--color-text); color: var(--color-bg); font: var(--weight-bold) var(--text-xs)/1 var(--font-sans); white-space: nowrap; }
+.rb-tag--yours { background: none; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
+.rb-source { margin: var(--space-2) 0 0; color: var(--color-muted); font-size: var(--text-xs); }
+#rb-moves[inert] { opacity: 0.5; }
 
-  .rb-workspace-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-  .rb-workspace-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .rb-saved-note { min-height: 1.4em; font-size: var(--text-sm); color: var(--color-muted); }
-  .rb-saved-note[data-state="saved"] { color: var(--color-win-text); }
-  .rb-saved-note[data-state="error"] { color: var(--color-loss-text); }
-
-  .rb-segmented { display: flex; gap: var(--space-2); margin: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
-  .rb-segmented button {
-    min-height: 44px; font: inherit; font-weight: var(--weight-bold); padding: var(--space-2) var(--space-4);
-    border: none; border-bottom: 3px solid transparent; background: none; color: var(--color-muted); cursor: pointer;
-  }
-  .rb-segmented button[aria-selected="true"] { color: var(--color-text); border-bottom-color: var(--color-accent-dark); }
-  @media (min-width: 768px) { .rb-segmented { display: none; } }
-
-  .rb-layout { display: block; }
-  @media (min-width: 1024px) {
-    .rb-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 420px) 1fr;
-      grid-template-areas: "board band" "tree tree";
-      gap: var(--space-6);
-      align-items: start;
-    }
-    .rb-board-col { grid-area: board; }
-    .rb-band-col { grid-area: band; }
-    .rb-tree-col { grid-area: tree; margin-top: var(--space-6); }
-  }
-
-  .rb-band-col.rb-panel-hidden, .rb-tree-col.rb-panel-hidden { display: none; }
-  @media (min-width: 768px) {
-    .rb-band-col.rb-panel-hidden, .rb-tree-col.rb-panel-hidden { display: block; }
-  }
-
-  .rb-board-wrapper { width: 100%; max-width: 420px; margin: 0 auto var(--space-3); }
-  .rb-board-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-  .rb-move-path { min-height: 1.4em; }
-  .rb-crumb-link {
-    font: inherit; font-size: var(--text-xs); color: var(--color-muted); background: none; border: none;
-    padding: 0; text-decoration: underline; cursor: pointer; min-height: 24px;
-  }
-  .rb-crumb-link:hover { color: var(--color-accent-dark); }
-
-  table.rb-band-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-  table.rb-band-table th, table.rb-band-table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
-  table.rb-band-table th.num, table.rb-band-table td.num { text-align: right; }
-  table.rb-band-table tr.rb-band-row--yours { background: var(--color-win-bg); }
-  .rb-play-btn {
-    min-height: 44px; min-width: 44px; font: inherit; font-size: var(--text-xs); font-weight: var(--weight-bold);
-    padding: var(--space-2) var(--space-3); border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-surface); cursor: pointer;
-  }
-  .rb-play-btn[aria-pressed="true"] { background: var(--color-text); border-color: var(--color-text); color: var(--color-bg); }
-
-  @media (max-width: 600px) {
-    table.rb-band-table { min-width: 0; }
-    table.rb-band-table :is(th, td) { padding-inline: var(--space-1); }
-    table.rb-band-table :is(.ci, .rb-wide, .rb-games) { display: none; }
-  }
-  .rb-rating { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; margin: 0 0 var(--space-3); }
-  .rb-start-from { font-weight: var(--weight-bold); }
-
-  .rb-out-of-book { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); }
-  .rb-out-of-book h4 { margin-top: 0; }
-
-  ul.rb-tree, ul.rb-tree ul { list-style: none; margin: 0; padding-left: var(--space-5); border-left: 2px solid var(--color-border); }
-  ul.rb-tree { padding-left: 0; border-left: none; }
-  ul.rb-tree li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
-  ul.rb-tree li > ul.rb-tree { flex-basis: 100%; margin-top: var(--space-2); }
-  .rb-tree-node-row {
-    display: inline-flex; align-items: center; gap: var(--space-2);
-    background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-    padding: var(--space-2) var(--space-3); cursor: pointer; font: inherit;
-  }
-  .rb-tree-node-row[aria-current="true"] {
-    border-color: var(--color-accent-dark); outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);
-  }
-  .rb-tree-delete {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-height: 40px; min-width: 40px; padding: 0 var(--space-1);
-    border: none; background: none; color: var(--color-muted); cursor: pointer;
-    font: inherit; font-size: var(--text-base); line-height: 1;
-  }
-  .rb-tree-delete:hover { color: var(--color-loss-text); }
-
-  .rb-provenance { color: inherit; font-size: var(--text-xs); margin: var(--space-3) 0; }
-  .rb-empty-note { color: var(--color-muted); }
-
-  .rb-import-toggle-wrapper { margin: var(--space-4) 0; }
-  .rb-import-panel {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-5);
-    margin: var(--space-4) 0 var(--space-6);
-    background: var(--color-surface);
-  }
-  .rb-import-panel h2, .rb-import-panel h3 { margin-top: 0; }
-  .rb-import-panel textarea {
-    font: inherit; font-size: var(--text-sm);
-    padding: var(--space-2) var(--space-3); width: 100%; box-sizing: border-box;
-    border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-bg); color: var(--color-text); resize: vertical;
-  }
-  .rb-import-panel input[type="file"] { font: inherit; }
-  .rb-import-confirm { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
-  .rb-import-confirm select {
-    font: inherit; min-height: 44px; padding: var(--space-2) var(--space-3);
-    border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
-    background: var(--color-bg); color: var(--color-text); max-width: 40ch;
-  }
+.rb-tree-head { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); align-items: center; justify-content: space-between; }
+.rb-saved { margin: var(--space-1) 0 0; color: var(--color-muted); font-size: var(--text-sm); }
+.rb-tree { margin: var(--space-3) 0 0; }
+.rb-tree, .rb-tree ul { list-style: none; padding: 0; }
+.rb-tree ul { margin: 0; padding-left: var(--space-4); border-left: 1px solid var(--color-border-strong); }
+main .rb-tree li { max-width: none; margin: 0; }
+.rb-move { min-height: 32px; padding: 2px 5px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rb-move[aria-current="true"] { background: var(--color-text); color: var(--color-bg); }
+.rb-move[aria-current="true"] .rb-num { color: inherit; }
+.rb-todo { color: var(--color-muted); font-size: var(--text-sm); font-style: italic; }
+.rb-below { display: grid; gap: var(--space-6) var(--space-8); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 2px solid var(--color-text); }
+.rb-below p { margin: var(--space-2) 0 var(--space-3); }
+.rb-load { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.rb-load textarea { width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); }
+.rb-load fieldset { margin: 0; padding: 0; border: 0; }
+.rb-load legend { padding: 0; font: var(--type-label); }
+.rb-load fieldset label { display: inline-flex; gap: var(--space-2); align-items: center; min-height: 44px; margin-right: var(--space-5); }
+.rb-load p { margin: 0; }
+@media (min-width: 768px) {
+  .rb-layout { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: var(--space-5) var(--space-7); align-items: start; }
+  .rb-tree-panel { grid-column: 1 / -1; padding-top: var(--space-4); border-top: 2px solid var(--color-text); }
+  .rb-below { grid-template-columns: 1fr 1fr; }
+}
+/* On a phone the board stays put while the moves scroll under it, and it's
+   small enough to leave room for them. */
+@media (max-width: 767px) {
+  .rb-controls { justify-content: space-between; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
+  .rb-controls .switch { width: auto; }
+  .rb-controls .switch button { padding: 0 var(--space-3); }
+  .rb-control--pick { width: 100%; }
+  .rb-control--pick select { width: 100%; }
+  .rb-side { padding-top: var(--space-1); }
+  .rb-side h2 { font: var(--type-subsection); }
+  .rb-about { font-size: var(--text-sm); }
+  .rb-tree-panel { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 2px solid var(--color-text); }
+  #rb-board { width: min(100%, 44svh); margin-inline: auto; }
+}
+@media (max-width: 350px) { .rb-moves th { white-space: normal; } .rb-moves :is(th, td) { padding-inline: var(--space-1); } }
+@media (max-width: 767px) and (min-height: 560px) {
+  .rb-board-col { position: sticky; top: 0; z-index: 2; margin-inline: calc(-1 * var(--gutter)); padding: var(--space-1) var(--gutter); background: var(--color-bg); }
+}
 `;
+
+/** A link to this page with an opening's moves in it, the same kind other pages use. */
+function starterLink({ name, side, line }) {
+  return `<a class="rb-button" data-side="${side}" href="#moves=${line.map((p) => p.uci).join(',')}&amp;color=${side}&amp;name=${encodeURIComponent(name)}">${escapeHtml(name)}</a>`;
+}
 
 /**
  * @param {{nav: object, legalLinks: object}} opts
  * @returns {string} the full document.
  */
 function renderRepertoireBuilderPage({ nav, legalLinks }) {
-  // Base title kept under buildContent.js's assertPageMetadata 70-char cap
-  // once site.js's pageTitle() suffix (" | Repertoire Builder", 21 chars) is
-  // added -- the spec's own longer phrasing ("Chess Repertoire Builder:
-  // build and export your opening repertoire") is 87 chars combined, over
-  // the hard build-failing cap; shortened here while keeping the same verb
-  // and object the spec asked for.
   const title = pageTitle('Build and export your opening repertoire');
   const description = 'Build a chess opening repertoire move by move. See what players at your rating play in each position and how it scores, then export it as a PGN. Free, with no account.';
   const canonical = absoluteUrl(CANONICAL_FILE);
-  const manifest = readManifestSummary();
+  const jsonLd = [
+    breadcrumbJsonLd([{ label: 'Home', href: nav.home }, { label: 'Repertoire builder' }]),
+    jsonLdScript({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Repertoire Builder',
+      applicationCategory: 'GameApplication',
+      operatingSystem: 'Any (web browser)',
+      url: canonical,
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    }),
+  ].join('\n  ');
 
-  const breadcrumbItems = [
-    { label: 'Home', href: nav.home },
-    { label: 'Repertoire builder' },
-  ];
-  const softwareApplicationJsonLd = jsonLdScript({
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Repertoire Builder',
-    applicationCategory: 'GameApplication',
-    operatingSystem: 'Any (web browser)',
-    url: canonical,
-    isAccessibleForFree: true,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  });
-  const jsonLd = [breadcrumbJsonLd(breadcrumbItems), softwareApplicationJsonLd].join('\n  ');
-
-  const bandChoiceButtons = BAND_CHOICES
-    .map((band) => `<button type="button" class="rb-band-choice" data-band="${escapeHtml(band)}" aria-pressed="${band === DEFAULT_BAND}">${escapeHtml(bandLabel(band))}</button>`)
-    .join('\n          ');
-
-  const manifestSentence = manifest && manifest.totalPositions > 0
-    ? `Covers ${manifest.totalPositions.toLocaleString()} positions across ${manifest.bandCount} rating levels, from Lichess ${escapeHtml(manifest.pool)} games counted on ${longDate(manifest.retrieved)}.`
-    : 'The numbers come from Lichess games, split by rating.';
+  const ratings = RATING_BAND_KEYS
+    .map((band) => `<option value="${escapeHtml(band)}"${band === DEFAULT_BAND ? ' selected' : ''}>${escapeHtml(bandLabel(band))}</option>`)
+    .join('');
+  const data = readManifestSummary();
+  const source = data
+    ? `They come from blitz games on Lichess, counted on ${longDate(data.retrieved)}: ${data.positions.toLocaleString('en-US')} positions over ${data.ratings} ratings, up to move 8.`
+    : 'They come from blitz games on Lichess, split by rating.';
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: BUILDER_CSS })}
+${renderDocumentHead({ ads: false, title, description, canonical, ogType: 'website', jsonLd, extraCss: BUILDER_CSS })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'builder', { sheet: 'canary' })}
   ${spriteDefsHtml()}
   <main id="main-content">
-    <section class="sheet sheet--canary">
-    <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li aria-current="page">Repertoire builder</li></ol></nav>
-    <h1 class="page-title">Repertoire builder</h1>
-    <p class="subtitle">Play an opening on the board. At each move you&rsquo;ll see what other players at your rating choose and how it scores. Save the moves you want and export them as a PGN.</p>
-    <p class="rb-provenance">${manifestSentence}</p>
+    <section class="sheet sheet--canary rb-head">
+      <h1 class="page-title">Repertoire builder</h1>
+      <p class="subtitle">Play a first move and see how people at your rating answer it.</p>
     </section>
 
-    <noscript>
-      <p class="rb-empty-note">You need JavaScript to build a repertoire. Everything you make stays in this browser.</p>
-    </noscript>
-
-    <section id="rb-library" aria-label="Your repertoires">
-      <div class="rb-create-panel" id="rb-create-panel">
-        <h2>Start a new repertoire</h2>
-        <p class="rb-start-from" id="rb-start-from" hidden></p>
-        <form id="rb-create-form">
-          <div class="rb-field">
-            <label for="rb-name-input">Name</label>
-            <input type="text" id="rb-name-input" maxlength="80" placeholder="e.g. My Italian Game" autocomplete="off">
-          </div>
-          <fieldset class="rb-fieldset">
-            <legend>Play as</legend>
-            <div class="rb-radio-group">
-              <label><input type="radio" name="rb-side" value="white" checked> White</label>
-              <label><input type="radio" name="rb-side" value="black"> Black</label>
-            </div>
-          </fieldset>
-          <fieldset class="rb-fieldset">
-            <legend>Rating</legend>
-            <div class="rb-band-choice-grid" role="group" aria-label="Rating" id="rb-band-choice-group">
-          ${bandChoiceButtons}
-            </div>
-          </fieldset>
-          <button type="submit" class="btn-primary">Create repertoire</button>
-          <button type="button" class="btn-secondary" id="rb-create-cancel" hidden>Cancel</button>
-        </form>
-      </div>
-
-      <div class="rb-saved-panel" id="rb-saved-panel" hidden>
-        <h2>Your saved repertoires</h2>
-        <ul class="rb-saved-items" id="rb-saved-items"></ul>
-        <button type="button" class="btn-secondary" id="rb-new-btn">Start another repertoire</button>
-      </div>
-
-      <div class="rb-import-toggle-wrapper">
-        <button type="button" class="btn-secondary" id="rb-import-toggle-btn" aria-expanded="false" aria-controls="rb-import-panel">Import a repertoire</button>
-      </div>
-
-      <div class="rb-import-panel" id="rb-import-panel" hidden>
-        <h2>Import a repertoire</h2>
-        <p class="rb-empty-note">You can import a .pgn file, with variations. Paste the text or choose a file, and it will be read in your browser without being uploaded.</p>
-        <div class="rb-field">
-          <label for="rb-import-file">Choose a file (.pgn or .json)</label>
-          <input type="file" id="rb-import-file" accept=".pgn,.json,application/json,text/plain">
+    <section id="rb-workspace" aria-label="Your repertoire">
+      <noscript><p>You need JavaScript to build a repertoire here.</p></noscript>
+      <div class="rb-controls">
+        <div class="rb-control"><span id="rb-side-label">You play</span>
+          <div class="switch" id="rb-side-switch" role="group" aria-labelledby="rb-side-label"><button type="button" data-side="white" aria-pressed="true">White</button><button type="button" data-side="black" aria-pressed="false">Black</button></div>
         </div>
-        <div class="rb-field">
-          <label for="rb-import-paste">Or paste PGN text</label>
-          <textarea id="rb-import-paste" rows="6" placeholder="[Event &quot;My repertoire&quot;]&#10;&#10;1. e4 e5 2. Nf3 ..."></textarea>
-        </div>
-        <button type="button" class="btn-primary" id="rb-import-parse-btn">Read import</button>
-        <p class="rb-saved-note" id="rb-import-status" role="status" aria-live="polite"></p>
-
-        <div class="rb-import-confirm" id="rb-import-confirm" hidden>
-          <h3>Ready to import</h3>
-          <p id="rb-import-summary"></p>
-          <div class="rb-field">
-            <label for="rb-import-name-input">Name (only used if creating a new repertoire)</label>
-            <input type="text" id="rb-import-name-input" maxlength="80" autocomplete="off">
-          </div>
-          <fieldset class="rb-fieldset" id="rb-import-side-fieldset">
-            <legend>Side</legend>
-            <div class="rb-radio-group">
-              <label><input type="radio" name="rb-import-side" value="white" checked> White</label>
-              <label><input type="radio" name="rb-import-side" value="black"> Black</label>
-            </div>
-          </fieldset>
-          <fieldset class="rb-fieldset" id="rb-import-band-fieldset">
-            <legend>Rating (only used for a new repertoire)</legend>
-            <div class="rb-band-choice-grid" role="group" aria-label="Rating" id="rb-import-band-choice-group">
-          ${bandChoiceButtons}
-            </div>
-          </fieldset>
-          <div class="rb-field">
-            <label for="rb-import-target-select">Add to</label>
-            <select id="rb-import-target-select">
-              <option value="__new__">A new repertoire</option>
-            </select>
-          </div>
-          <div class="rb-workspace-actions">
-            <button type="button" class="btn-primary" id="rb-import-confirm-btn">Import</button>
-            <button type="button" class="btn-secondary" id="rb-import-cancel-btn">Cancel</button>
-          </div>
-        </div>
+        <label class="rb-control">Rating<select id="rb-rating">${ratings}</select></label>
+        <label class="rb-control rb-control--pick" id="rb-picker" hidden>Repertoire<select id="rb-current"></select></label>
       </div>
-    </section>
+      <div class="rb-notice" id="rb-notice" role="status" hidden></div>
 
-    <section id="rb-workspace" hidden aria-label="Repertoire workspace">
-      <div class="rb-workspace-header">
-        <div>
-          <h2 id="rb-current-name">Your repertoire</h2>
-          <p class="rb-saved-note" id="rb-saved-note" role="status" aria-live="polite"></p>
-        </div>
-        <div class="rb-workspace-actions">
-          <a class="btn-primary" id="rb-practice-link" href="drill.html" hidden>Practice it</a>
-          <button type="button" class="btn-secondary" id="rb-export-btn">Export PGN</button>
-          <button type="button" class="btn-secondary" id="rb-rename-btn">Rename</button>
-          <button type="button" class="btn-secondary" id="rb-close-btn">Back to my repertoires</button>
-        </div>
-      </div>
-
-      <div class="rb-segmented" role="tablist" aria-label="View">
-        <button type="button" role="tab" id="rb-tab-band" aria-selected="true" data-panel="band">Replies</button>
-        <button type="button" role="tab" id="rb-tab-tree" aria-selected="false" data-panel="tree">My repertoire</button>
-      </div>
-
-      <div class="rb-layout">
+      <div class="rb-layout" id="rb-layout">
         <div class="rb-board-col">
-          <nav class="breadcrumb rb-move-path" id="rb-move-path" aria-label="Current line"><ol><li aria-current="page">Starting position</li></ol></nav>
-          <div class="rb-board-wrapper">
-            <div id="rb-board"></div>
+          <div id="rb-board">${renderBoardDiagram(applyUciMoves(START_BOARD, []), { label: 'The starting position' })}</div>
+          <div class="rb-board-buttons">
+            <button type="button" class="rb-button" id="rb-back-btn" disabled>Back</button>
+            <button type="button" class="rb-button" id="rb-reset-btn" disabled>Start</button>
+            <button type="button" class="rb-button" id="rb-undo-btn" disabled>Undo</button>
+            <button type="button" class="rb-button" id="rb-flip-btn">Flip</button>
           </div>
-          <div class="rb-board-controls">
-            <button type="button" class="btn-secondary" id="rb-back-btn" disabled>Back one move</button>
-            <button type="button" class="btn-secondary" id="rb-reset-btn">Back to start</button>
-            <button type="button" class="btn-secondary" id="rb-undo-btn" disabled>Undo last change</button>
-            <button type="button" class="btn-secondary" id="rb-flip-btn">Flip board</button>
-          </div>
+          <p class="rb-note" id="rb-note" role="status"></p>
         </div>
 
-        <div class="rb-band-col" id="rb-band-panel">
-          <h3>What people play here</h3>
-          <p class="rb-rating" id="rb-rating"></p>
-          <div id="rb-band-table-wrapper"><p class="rb-empty-note">Loading scores&hellip;</p></div>
+        <div class="rb-side">
+          <div class="rb-starters" id="rb-starters">
+            <p>Or start from an opening:</p>
+            <div class="rb-buttons">${OPENINGS.map(starterLink).join('')}</div>
+          </div>
+          <div class="rb-where" id="rb-where" hidden>
+            <p class="rb-name" id="rb-opening-name"></p>
+            <div class="rb-line" id="rb-line" role="group" aria-label="The moves so far"></div>
+          </div>
+          <h2 id="rb-turn">Your first move</h2>
+          <div class="rb-about" id="rb-about"><p>Pick the move you want to play.</p></div>
+          <div id="rb-moves"><p>Loading the moves&hellip;</p></div>
         </div>
 
-        <div class="rb-tree-col rb-panel-hidden" id="rb-tree-panel">
-          <div class="rb-workspace-header">
-            <h3>Your repertoire</h3>
-            <span class="rep-games" id="rb-node-count"></span>
+        <div class="rb-tree-panel" id="rb-tree-panel" hidden>
+          <div class="rb-tree-head">
+            <div>
+              <h2 id="rb-current-name">My repertoire</h2>
+              <p class="rb-saved" id="rb-saved" role="status"></p>
+            </div>
+            <a class="action-link action-link--primary" id="rb-practice-link" href="drill.html">Practice these moves</a>
           </div>
-          <ul class="rb-tree" id="rb-tree-root" role="tree" aria-label="Your repertoire moves"></ul>
+          <ul class="rb-tree" id="rb-tree" aria-label="Moves in this repertoire"></ul>
+          <button type="button" class="rb-link" id="rb-remove-btn" hidden></button>
         </div>
       </div>
+
+      <div class="rb-below">
+        <section>
+          <h2>Keep a copy</h2>
+          <p>Your repertoires stay in this browser. Nothing is sent to me, so I can&rsquo;t get them back for you. Safari deletes what a site has stored after about a week without a visit. Save a PGN, and you can load it back in here or open it in Lichess.</p>
+          <p><a href="keep.html">Move everything to another device</a></p>
+          <div class="rb-buttons">
+            <button type="button" class="rb-button" id="rb-export-btn" disabled>Save as PGN</button>
+            <button type="button" class="rb-button" id="rb-copy-btn" disabled>Copy the PGN</button>
+            <button type="button" class="rb-button" id="rb-load-btn" aria-expanded="false" aria-controls="rb-load">Load a PGN</button>
+          </div>
+          <div class="rb-load" id="rb-load" hidden>
+            <label class="rb-control">Paste it here, variations and all<textarea id="rb-load-text" rows="5" spellcheck="false"></textarea></label>
+            <label class="rb-control">Or choose a file<input type="file" id="rb-load-file" accept=".pgn,.json,application/json,text/plain"></label>
+            <div class="rb-buttons"><button type="button" class="rb-button" id="rb-load-read">Read it</button></div>
+            <p id="rb-load-status" class="rb-note" role="status"></p>
+            <div class="rb-load" id="rb-load-confirm" hidden>
+              <label class="rb-control">Put it in<select id="rb-load-into"></select></label>
+              <label class="rb-control" id="rb-load-name-row">Name<input type="text" id="rb-load-name" maxlength="80" autocomplete="off"></label>
+              <fieldset id="rb-load-side-row"><legend>You play</legend><label><input type="radio" name="rb-load-side" value="white" checked> White</label><label><input type="radio" name="rb-load-side" value="black"> Black</label></fieldset>
+              <div class="rb-buttons"><button type="button" class="rb-button" id="rb-load-confirm-btn">Load it</button><button type="button" class="rb-button" id="rb-load-cancel">Cancel</button></div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <h2>This repertoire</h2>
+          <p><label class="rb-control">Name<input type="text" id="rb-name-input" maxlength="80" autocomplete="off" value="My repertoire"></label></p>
+          <div class="rb-buttons">
+            <button type="button" class="rb-button" id="rb-new-btn">Start a new one</button>
+            <button type="button" class="rb-button" id="rb-delete-btn" disabled>Delete it</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section>
+      <h2>Where the numbers come from</h2>
+      <p>${source} Pick the rating closest to yours on Lichess, because the replies change a lot from one level to the next.</p>
     </section>
   </main>
-  ${renderFooter('Counted from games on <a href="https://lichess.org" rel="noopener noreferrer">Lichess</a>.', legalLinks)}
+  ${renderFooter(`Counted from games on <a href="https://lichess.org" rel="noopener noreferrer">Lichess</a>. ${pieceAttributionHtml()}`, legalLinks)}
 </div>
 <script src="repertoire-builder.js" defer></script>
 </body>

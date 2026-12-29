@@ -21,12 +21,15 @@ const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
 const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
+const { countTraps, countMissed } = require('./openingTraps');
+const { replyShares, reachText, reachTableHtml } = require('./openingReach');
+const { positionReader } = require('./buildDrillDecks');
+const { bestOpenings, withThe } = require('./winRates');
 const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
 const {
   buildOpeningModel,
   findCommonMistakes,
   opponentOf,
-  rankOpeningsByScore,
   aggregateMistakesAcrossOpenings,
   scoreRangeAcrossBands,
 } = require('./processOpenings');
@@ -45,7 +48,8 @@ const {
 const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
 const { atBand } = require('./ratingBands');
 const { buildRankedPages } = require('./rankedPages');
-const { BUILD_DATE, longDate } = require('./site');
+const { reportOpenings } = require('./reportOpenings');
+const { BUILD_DATE, longDate, setPlayedDates, gamesFromText } = require('./site');
 const { publishedDateFor } = require('./content/publishedDates');
 
 // Editorial guides (phase 2). Each module exports {meta, render(ctx)} -- see
@@ -75,7 +79,6 @@ const GUIDES = [
   require('./content/scandinavian-defense-at-club-level'),
   require('./content/how-to-build-your-opening-repertoire'),
   require('./content/opening-principles-by-win-rate'),
-  require('./content/opening-strategy-by-time-control'),
   require('./content/aggressive-vs-positional-openings'),
   require('./content/upgrade-your-repertoire-as-you-improve'),
   require('./content/rapid-chess-opening-prep'),
@@ -127,10 +130,10 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
   let response = null;
   for (let i = 0; i < line.length; i += 1) {
     const playSoFar = line.slice(0, i).map((p) => p.uci);
-    response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: movesPerRequest, familySlug, fetchImpl, dir: aggregatesDir });
+    response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: movesPerRequest, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir });
     let found = (response.moves || []).some((m) => m.uci === line[i].uci);
     if (!found) {
-      response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: 15, familySlug, fetchImpl, dir: aggregatesDir });
+      response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: 15, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir });
       found = (response.moves || []).some((m) => m.uci === line[i].uci);
     }
     if (!found) {
@@ -177,7 +180,7 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
   // change once WS-3 B2's live ingest lands, not a bug in this migration.
   const fullPlay = line.map((p) => p.uci);
   response = await fetchMoves({
-    play: fullPlay, band, ratings, speeds, moves: movesPerRequest, recentGames: 4, familySlug, fetchImpl, dir: aggregatesDir,
+    play: fullPlay, band, ratings, speeds, moves: movesPerRequest, recentGames: 4, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir,
   });
   return response;
 }
@@ -191,14 +194,12 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
 async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGREGATES_DIR }) {
   const defaultRatings = RATING_BANDS[DEFAULT_BAND];
   const bandResponses = {};
-  // Every one of the 10 configured openings is <= 5 plies (verified against
-  // src/openings.js), plus at most 1 more for the mistake-follow-up call
-  // below -- ply <= 6, always within root.json's own coverage. familySlug
-  // is still threaded through defensively (cheap, and correct if a future
-  // opening's line ever grows past ply 6), derived the SAME way
-  // src/ingest/familyLookup.js derives it at ingest time (slugifyFamilyName
-  // of the family name), so a lookup here can never disagree with which
-  // shard an ingest run actually filed a deeper position under.
+  // root.json only goes to ply 3, so longer lines, and the positions after
+  // each reply that the mistake check needs, come from a family shard. The
+  // name gives the likeliest one, derived the SAME way
+  // src/ingest/familyLookup.js derives it at ingest time. Some openings have
+  // no shard under their own name (the King's Gambit is filed as Accepted
+  // and Declined), so every call below also passes anyFamily.
   const familySlug = slugifyFamilyName(openingConfig.name);
 
   bandResponses[DEFAULT_BAND] = await fetchLineWithValidation({
@@ -231,7 +232,7 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
   for (const band of Object.keys(RATING_BANDS)) {
     if (band === DEFAULT_BAND) continue;
     bandResponses[band] = await fetchMoves({
-      play: fullPlay, band, ratings: RATING_BANDS[band], speeds: DEFAULT_SPEEDS, moves: 12, familySlug, fetchImpl, dir: aggregatesDir,
+      play: fullPlay, band, ratings: RATING_BANDS[band], speeds: DEFAULT_SPEEDS, moves: 12, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir,
     });
   }
 
@@ -255,6 +256,7 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
       speeds: DEFAULT_SPEEDS,
       moves: 8,
       familySlug,
+      anyFamily: true,
       fetchImpl,
       dir: aggregatesDir,
     });
@@ -263,12 +265,13 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
   return { bandResponses, mastersResponse, mistakeFollowUpResponse };
 }
 
-/** 3 sibling openings: same side first, then any others -- never padded with irrelevant pages (spec 1.8). */
+/** 3 sibling openings: the ones openings.js names, else same side first, then any others -- never padded with irrelevant pages (spec 1.8). */
 function pickRelated(openingConfig, allEntries) {
   const others = allEntries.filter((e) => e.openingConfig.slug !== openingConfig.slug);
+  const named = (openingConfig.related || []).map((slug) => others.find((e) => e.openingConfig.slug === slug)).filter(Boolean);
   const sameSide = others.filter((e) => e.openingConfig.side === openingConfig.side);
   const rest = others.filter((e) => e.openingConfig.side !== openingConfig.side);
-  return [...sameSide, ...rest].slice(0, 3);
+  return [...new Set([...named, ...sameSide, ...rest])].slice(0, 3);
 }
 
 function extractTitle(html) {
@@ -381,7 +384,9 @@ async function buildContentPages({
   // Reads `aggregatesDir` (this function's own param, so a test fixture
   // directory is honored the same way fetchOpeningData already honors it
   // below), not the hardcoded top-level AGGREGATES_DIR.
-  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
+  const aggregates = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }) : null;
+  const manifest = aggregates && aggregates.manifest;
+  setPlayedDates(manifest && manifest.observedGameDateRange);
 
   const entries = [];
   for (const openingConfig of OPENINGS) {
@@ -399,6 +404,13 @@ async function buildContentPages({
   // the canonical destination.
   const repertoireLinks = { white: repertoireFragmentUrl(DEFAULT_BAND, 'white'), black: repertoireFragmentUrl(DEFAULT_BAND, 'black') };
 
+  // The London and the King's Indian are setups. The line in our list is only
+  // the most common way in.
+  const LOOSE = ['london-system', 'kings-indian-defense'];
+  const reachOf = ({ slug, line, side }) => (aggregates
+    ? reachText({ line, side, shares: replyShares(aggregates, line, side), band: DEFAULT_BAND, loose: LOOSE.includes(slug) })
+    : '');
+
   const written = [];
   for (const entry of entries) {
     const related = pickRelated(entry.openingConfig, entries).map((r) => ({
@@ -407,7 +419,7 @@ async function buildContentPages({
     }));
     const drillFile = drillPages[entry.openingConfig.slug] || null;
     const variationPages = variationPagesForOpening(entry.openingConfig.name, familyIndex);
-    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, againstFile: drillPages[`vs-${entry.openingConfig.slug}`] || null, manifest, variationPages, bandTotals });
+    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, againstFile: drillPages[`vs-${entry.openingConfig.slug}`] || null, manifest, variationPages, bandTotals, reach: reachOf(entry.openingConfig) });
     const file = `${entry.openingConfig.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: entry.openingConfig.slug, title: extractTitle(html), description: extractDescription(html) });
@@ -416,7 +428,7 @@ async function buildContentPages({
   // The ranking, the tier list, the daily five and the head-to-heads, all
   // from one table of results (src/rankedPages.js).
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
-  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages });
+  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages, traps: aggregates ? countTraps(aggregates) : [], freePieces: aggregates ? countMissed(aggregates) : [], aggregates });
   for (const { file, html, slug } of ranked.pages) {
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug, title: extractTitle(html), description: extractDescription(html) });
@@ -431,18 +443,18 @@ async function buildContentPages({
   // extra Explorer requests, no hand-typed statistics (spec 1.6's "ground
   // this in actual research, not assumption", applied to the numbers
   // themselves, not just topic selection).
-  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir });
+  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir, winRates: ranked.winRates, drillPages, look: aggregates ? positionReader(aggregates) : null, aggregates });
   written.push(...guideWritten);
 
-  const guidesHubEntry = buildGuidesHubPage(guideSummaries, { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
+  const guidesHubEntry = buildGuidesHubPage([...guideSummaries, ...ranked.guides], { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   written.push(guidesHubEntry);
 
-  const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest });
+  const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest, winRates: ranked.winRates });
   written.push(faqEntry);
 
   assertPageMetadata(written);
 
-  return { written, entries, extraFiles: ranked.files.map((f) => f.file), winRates: ranked.winRates };
+  return { written, entries, extraFiles: ranked.files.map((f) => f.file), winRates: ranked.winRates, reportRows: reportOpenings({ winRates: ranked.winRates, aggregates, drillPages }) };
 }
 
 /**
@@ -453,17 +465,27 @@ async function buildContentPages({
  * circular require; renderContent.js doesn't depend on buildContent.js
  * either way, but the ctx-injection keeps the direction one-way and the
  * modules trivially testable with a hand-built ctx).
+ *
+ * `winRates` is openings.html's own table: a guide that names a best opening
+ * takes it from there (winRates.js's bestOpenings), never from `entries`.
+ * `look` reads any position in the counted games and is null without them.
  */
-function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR }) {
+function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR, winRates = null, drillPages = {}, look = null, aggregates = null }) {
   // Same real, build-time pool figure src/buildPack.js/renderPackPages.js
   // already disclose on the Repertoire Packs product -- so a guide that
   // discusses time controls can state which speed pool(s) this exact
   // build's own numbers came from, never a hand-typed guess (see
   // src/explorerSource.js's actualPoolSpeeds()/poolDisclosure() doc).
   const poolSpeeds = actualPoolSpeeds(aggregatesDir);
+  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
+  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null;
   const ctx = {
     entries,
-    rankOpeningsByScore,
+    winRates,
+    drillPages,
+    look,
+    reachTable: aggregates ? reachTableHtml(aggregates) : '',
+    dataDate,
     aggregateMistakesAcrossOpenings,
     scoreRangeAcrossBands,
     formatSanLine,
@@ -495,8 +517,6 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
 
   const written = [];
   const summaries = [];
-  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
-  const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null;
   for (const guide of GUIDES) {
     const related = (guide.meta.related || [])
       .map((slug) => entries.find((e) => e.openingConfig.slug === slug))
@@ -514,7 +534,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR 
     // pages), so this is additive and changes nothing for them.
     const description = typeof guide.describeResult === 'function' ? guide.describeResult(ctx) : guide.meta.description;
     const meta = { ...guide.meta, description, datePublished: publishedDateFor(guide.meta.slug) || BUILD_DATE };
-    const html = renderArticlePage({ meta, bodyHtml, nav, related, hasBoard: guide.meta.hasBoard === true, dataDate });
+    const headHtml = typeof guide.renderHead === 'function' ? guide.renderHead(ctx) : '';
+    const html = renderArticlePage({ meta, bodyHtml, headHtml, nav, related, hasBoard: guide.meta.hasBoard === true, dataDate });
     const file = `${guide.meta.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: guide.meta.slug, title: extractTitle(html), description: extractDescription(html) });
@@ -546,9 +567,8 @@ function buildGuidesHubPage(summaries, { nav, outDir, dataDate = null }) {
  *   list -- the same bug class as the opening-page subtitle/footer this
  *   file's own callers already fixed.
  */
-function buildFaqEntries(entries, { manifest = null } = {}) {
-  const rankedBeginnerBand = rankOpeningsByScore(entries, 'u1200');
-  const topBeginner = rankedBeginnerBand[0] || null;
+function buildFaqEntries(entries, { manifest = null, winRates = null } = {}) {
+  const topBeginner = winRates ? bestOpenings(winRates, 'u1200', 'white').best : null;
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
 
   return [
@@ -563,7 +583,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'What is the best first move for beginners?',
       answerHtml: topBeginner
-        ? `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. If you want to go by results in games between evenly matched players, the <a href="${escapeHtml(topBeginner.slug)}.html">${displayName(topBeginner.name)}</a> has the highest score ${atBand('u1200')}, and the <a href="best-chess-openings-for-beginners.html">beginners&rsquo; ranking</a> has the others.</p>`
+        ? `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. If you want to go by results, <a href="${escapeHtml(topBeginner.href)}">${displayName(withThe(topBeginner.name))}</a> does best for White ${atBand('u1200')}, and it starts with 1.${topBeginner.line[0].san}. The <a href="best-chess-openings-for-beginners.html">beginners&rsquo; page</a> has more to choose from, for both colors.</p>`
         : `<p>1.e4 or 1.d4, and it doesn&rsquo;t matter which. There&rsquo;s a <a href="best-chess-openings-for-beginners.html">ranking of openings for beginners</a>.</p>`,
     },
     {
@@ -593,12 +613,12 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'Are these stats from blitz or classical games?',
       answerHtml: manifest
-        ? `<p>Blitz. I leave out bullet, rapid and classical so that all the pages can be compared with each other. The <a href="methodology.html">methodology page</a> has the details.</p>`
+        ? `<p>Blitz, nearly everywhere. I leave out bullet, rapid and classical so that the pages can be compared with each other. The pages about <a href="opening-strategy-by-time-control.html">speeds</a>, traps, gambits and variations are the exceptions, and they say so. The <a href="methodology.html">methodology page</a> has the details.</p>`
         : `<p>Blitz and rapid games from the Lichess database. Classical and bullet games are not included, because most ratings have too few of them to give a reliable percentage.</p>`,
     },
     {
       question: 'How often is the data updated?',
-      answerHtml: `<p>Every few months. The current numbers were counted on ${longDate(dataDate)}.</p>`,
+      answerHtml: `<p>Every few months. ${gamesFromText(dataDate).replace(/^From/, 'The current numbers come from').replace(/^Counted/, 'The current numbers were counted')}.</p>`,
     },
     {
       question: 'How is this site funded?',
@@ -607,8 +627,8 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
   ];
 }
 
-function buildFaqPageFile(entries, { nav, outDir, manifest = null }) {
-  const faqs = buildFaqEntries(entries, { manifest });
+function buildFaqPageFile(entries, { nav, outDir, manifest = null, winRates = null }) {
+  const faqs = buildFaqEntries(entries, { manifest, winRates });
   const html = renderFaqPage({ faqs, nav, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   fs.writeFileSync(path.join(outDir, 'chess-opening-faq.html'), html, 'utf8');
   return { file: 'chess-opening-faq.html', html, slug: 'faq', title: extractTitle(html), description: extractDescription(html) };

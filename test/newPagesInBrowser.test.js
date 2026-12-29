@@ -16,11 +16,24 @@ const { dayNumber, placeOfDay } = require('../src/daily');
 const { dailySummary, buildDailyPuzzles } = require('../src/dailyPuzzles');
 const { SITE_CSS_SHIPPED, SITE_CSS_FILE } = require('../src/render');
 const { BANDS, sampleEntries } = require('./helpers/sampleWinRates');
+const { sampleAggregates } = require('./helpers/sampleAggregates');
 
 const SCORES = {
   'italian-game': [51, 9000], 'scotch-game': [55, 9000], 'ruy-lopez': [53, 9000], 'london-system': [47, 9000],
   'caro-kann-defense': [49, 9000], 'french-defense': [46, 9000], 'sicilian-defense': [52, 9000], 'scandinavian-defense': [43, 9000],
 };
+
+/** The Scotch wins in bullet and the Italian in rapid; the Danish is a good gambit until 2000+. */
+function aggregates() {
+  const rapid = (pool) => pool === 'rapid_classical';
+  return sampleAggregates([
+    { side: 'white', line: 'e4 e5 Nf3 Nc6 d4', at: (band, pool) => [rapid(pool) ? 50 : 56, 9000] },
+    { side: 'white', line: 'e4 e5 Nf3 Nc6 Bc4', at: (band, pool) => [rapid(pool) ? 58 : 50, 9000] },
+    { side: 'white', line: 'd4 d5 c4', at: () => [54, 3000] },
+    { side: 'white', line: 'e4 e5 d4 exd4 c3', at: (band) => (band === '2000+' ? [40, 200] : [58, 3000]) },
+    { side: 'white', line: 'e4 e5 f4', at: (band) => [band === '2000+' ? 58 : 50, 3000] },
+  ]);
+}
 
 function files() {
   const entries = sampleEntries(SCORES);
@@ -31,7 +44,7 @@ function files() {
     [b.whitePct, b.blackPct] = [b.blackPct, b.whitePct];
   }
   const totals = Object.fromEntries(BANDS.map((b) => [b, { white: 48000, draws: 4000, black: 48000 }]));
-  const built = buildRankedPages({ entries, totals, nav: STATIC_NAV, legalLinks: {}, dataDate: '2026-08-18' });
+  const built = buildRankedPages({ entries, totals, nav: STATIC_NAV, legalLinks: {}, dataDate: '2026-08-18', aggregates: aggregates() });
   return Object.fromEntries([
     ['/', ['text/html', indexPage(entries, 'drill.html')]],
     [`/${SITE_CSS_FILE}`, ['text/css', SITE_CSS_SHIPPED]],
@@ -109,7 +122,7 @@ test('the daily five plays through, right and wrong, and remembers the round and
     }
   }
   assert.equal(await page.locator('.daily-result').textContent(), '4/5');
-  assert.match(await page.locator('#daily-play .subtitle').textContent(), /Day one of a new streak/);
+  assert.match(await page.locator('#daily-play .subtitle').textContent(), /^Your streak is 1\. Five new ones tomorrow\.$/);
   await page.reload();
   assert.equal(await page.locator('.daily-result').textContent(), '4/5', 'a finished day stays finished');
   await page.locator('.daily-again').nth(1).click();
@@ -163,12 +176,14 @@ test('the homepage loads today’s first position when it comes into view', { ti
   await done();
 });
 
-test('the ranking re-sorts for another rating and keeps to one color', { timeout: 30000 }, async () => {
+test('the ranking starts with every rating, re-sorts for one, says so in words, and keeps to one color', { timeout: 30000 }, async () => {
   const { page, done } = await open('/openings.html');
   const names = () => page.locator('#rank-body tr b').allTextContents();
   assert.equal((await names())[0], 'Scotch Game');
+  assert.equal(await page.locator('#rank-tools [data-band="all"]').getAttribute('aria-pressed'), 'true');
   await page.locator('#rank-tools [data-band="2000+"]').click();
   assert.equal((await names())[0], 'Scandinavian Defense');
+  assert.match(await page.locator('#rank-answer').textContent(), /^At 2000\+: For White .* For Black it’s the Scandinavian Defense/);
   await page.locator('#rank-tools [data-side="white"]').click();
   assert.deepEqual(await names(), ['London System', 'Italian Game', 'Ruy Lopez', 'Scotch Game']);
   await done();
@@ -373,7 +388,7 @@ test('a list someone sent is read-only and leaves the visitor’s own alone, and
 for (const [width, face] of [[320, null], [1280, null], [320, 'Verdana, sans-serif']]) {
   test(`nothing runs off the side of the screen at ${width} pixels${face ? ' in a wide fallback font' : ''}`, { timeout: 60000 }, async () => {
     const { page, done } = await open('/', { viewport: { width, height: 800 } });
-    for (const path of ['/', '/openings.html', '/chess-opening-tier-list.html', '/chess-opening-tier-list-maker.html', '/daily.html', '/caro-kann-vs-french-defense.html']) {
+    for (const path of ['/', '/openings.html', '/chess-opening-tier-list.html', '/chess-opening-tier-list-maker.html', '/daily.html', '/caro-kann-vs-french-defense.html', '/opening-strategy-by-time-control.html', '/chess-gambit-tier-list.html']) {
       await page.goto(base + path);
       if (face) await page.addStyleTag({ content: `:root { --font-display: ${face} !important; }` });
       const over = await page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);
@@ -382,3 +397,36 @@ for (const [width, face] of [[320, null], [1280, null], [320, 'Verdana, sans-ser
     await done();
   });
 }
+
+test('the speeds page starts with all ratings and redraws every list for the one picked', { timeout: 60000 }, async () => {
+  const { page, done } = await open('/opening-strategy-by-time-control.html');
+  const first = (column) => page.locator(`#speed-white > div:nth-child(${column}) li b`).first().textContent();
+  assert.deepEqual([await first(1), await first(3)], ['Scotch Game', 'Italian Game']);
+  assert.match(await page.locator('#speed-changes').textContent(), /Too big for luck.*Italian Game/);
+  await page.locator('.speed-tools [data-band="1600-1800"]').click();
+  assert.equal(await page.locator('[aria-pressed="true"]').textContent(), '1600 to 1800');
+  assert.equal(await page.locator('.speed-at').first().textContent(), 'at 1600-1800');
+  assert.match(await page.locator('#speed-changes').textContent(), /openings at 1600-1800/);
+  assert.equal(await first(1), 'Scotch Game');
+  await page.reload();
+  assert.equal(await page.locator('.speed-at').first().textContent(), 'at 1600-1800', 'the rating is remembered');
+  await page.locator('.speed-tools [data-band="all"]').click();
+  assert.equal(await page.locator('.speed-at').first().textContent(), 'all ratings');
+  await done();
+});
+
+test('the gambit list re-sorts for a rating, and one short of games there loses its letter', { timeout: 60000 }, async () => {
+  const { page, done } = await open('/chess-gambit-tier-list.html');
+  const order = () => page.locator('#g-ranked-white > li').evaluateAll((els) => els.map((li) => `${li.querySelector('.g-tier').textContent} ${li.id}`));
+  assert.deepEqual(await order(), ['S danish-gambit', 'A queens-gambit', 'B kings-gambit']);
+  const all = await page.locator('[data-gambit]').count();
+  await page.locator('.g-tools [data-band="2000+"]').click();
+  assert.deepEqual(await order(), ['S kings-gambit', 'A queens-gambit']);
+  assert.equal(await page.locator('#g-thin-white #danish-gambit .g-tier').textContent(), '');
+  assert.match(await page.locator('#danish-gambit .g-score').textContent(), /^40\.0%±.*600 games$/);
+  assert.match(await page.locator('#g-answer').textContent(), /^S tier for White: King’s\./);
+  assert.equal(await page.locator('[data-gambit]').count(), all, 'nothing is lost in the move');
+  await page.locator('.g-tools [data-band="all"]').click();
+  assert.deepEqual(await order(), ['S danish-gambit', 'A queens-gambit', 'B kings-gambit']);
+  await done();
+});

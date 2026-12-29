@@ -28,7 +28,7 @@
  */
 
 const { Chess } = require('chess.js');
-const { shardKeyFor, decodePositionRecord, isValidShard, posKeyFor } = require('../bandShards');
+const { ROOT_SHARD, shardKeyFor, shardHolding, decodePositionRecord, isValidShard, posKeyFor } = require('../bandShards');
 // buildPackCore.js, not buildPack.js -- the latter requires ./explorerSource
 // (fs/path) at module load, which breaks any browser bundle that needs this
 // pure helper (see buildPackCore.js's own header comment for the full
@@ -68,7 +68,8 @@ function shardUrl(band, shardKey) {
  *   on any fetch failure, non-200 response, unparseable JSON, or a shard
  *   that fails isValidShard() -- every one of those collapses to the same
  *   "no data available" outcome for lookup() below, which is what turns
- *   into `coverage: 'unavailable'`.
+ *   into `coverage: 'unavailable'`. A failure isn't kept, so the next lookup
+ *   tries again.
  */
 function fetchShard(band, shardKey, fetchImpl) {
   const cacheKey = `${band}/${shardKey}`;
@@ -77,6 +78,12 @@ function fetchShard(band, shardKey, fetchImpl) {
   const promise = (async () => {
     try {
       const res = await fetchImpl(shardUrl(band, shardKey));
+      if (res && res.status === 404 && shardKey !== ROOT_SHARD) {
+        // Two first moves hardly anyone plays have no file. That's "no games",
+        // unless the rest of the data is missing too.
+        const root = await fetchShard(band, ROOT_SHARD, fetchImpl);
+        return root && { ...root, positions: {} };
+      }
       if (!res || !res.ok) return null;
       const json = await res.json();
       return isValidShard(json) ? json : null;
@@ -86,6 +93,7 @@ function fetchShard(band, shardKey, fetchImpl) {
   })();
 
   shardCache.set(cacheKey, promise);
+  promise.then((shard) => { if (!shard) shardCache.delete(cacheKey); });
   return promise;
 }
 
@@ -120,45 +128,39 @@ function sanFor(chess, uci) {
  *   total: {w:number, d:number, b:number}, games: number,
  *   moves: Array<{uci:string, san:string, games:number, playedPct:number|null,
  *   score:number, scoreLo:number, scoreHi:number}>,
- *   retrieved: string|null, source: string|null}>}
+ *   retrieved: string|null, source: string|null, minGames: number|null,
+ *   maxPly: number|null}>} `minGames` is the fewest games a position needs to
+ *   be in the data, `maxPly` how many moves of each game were counted.
  */
 async function lookup({ play = [], band, pool, fetchImpl = defaultFetchImpl() } = {}) {
-  const UNAVAILABLE = { coverage: 'unavailable', total: { w: 0, d: 0, b: 0 }, games: 0, moves: [], retrieved: null, source: null };
+  const NOTHING = { total: { w: 0, d: 0, b: 0 }, games: 0, moves: [] };
+  const UNAVAILABLE = { coverage: 'unavailable', ...NOTHING, retrieved: null, source: null, minGames: null, maxPly: null };
   if (!fetchImpl) return UNAVAILABLE;
 
-  const shardKey = shardKeyFor(play);
-  const shard = await fetchShard(band, shardKey, fetchImpl);
+  let shard = await fetchShard(band, shardKeyFor(play), fetchImpl);
   if (!shard) return UNAVAILABLE;
 
-  const { posKey } = posKeyFor(play);
+  const { posKey, fen } = posKeyFor(play);
+  if (!shard.positions[posKey]) {
+    const holder = shardHolding(shard, posKey);
+    if (holder) shard = await fetchShard(band, holder, fetchImpl);
+    if (!shard) return UNAVAILABLE;
+  }
+  const { retrieved, source, minGames = null, maxPly = null } = shard;
   const record = shard.positions[posKey];
   if (!record) {
-    // First-class, designed state (spec 2.1): the crawl's reach/n/ply
-    // thresholds stop well short of every position a real game can reach.
-    // Not an error -- every one of WS-1's three surfaces must render this
-    // deliberately, never as a blank/broken table.
-    return { coverage: 'out-of-book', total: { w: 0, d: 0, b: 0 }, games: 0, moves: [], retrieved: shard.retrieved, source: shard.source };
+    // First-class, designed state (spec 2.1): real games go on well past the
+    // last position enough people reached. Not an error -- every one of
+    // WS-1's three surfaces must render this deliberately, never as a
+    // blank/broken table.
+    return { coverage: 'out-of-book', ...NOTHING, retrieved, source, minGames, maxPly };
   }
 
   const decoded = decodePositionRecord(record);
   const games = decoded.w + decoded.d + decoded.b;
 
-  const chess = new Chess();
-  for (const uci of play) {
-    try {
-      applyExplorerUci(chess, uci);
-    } catch (err) {
-      // `play` reaching this module always comes from a real chess.js board
-      // a visitor has actually played legal moves on (never unvalidated
-      // free text) -- see this module's header note and bandShards.js's
-      // posKeyFor() doc comment. A replay failure here means posKey above
-      // already resolved against a position this loop can't reach; fall
-      // through with whatever squares `chess` reached so SAN lookup below
-      // degrades to raw UCI strings rather than throwing.
-      break;
-    }
-  }
-  const sideToMove = chess.turn(); // 'w' | 'b', AFTER replaying `play`, BEFORE any candidate move.
+  const chess = new Chess(fen);
+  const sideToMove = chess.turn(); // 'w' | 'b', BEFORE any candidate move.
 
   const moves = decoded.moves.map((m) => {
     const moveGames = m.w + m.d + m.b;
@@ -181,8 +183,10 @@ async function lookup({ play = [], band, pool, fetchImpl = defaultFetchImpl() } 
     total: { w: decoded.w, d: decoded.d, b: decoded.b },
     games,
     moves,
-    retrieved: shard.retrieved,
-    source: shard.source,
+    retrieved,
+    source,
+    minGames,
+    maxPly,
   };
 }
 

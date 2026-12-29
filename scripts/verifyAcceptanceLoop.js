@@ -198,24 +198,12 @@ async function main() {
   check('practice: the numbers show once the answer is asked for', true);
 
   // ---------------------------------------------------------------------
-  // 3. Repertoire builder: create, add a move, export PGN
+  // 3. Repertoire builder: play a move, export PGN
   // ---------------------------------------------------------------------
   await page.goto(`${base}/repertoire-builder.html`, { waitUntil: 'networkidle' });
-  await page.fill('#rb-name-input', 'Acceptance Test Repertoire');
-  const whiteChoice = await page.$('.rb-band-choice[data-band]');
-  await page.click('#rb-create-form button[type="submit"]');
-  await page.waitForTimeout(500);
-  const workspaceVisible = await page.$eval('#rb-workspace', (el) => !el.hidden).catch(() => false);
-  check('repertoire builder: creating a repertoire opens the workspace (board + tree)', workspaceVisible);
-
-  // Try to add one real move via a candidate-move button in the band panel.
-  const moveBtn = await page.$('#rb-band-table-wrapper button[data-uci], #rb-band-table-wrapper table tbody tr');
-  if (moveBtn) {
-    // Prefer an explicit clickable row/button if present.
-    const clickable = await page.$('#rb-band-panel button');
-    if (clickable) await clickable.click().catch(() => {});
-    await page.waitForTimeout(300);
-  }
+  await page.click('.rb-moves .rb-pick');
+  const onTheLine = await page.waitForSelector('#rb-line button', { timeout: 5000 }).then(() => true, () => false);
+  check('repertoire builder: a first move starts a repertoire, with no form', onTheLine);
 
   let downloadedPgn = null;
   try {
@@ -234,16 +222,16 @@ async function main() {
   // 4. Band persistence: set a band on the builder page, confirm it
   //    carries over to repertoire.html after navigation.
   // ---------------------------------------------------------------------
-  const bandSelect = await page.$('[data-band-header-control]');
+  const bandSelect = await page.$('#rb-rating');
   let setBand = null;
   if (bandSelect) {
-    const options = await page.$$eval('[data-band-header-control] option', (opts) => opts.map((o) => o.value));
-    const currentVal = await page.$eval('[data-band-header-control]', (el) => el.value);
+    const options = await page.$$eval('#rb-rating option', (opts) => opts.map((o) => o.value));
+    const currentVal = await page.$eval('#rb-rating', (el) => el.value);
     setBand = options.find((v) => v !== currentVal) || currentVal;
-    await page.selectOption('[data-band-header-control]', setBand);
+    await page.selectOption('#rb-rating', setBand);
     await page.waitForTimeout(300);
   }
-  check('band header control: present on repertoire-builder.html', !!bandSelect);
+  check('rating select: present on repertoire-builder.html', !!bandSelect);
 
   await page.goto(`${base}/repertoire.html`, { waitUntil: 'networkidle' });
   const bandOnRepertoirePage = await page.$eval('[data-band-header-control]', (el) => el.value).catch(() => null);

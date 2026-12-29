@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * The builder, the comparison and the report in a real browser: undo, keeping
- * your place, and starting from a link. Real pages and bundles, small data.
+ * The comparison and the report in a real browser: keeping your place, and
+ * stopping halfway. Real pages and bundles, small data. The builder has its own
+ * file (builderInBrowser.test.js).
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { chromium } = require('playwright');
-const { buildRepertoireBuilderBundle, buildCompareOpeningsBundle, buildOpeningReportBundle, STATIC_NAV } = require('../src/buildStatic');
-const { renderRepertoireBuilderPage } = require('../src/renderRepertoireBuilder');
+const { buildCompareOpeningsBundle, buildOpeningReportBundle, STATIC_NAV } = require('../src/buildStatic');
 const { renderCompareOpeningsPage } = require('../src/renderCompareOpenings');
 const { renderOpeningReportPage } = require('../src/renderOpeningReport');
 const { posKeyFor, buildShard } = require('../src/bandShards');
@@ -20,8 +20,11 @@ const { sampleEntries } = require('./helpers/sampleWinRates');
 /** What people play first: d4 does clearly better at one rating, and just as well at the other. */
 function firstMoves(band, d4Wins) {
   const moves = [['e2e4', 50000, 0, 50000, 1700], ['d2d4', d4Wins, 0, 100000 - d4Wins, 1700]];
-  const positions = { [posKeyFor([]).posKey]: [50000 + d4Wins, 0, 150000 - d4Wins, moves] };
-  return ['application/json', JSON.stringify(buildShard({ band, pool: 'blitz', retrieved: '2026-12-22', minGames: 50, positions }))];
+  return shardOf(band, { [posKeyFor([]).posKey]: [50000 + d4Wins, 0, 150000 - d4Wins, moves] });
+}
+
+function shardOf(band, positions) {
+  return ['application/json', JSON.stringify(buildShard({ band, pool: 'blitz', retrieved: '2026-12-22', minGames: 50, maxPly: 16, positions }))];
 }
 
 let server;
@@ -31,11 +34,9 @@ test.before(async () => {
   const entries = sampleEntries({ 'italian-game': [51, 9000], 'ruy-lopez': [53, 9000], 'sicilian-defense': [52, 9000] });
   const served = {
     '/': ['text/html', '<!DOCTYPE html><title>elsewhere</title>'],
-    '/repertoire-builder.html': ['text/html', renderRepertoireBuilderPage({ nav: STATIC_NAV, legalLinks: {} })],
-    '/repertoire-builder.js': ['text/javascript', buildRepertoireBuilderBundle()],
     '/compare-openings.html': ['text/html', renderCompareOpeningsPage(entries, { nav: STATIC_NAV })],
     '/compare-openings.js': ['text/javascript', buildCompareOpeningsBundle()],
-    '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {} })],
+    '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {}, openings: [{ slug: 'italian-game', name: 'Italian Game', side: 'white', line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], href: 'italian-game.html', deck: 'drill.html#opening=italian-game', against: null, score: {}, shares: { '1600-1800': [36, 64] } }] })],
     '/opening-report.js': ['text/javascript', buildOpeningReportBundle()],
     '/data/rep/1600-1800/root.json': firstMoves('1600-1800', 60000),
     '/data/rep/2000%2B/root.json': firstMoves('2000+', 50000),
@@ -56,8 +57,8 @@ test.after(async () => {
   server.close();
 });
 
-async function open(path) {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+async function open(path, options = {}) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', ...options });
   await context.route((url) => url.origin !== base, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
@@ -65,53 +66,6 @@ async function open(path) {
   await page.goto(base + path);
   return { page, context, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
 }
-
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('rb.repertoires.v1') || '[]'));
-
-test('the builder starts from a linked position, steps back, and undoes more than one change', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5,g1f3&color=white&name=King%27s%20Knight');
-  assert.match(await page.locator('#rb-start-from').textContent(), /You’re adding 1\. e4 e5 2\. Nf3\./);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  assert.equal(await page.locator('#rb-current-name').textContent(), "King's Knight");
-  await page.locator('#rb-back-btn').click();
-  await page.locator('#rb-back-btn').click();
-  await page.locator('#rb-back-btn').click();
-  assert.equal(await page.locator('#rb-back-btn').isDisabled(), true);
-  assert.equal(await page.locator('#rb-undo-btn').isDisabled(), false, 'stepping back deletes nothing');
-  await page.waitForTimeout(600);
-  assert.equal((await saved(page))[0].root.children[0].children[0].children[0].uci, 'g1f3');
-  await page.locator('#rb-undo-btn').click();
-  await page.waitForTimeout(600);
-  assert.deepEqual((await saved(page))[0].root.children, []);
-  await done();
-});
-
-test('a link into a repertoire that already plays something else adds nothing and says so', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5&color=white&name=One');
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await page.goto(`${base}/`); // leaving at once must not lose the moves
-  await page.goto(`${base}/repertoire-builder.html#moves=d2d4,d7d5&color=white&name=Two`);
-  const before = await saved(page);
-  assert.equal(before[0].root.children[0].uci, 'e2e4');
-  await page.getByRole('button', { name: 'Open' }).click();
-  await page.locator('#rb-saved-note', { hasText: 'different move' }).waitFor();
-  assert.deepEqual((await saved(page))[0].root, before[0].root);
-  await done();
-});
-
-test('starting another repertoire can be cancelled, and a made-up link is ignored', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e5&color=white&name=x');
-  assert.equal(await page.locator('#rb-start-from').isVisible(), false);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await page.goto(`${base}/`);
-  await page.goto(`${base}/repertoire-builder.html`);
-  await page.locator('#rb-new-btn').click();
-  assert.equal(await page.getByRole('button', { name: 'Open' }).isVisible(), true);
-  await page.locator('#rb-create-cancel').click();
-  assert.equal(await page.getByRole('button', { name: 'Create repertoire' }).isVisible(), false);
-  assert.equal(await page.locator('#rb-new-btn').isVisible(), true);
-  await done();
-});
 
 test('a comparison is kept over a reload and Back, swaps, and never compares an opening with itself', { timeout: 30000 }, async () => {
   const { page, done } = await open('/compare-openings.html');
@@ -145,9 +99,13 @@ test('the report can be stopped while it waits, and changing the rating works it
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.locator('#report-result', { hasText: 'You stopped it' }).waitFor();
 
-  await page.getByRole('button', { name: 'Get my report' }).click();
-  await page.locator('.report-verdict', { hasText: 'Your biggest opening leak is e4 on move 1.' }).waitFor();
-  assert.match(await page.locator('.report-provenance').first().textContent(), /1600-1800/);
+  await page.getByRole('button', { name: 'Check my games' }).click();
+  await page.locator('.report-verdict', { hasText: 'The move to look at first is e4 on move 1.' }).waitFor();
+  assert.match(await page.locator('#report-result .report-provenance').first().textContent(), /1600-1800/);
+  assert.match(await page.locator('#report-openings .report-verdict').textContent(), /the Italian Game: 40 times with White, out of your last 40 games/);
+  assert.equal(await page.locator('.mine-practice a').getAttribute('href'), 'drill.html#opening=italian-game');
+  await page.locator('#chance-opening').selectOption('italian-game');
+  assert.match(await page.locator('#chance-answer').textContent(), /100 of 100 games\. That’s from your own opponents/);
   const toggle = page.locator('.leak-toggle');
   await toggle.click();
   assert.equal(await toggle.textContent(), 'Hide the numbers');
@@ -155,8 +113,10 @@ test('the report can be stopped while it waits, and changing the rating works it
   assert.match(add, /^repertoire-builder\.html#moves=&color=white&name=/);
 
   await page.evaluate(() => { window.location.hash = 'band=2000%2B'; });
-  await page.locator('.report-verdict', { hasText: 'No leaks found.' }).waitFor();
-  assert.match(await page.locator('.report-provenance').first().textContent(), /2000\+/);
+  await page.locator('.report-verdict', { hasText: 'Nothing stands out.' }).waitFor();
+  assert.match(await page.locator('#report-result .report-provenance').first().textContent(), /2000\+/);
   assert.equal(downloads, 2);
+  await page.goto(`${base}/opening-report.html`);
+  await page.locator('#report-openings .report-verdict', { hasText: '40 times' }).waitFor(); // still there on the next visit
   await done();
 });

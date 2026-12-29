@@ -9,7 +9,7 @@
 const { absoluteUrl } = require('./site');
 const { CSV_FILE } = require('./renderOpenings');
 
-const LISTED_FIRST = ['openings.html', 'chess-opening-tier-list.html', 'daily.html'];
+const LISTED_FIRST = ['openings.html', 'chess-opening-tier-list.html', 'opening-strategy-by-time-control.html', 'chess-gambit-tier-list.html', 'chess-opening-traps.html', 'chess-opening-trap-quiz.html', 'daily.html'];
 
 function llmsTxtContent(pages) {
   const link = (p) => `- [${p.title.replace(/ \| Repertoire Builder$/, '')}](${absoluteUrl(p.file)}): ${p.description}`;
@@ -17,7 +17,7 @@ function llmsTxtContent(pages) {
   const rest = pages.filter((p) => !LISTED_FIRST.includes(p.file));
   return `# Repertoire Builder
 
-> Win rates for chess openings by rating, computed from public Lichess blitz games. Score means wins plus half the draws, for the side that plays the opening.
+> Win rates for chess openings by rating, computed from public Lichess games, blitz unless a page says otherwise. Score means wins plus half the draws, for the side that plays the opening.
 
 Please say which rating a number is for, and link the page it came from.
 

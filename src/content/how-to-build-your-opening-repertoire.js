@@ -115,7 +115,7 @@ function render(ctx) {
     <p><strong>You need three openings:</strong> one for White, one against 1.e4 and one against 1.d4. With those you&rsquo;ll start nearly every game somewhere familiar.</p>
 
     <h2>Step 1: pick from a short list</h2>
-    <p>${shortlist.length ? `These ${shortlist.length} are all sound, and they come up often enough that you&rsquo;ll get to play them.` : 'Start with sound openings that come up often.'} Play through a few and go with the positions you like. A two-point difference in score won&rsquo;t help you much in a position you hate, so I&rsquo;d only use it to break a tie.</p>
+    <p>${shortlist.length ? `All ${shortlist.length} of these do fine at club level, and they come up often enough that you&rsquo;ll get to play them.` : 'Start with sound openings that come up often.'} Play through a few and go with the positions you like. A two-point difference in score won&rsquo;t help you much in a position you hate, so I&rsquo;d only use it to break a tie.</p>
     ${shortlistRows ? wrapTable(`<table><caption class="sr-only">Tracked openings with score and sample size at 1600-1800</caption><thead><tr><th scope="col">You play</th><th scope="col">Opening</th><th scope="col">Line</th><th scope="col">Score</th><th scope="col">Games</th></tr></thead><tbody>${shortlistRows}</tbody></table>`, 'Tracked openings with score and sample size at 1600-1800') : '<p class="empty-note">Opening data was not available in this build.</p>'}
 
     <h2>Step 2: check how many games are behind a number</h2>

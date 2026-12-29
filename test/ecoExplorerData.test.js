@@ -102,6 +102,12 @@ test('buildReverseLookupIndex output rows have exactly [fen, eco, name]', () => 
   assert.deepEqual(index[0], ['x w - -', 'A00', 'First']);
 });
 
+test('buildReverseLookupIndex calls a position what the rest of the site calls it', () => {
+  const byFen = new Map([['x w - - 0 1', { eco: 'A06', name: 'Reti: KIA' }], ['y w - - 0 1', { eco: 'A00', name: 'Only here' }]]);
+  const index = buildReverseLookupIndex(byFen, [{ finalFen: 'x w - - 4 9', eco: 'A07', name: "King's Indian Attack" }]);
+  assert.deepEqual(index, [['x w - -', 'A07', "King's Indian Attack"], ['y w - -', 'A00', 'Only here']]);
+});
+
 // --- end-to-end against the REAL vendored data (same discipline as ecoData.test.js/ecoFamilies.test.js) ----
 
 test('end-to-end: real dataset produces the exact measured explorer-index and reverse-lookup sizes', () => {

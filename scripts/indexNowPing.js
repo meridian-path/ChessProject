@@ -2,7 +2,7 @@
 
 /**
  * Deploy-time IndexNow submission (https://www.indexnow.org/documentation):
- * pushes the site's full URL list to https://api.indexnow.org/indexnow so
+ * pushes the pages that changed (scripts/pageDates.js) to https://api.indexnow.org/indexnow so
  * Bing/Yandex/Naver/Seznam/Yep get an instant crawl signal instead of
  * waiting on their own periodic schedule. One submission fans out to every
  * participating engine -- no per-engine account or API key needed, the key
@@ -27,6 +27,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { absoluteUrl } = require('../src/site');
 const { INDEXNOW_KEY, indexNowKeyFileName, indexNowHost } = require('../src/indexNow');
 
 const LOC_RE = /<loc>([^<]+)<\/loc>/g;
@@ -39,6 +40,13 @@ function extractSitemapUrls(sitemapXml) {
     urls.push(m[1]);
   }
   return urls;
+}
+
+/** The pages scripts/pageDates.js found changed, or all of them when it didn't run. */
+function urlsToSubmit(urls, dates) {
+  if (!dates) return urls;
+  const changed = new Set(dates.changed.map((file) => absoluteUrl(file === 'index.html' ? '' : file)));
+  return urls.filter((url) => changed.has(url));
 }
 
 async function submitToIndexNow(urlList, fetchFn = fetch) {
@@ -66,10 +74,17 @@ async function main() {
     return;
   }
 
-  const urlList = extractSitemapUrls(fs.readFileSync(sitemapPath, 'utf8'));
-  if (urlList.length === 0) {
+  const allUrls = extractSitemapUrls(fs.readFileSync(sitemapPath, 'utf8'));
+  if (allUrls.length === 0) {
     console.error(`indexNowPing: ${sitemapPath} contained no <loc> entries -- nothing to submit.`);
     process.exitCode = 1;
+    return;
+  }
+
+  const datesPath = path.join(distDir, 'page-dates.json');
+  const urlList = urlsToSubmit(allUrls, fs.existsSync(datesPath) ? JSON.parse(fs.readFileSync(datesPath, 'utf8')) : null);
+  if (urlList.length === 0) {
+    console.log('indexNowPing: no page changed, nothing to announce.');
     return;
   }
 
@@ -91,4 +106,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { extractSitemapUrls, submitToIndexNow };
+module.exports = { extractSitemapUrls, urlsToSubmit, submitToIndexNow };

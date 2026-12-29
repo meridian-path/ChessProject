@@ -10,17 +10,18 @@
  * where it's your move, in two kinds:
  *   - 'line': the moves that reach the opening. The answer is fixed.
  *   - 'reply': what to play against the most common answers. The answer is
- *     the move with the highest score lower bound among moves that at least
- *     MIN_MOVE_GAMES games and MIN_MOVE_SHARE of players chose, so a rare
- *     move with a lucky month is never what gets taught.
+ *     the move with the highest score lower bound among the ones people often
+ *     play (commonMoves.js), so a rare move with a lucky month is never what
+ *     gets taught.
  */
 
-const { explorerShapedResponse } = require('./aggregateSource');
+const { explorerShapedResponse, familySlugs, familyHolding } = require('./aggregateSource');
 const { posKeyFor } = require('./bandShards');
 const { scoreInterval } = require('./stats');
 const { RATING_BAND_KEYS } = require('./ratingBands');
 const { withThe, FIRST_MOVES } = require('./winRates');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
+const { COMMON_GAMES, bestCommon } = require('./commonMoves');
 const { OPENINGS } = require('./openings');
 const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
 const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamilies');
@@ -28,8 +29,6 @@ const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamili
 const DECK_BANDS = RATING_BAND_KEYS;
 const DECK_POOL = 'blitz';
 const DECK_SIZE = 24;
-const MIN_MOVE_GAMES = 100;
-const MIN_MOVE_SHARE = 0.1;
 // A rating needs this many positions, and this many past the opening's own
 // moves, or practice would be over before it started.
 const MIN_DECK_CARDS = 5;
@@ -45,36 +44,6 @@ function sideToMove(play) {
   return play.length % 2 === 0 ? 'white' : 'black';
 }
 
-function familySlugs(aggregates) {
-  return (aggregates.manifest.shards || [])
-    .map((s) => /^f\/(.+)\.json$/.exec(s.file))
-    .filter(Boolean)
-    .map((m) => m[1]);
-}
-
-/**
- * Positions past the first few plies are filed under whichever opening
- * family the games belong to (1.d4 d5 2.c4 e6 sits under the Queen's Gambit
- * Declined, not "queens-gambit"), so the family has to be searched for. When
- * more than one holds the position, the one with the most games wins.
- */
-function familyHolding({ aggregates, families, band, posKey }) {
-  let best = null;
-  let bestGames = 0;
-  for (const slug of families) {
-    const data = aggregates.family(slug);
-    const byBand = data && data.positions && data.positions[band];
-    const record = byBand && byBand[DECK_POOL] && byBand[DECK_POOL][posKey];
-    if (!record) continue;
-    const games = record[0] + record[1] + record[2];
-    if (games > bestGames) {
-      best = slug;
-      bestGames = games;
-    }
-  }
-  return best;
-}
-
 // The same early positions come up in deck after deck.
 const lookedUp = new WeakMap();
 function lookupPosition(args) {
@@ -86,8 +55,17 @@ function lookupPosition(args) {
   return known.get(key);
 }
 
+/**
+ * (band, play) => {total, moves}, for a page that wants to look something up.
+ * Scores are for the side to move, as shares of 1.
+ */
+function positionReader(aggregates) {
+  const families = familySlugs(aggregates);
+  return (band, play) => lookupPosition({ aggregates, families, band, play });
+}
+
 function readPosition({ aggregates, families, band, play }) {
-  const familySlug = familyHolding({ aggregates, families, band, posKey: posKeyFor(play).posKey });
+  const familySlug = familyHolding({ aggregates, families, band, pool: DECK_POOL, posKey: posKeyFor(play).posKey });
   const response = explorerShapedResponse({ aggregates, play, band, pool: DECK_POOL, familySlug });
   const total = response.white + response.draws + response.black;
   const forWhite = sideToMove(play) === 'white';
@@ -132,12 +110,11 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
     frontier.sort((a, b) => b.games - a.games);
     const { play } = frontier.shift();
     const { total, moves } = lookupPosition({ aggregates, families, band, play });
-    const eligible = moves.filter((m) => m.games >= MIN_MOVE_GAMES);
+    const eligible = moves.filter((m) => m.games >= COMMON_GAMES);
     if (eligible.length === 0) continue;
     if (sideToMove(play) === opening.side) {
-      const common = eligible.filter((m) => m.playedPct >= MIN_MOVE_SHARE);
-      if (common.length === 0) continue;
-      const best = common.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a));
+      const best = bestCommon(moves);
+      if (!best) continue;
       cards.push(card({ kind: 'reply', play, answer: best, moves }));
       frontier.push({ play: [...play, best.uci], games: total });
     } else {
@@ -227,4 +204,4 @@ function buildDrillDecks({ aggregates, openings, names = new Map() }) {
     .filter((d) => Object.keys(d.bands).length >= MIN_DECK_BANDS);
 }
 
-module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_MOVE_SHARE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };
+module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };

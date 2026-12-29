@@ -18,6 +18,8 @@ const { DESIGN_TOKENS, THEME_ROLES, designTokensCss } = require('../src/render')
 const { openingMarkSvg } = require('../src/openingMark');
 const { OPENINGS } = require('../src/openings');
 const { MATCHUPS } = require('../src/matchups');
+const { GAMBITS } = require('../src/gambits');
+const { playLine } = require('../src/positionCounts');
 const { socialImageFile } = require('../src/socialImages');
 const { packOgImageFilename } = require('../src/renderPackPages');
 const { PACK_CATALOGUE } = require('../src/buildPackPages');
@@ -98,13 +100,21 @@ function matchupHtml(matchup) {
   return page(`<div class="two">${half(matchup.a, matchup.short[0])}${half(matchup.b, matchup.short[1])}</div><div class="foot"><span style="font:bold condensed 46px/1 var(--font-display)">Win rates at every rating, compared</span>${brand}</div>`, black ? 'pink' : '');
 }
 
+// Two rows of six. The openings added to the list later aren't in this picture.
 function allMarksHtml(headline) {
-  const cells = OPENINGS.map((o) => `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`).join('');
+  const cells = OPENINGS.slice(0, 12).map((o) => `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`).join('');
   return page(`<div class="grid">${cells}</div><div class="foot" style="height:230px"><h1 style="font-size:76px;max-width:760px">${headline}</h1>${brand}</div>`);
 }
 
 function tierListHtml() {
   return page(`<div class="letters"><span>S</span><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="foot" style="position:absolute;bottom:0;width:100%;height:230px"><h1 style="font-size:84px">Chess opening<br>tier list</h1>${brand}</div>`);
+}
+
+/** Six gambits for each color. No tier letters: which one a gambit gets is up to the data. */
+function gambitsHtml() {
+  const cells = ['white', 'black'].flatMap((side) => GAMBITS.filter((g) => g.side === side).slice(0, 6))
+    .map((g) => `<div${g.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(playLine(g.line).moves, { flip: g.side === 'black' })}</div>`).join('');
+  return page(`<div class="grid">${cells}</div><div class="foot" style="height:230px"><h1 style="font-size:112px">Gambit tier list</h1>${brand}</div>`);
 }
 
 function tierMakerHtml() {
@@ -118,6 +128,12 @@ function tierMakerHtml() {
 
 function dailyHtml() {
   return page(`<div class="boxes"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i></div><h1 style="padding:0 60px;font-size:150px">The daily five</h1><div class="foot" style="position:absolute;bottom:0;width:100%"><span style="font:bold condensed 46px/1 var(--font-display)">Find the best move</span>${brand}</div>`);
+}
+
+function trapHtml(headline) {
+  // The Fried Liver, after White's knight takes on f7.
+  const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5', 'f6d5', 'g5f7'].map((uci) => ({ uci }));
+  return page(`<div class="one">${openingMarkSvg(line)}<div><h1 style="font-size:104px">${headline}</h1>${brand}</div></div>`);
 }
 
 function packHtml(def) {
@@ -137,7 +153,10 @@ function pictures() {
     [socialImageFile('openings'), allMarksHtml('Chess opening win rates, ranked')],
     [socialImageFile('chess-opening-tier-list'), tierListHtml()],
     [socialImageFile('chess-opening-tier-list-maker'), tierMakerHtml()],
+    [socialImageFile('chess-gambit-tier-list'), gambitsHtml()],
     [socialImageFile('daily'), dailyHtml()],
+    [socialImageFile('chess-opening-traps'), trapHtml('Opening traps, and who falls for them')],
+    [socialImageFile('chess-opening-trap-quiz'), trapHtml('Would you fall for it?')],
     ...PACK_CATALOGUE.map((def) => [packOgImageFilename(def.id), packHtml(def)]),
   ];
 }

@@ -4,19 +4,22 @@
 
 const { atBand } = require('../ratingBands');
 const { openingMarkSvg } = require('../openingMark');
-const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
+const { readBandState, savedBand, writeBandState, onBandStateChange } = require('./bandState.client');
 
 const data = JSON.parse(document.getElementById('rank-data').textContent);
 const tools = document.getElementById('rank-tools');
 const body = document.getElementById('rank-body');
 const caption = document.getElementById('rank-caption');
+const answer = document.getElementById('rank-answer');
+const note = document.getElementById('rank-note');
 const rowsByHref = new Map([...body.rows].map((row) => [row.querySelector('a').getAttribute('href'), row]));
-const state = { band: '1600-1800', side: '' };
+const ALL = 'all';
+const state = { band: ALL, side: '' };
 
 function makeRow(opening) {
   const row = document.createElement('tr');
   if (opening.side === 'black') row.className = 'is-black';
-  row.innerHTML = '<td class="num rank-pos"></td><td><a class="rank-name"><span><b></b><span class="rank-moves"><span></span><span class="rank-side"></span></span></span></a></td><td class="rank-split"><svg class="wdl-bar" viewBox="0 0 100 12" preserveAspectRatio="none" role="img"><rect class="wdl-seg--win" x="0" y="0" height="12"></rect><rect class="wdl-seg--draw" y="0" height="12"></rect></svg></td><td class="num rank-games"></td><td class="num rank-score"></td>';
+  row.innerHTML = '<td class="num rank-pos"></td><td><a class="rank-name"><span><b></b><span class="rank-moves"><span></span><span class="rank-side"></span></span></span></a></td><td class="rank-split"><svg class="wdl-bar" viewBox="0 0 100 12" preserveAspectRatio="none" role="img"><rect class="wdl-seg--win" x="0" y="0" height="12"></rect><rect class="wdl-seg--draw" y="0" height="12"></rect></svg></td><td class="num rank-games"></td><td class="num rank-wins"></td><td class="num rank-score"></td>';
   const link = row.querySelector('a');
   link.href = opening.href;
   link.insertAdjacentHTML('afterbegin', openingMarkSvg(opening.line, { flip: opening.side === 'black' }));
@@ -29,6 +32,7 @@ function makeRow(opening) {
 function fill(row, cell, position) {
   row.querySelector('.rank-pos').textContent = position;
   row.querySelector('.rank-games').textContent = cell.games.toLocaleString('en-US');
+  row.querySelector('.rank-wins').textContent = `${cell.win.toFixed(1)}%`;
   row.querySelector('.rank-score').textContent = `${cell.score.toFixed(1)}%`;
   const bar = row.querySelector('.wdl-bar');
   bar.setAttribute('aria-label', `${cell.win.toFixed(1)}% won, ${cell.draw.toFixed(1)}% drawn, ${cell.loss.toFixed(1)}% lost`);
@@ -51,13 +55,23 @@ function render() {
     return row;
   }));
   const who = state.side ? `Openings for ${state.side === 'white' ? 'White' : 'Black'}` : 'Openings';
-  caption.textContent = `${who} ranked by score ${atBand(state.band)}`;
+  caption.textContent = `${who} ranked by score${state.band === ALL ? ', all ratings' : ` ${atBand(state.band)}`}`;
+  // Written by the build for every rating (src/renderOpenings.js).
+  answer.innerHTML = data.text[state.band].answer;
+  note.innerHTML = data.text[state.band].note;
 }
 
 tools.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.dataset.band) writeBandState({ ...readBandState(), band: button.dataset.band });
+  if (button.dataset.band && button.dataset.band !== ALL) {
+    const { band } = button.dataset;
+    writeBandState({ ...readBandState(), band });
+    if (state.band !== band) { state.band = band; render(); }
+  } else if (button.dataset.band) {
+    state.band = ALL;
+    render();
+  }
   else {
     state.side = button.dataset.side;
     render();
@@ -69,8 +83,9 @@ onBandStateChange((next) => {
   render();
 });
 
-const saved = readBandState().band;
-if (data.bands.includes(saved) && saved !== state.band) {
+// A rating somebody has picked before, here or on another page. Everyone else starts with all of them.
+const saved = savedBand();
+if (data.bands.includes(saved)) {
   state.band = saved;
   render();
 }

@@ -1,26 +1,17 @@
 'use strict';
 
-const readline = require('node:readline');
-
 /**
  * Bounded-prefix PGN record reader for the position/move ingest pipeline.
  *
  * Reads a PGN stream (a local file, or in production a curl|zstd pipe -- see
- * scripts/ingestDump.js) one line at a time via Node's `readline`, which
- * buffers only the current line plus a small internal lookahead, never the
- * whole file. Each game's own header block + movetext is accumulated in a
- * small per-game array (a few hundred bytes to a few KB), discarded the
- * instant that game is emitted -- so memory use is bounded by one game at a
- * time, not by file size, which is the property that actually matters when
- * a real monthly database dump is on the order of hundreds of GB
- * decompressed. `readline` rather than a hand-rolled byte-buffer scanner is
- * a deliberate, disclosed choice: it gets the same "never materialize the
- * whole file" property with far less code and no new dependency, at the
- * cost of assuming PGN records are newline-delimited -- Lichess's own
- * documented PGN export convention, though NOT yet verified against a live
- * download by this codebase (see this module's tolerant header parsing
- * below, and scripts/dev/generateSyntheticIngestFixture.js's header
- * comment for the full disclosure of that gap).
+ * scripts/ingestDump.js) one piece at a time, holding only that piece and
+ * the unfinished line at its end, never the whole file. Each game's own
+ * header block + movetext is accumulated in a small per-game array (a few
+ * hundred bytes to a few KB), discarded the instant that game is emitted --
+ * so memory use is bounded by one piece at a time, not by file size, which
+ * is the property that actually matters when a real monthly database dump is
+ * on the order of hundreds of GB decompressed. Lines are cut here and not by
+ * `readline`, whose loop waits for a promise at every line, twenty per game.
  *
  * Each emitted game only carries `movetextPrefix`, the first `maxPlies` SAN
  * tokens (move-number markers, NAGs, comments and the trailing result token
@@ -85,12 +76,11 @@ function parseHeaderLine(line) {
  * source than that one). Async generator so the caller (aggregate-building
  * code) can `for await` it and apply backpressure naturally.
  *
- * @param {NodeJS.ReadableStream} readableStream
+ * @param {AsyncIterable<Buffer|string>} readableStream
  * @param {{maxPlies?: number}} [opts]
  * @returns {AsyncGenerator<{headers: Record<string,string>, movetextPrefix: string[]}>}
  */
 async function* iterateGames(readableStream, { maxPlies = DEFAULT_MAX_PLIES } = {}) {
-  const rl = readline.createInterface({ input: readableStream, crlfDelay: Infinity });
   let headers = null;
   let inMovetext = false;
   let movetextLines = [];
@@ -101,40 +91,44 @@ async function* iterateGames(readableStream, { maxPlies = DEFAULT_MAX_PLIES } = 
     return { headers, movetextPrefix };
   }
 
-  for await (const line of rl) {
+  /** Takes one line; returns the game that ended with it, if one did. */
+  function take(line) {
+    let game = null;
+    if (inMovetext && (line.startsWith('[') || line.trim() === '')) {
+      // Normally a blank line. A new header block without one is tolerated:
+      // finish what we had rather than losing or corrupting either game.
+      game = finalize();
+      headers = null;
+      inMovetext = false;
+      movetextLines = [];
+    }
     if (line.startsWith('[')) {
-      if (inMovetext) {
-        // A new header block started without a blank-line separator from
-        // the previous game's movetext -- tolerate it (finalize what we
-        // had) rather than losing or corrupting either game.
-        const game = finalize();
-        if (game) yield game;
-        headers = null;
-        inMovetext = false;
-        movetextLines = [];
-      }
       const parsed = parseHeaderLine(line);
       if (parsed) {
         if (!headers) headers = Object.create(null);
         headers[parsed.tag] = parsed.value;
       }
-      continue;
+    } else if (line.trim() !== '') {
+      inMovetext = true;
+      movetextLines.push(line);
     }
-    if (line.trim() === '') {
-      if (inMovetext) {
-        const game = finalize();
-        if (game) yield game;
-        headers = null;
-        inMovetext = false;
-        movetextLines = [];
-      }
-      continue;
-    }
-    inMovetext = true;
-    movetextLines.push(line);
+    return game;
   }
-  if (inMovetext) {
-    const game = finalize();
+
+  const decoder = new TextDecoder();
+  let rest = '';
+  for await (const chunk of readableStream) {
+    const text = rest + (typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true }));
+    let from = 0;
+    for (let to = text.indexOf('\n'); to >= 0; to = text.indexOf('\n', from)) {
+      const game = take(text.slice(from, text[to - 1] === '\r' ? to - 1 : to));
+      from = to + 1;
+      if (game) yield game;
+    }
+    rest = text.slice(from);
+  }
+  for (const line of [rest, '']) {
+    const game = take(line);
     if (game) yield game;
   }
 }

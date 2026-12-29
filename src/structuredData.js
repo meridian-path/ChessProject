@@ -46,6 +46,7 @@ function jsonLdScript(obj) {
 function stripHtmlToText(html) {
   return String(html)
     .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+([.,;:?!])/g, '$1') // the space a closing tag left behind
     .replace(/&rarr;/g, '->')
     .replace(/&mdash;/g, '-')
     .replace(/&middot;/g, '-')

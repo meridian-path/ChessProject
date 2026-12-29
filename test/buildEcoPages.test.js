@@ -6,13 +6,14 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { buildEcoPages, findT0CrossLink, findDrillCrossLink, pickRelatedFamilies, buildVolumeCodeRows, dominantVariation } = require('../src/buildEcoPages');
+const { buildEcoPages, findT0CrossLink, findParentLink, findDrillCrossLink, pageSide, pickRelatedFamilies, buildVolumeCodeRows, dominantVariation } = require('../src/buildEcoPages');
 const { buildEcoDataset } = require('../src/ecoData');
-const { buildFamilyIndex, t1Families, familyHubFilename } = require('../src/ecoFamilies');
+const { buildFamilyIndex, t1Families, familyHubFilename, variationPagesForOpening } = require('../src/ecoFamilies');
 const { ecoVolumeFilename, ecoIndexPageFilename, VOLUME_LABELS } = require('../src/renderEcoPages');
 const { OPENINGS } = require('../src/openings');
 const { RATING_BAND_KEYS } = require('../src/ratingBands');
 const { makeSmartExplorerFetch } = require('./helpers/fakeExplorer');
+const { keyOf } = require('./helpers/namedLines');
 
 const NAV = { repertoire: '/', openings: 'openings.html', eco: 'eco-openings.html', player: 'player.html' };
 
@@ -134,6 +135,64 @@ test('buildEcoPages: a T1 family whose main line has too few games at every rati
     }
   })
 );
+
+// A counted dataset with chosen results for chosen lines, everything else missing.
+function writeAggregates(lines) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildEcoPages-aggregates-'));
+  const positions = Object.fromEntries(lines.map(([moves, white, draws, black]) => [keyOf(moves), [white, draws, black, 0, 0, 0, {}]]));
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ retrievedAt: '2026-12-22T00:00:00Z', minGames: 50, maxPlies: 16, bands: RATING_BAND_KEYS, pools: ['bullet', 'blitz', 'rapid_classical'], shards: [{ file: 'root.json' }] }));
+  fs.writeFileSync(path.join(dir, 'root.json'), JSON.stringify({ positions: { '1400-1600': { bullet: positions } } }));
+  return dir;
+}
+
+test('buildEcoPages: a page with enough counted lines gets indexed even when its main line has no percentage at any rating', () =>
+  withTempDist(async (outDir) => {
+    const grunfeld = 'd4 Nf6 c4 g6 Nc3 d5';
+    const counted = [[grunfeld, 700, 100, 700], [`${grunfeld} Nf3 Bg7`, 300, 30, 300], [`${grunfeld} Nf3`, 200, 30, 210], [`${grunfeld} cxd5 Nxd5`, 240, 20, 230]];
+    const build = async (lines) => {
+      const aggregatesDir = writeAggregates(lines);
+      try {
+        const { written } = await buildEcoPages({ fetchImpl: () => { throw new Error('no network'); }, outDir, nav: NAV, aggregatesDir });
+        return written.find((w) => w.file === 'grunfeld-defense-variations.html');
+      } finally { fs.rmSync(aggregatesDir, { recursive: true, force: true }); }
+    };
+    const thin = await build(counted);
+    assert.equal(thin.noindex, true, 'four lines are not enough');
+    const page = await build([...counted, [`${grunfeld} cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3`, 80, 5, 70]]);
+    assert.equal(page.noindex, false);
+    assert.doesNotMatch(page.html, /content="noindex/);
+    assert.match(page.title, /Variations by Win Rate/);
+    assert.match(page.html, /I found results for 5 of the 59 named lines/);
+    assert.match(page.html, /every rating and speed added together/);
+    assert.doesNotMatch(page.html, /there are no results/);
+    // No line of the family is lost between the tables and the fold.
+    const rows = (page.html.match(/<tr><th scope="row"><b>[^<]*<\/b><span class="line-moves">E|<tr><th scope="row"><b>[^<]*<\/b><span class="line-moves">D/g) || []).length;
+    const folded = (/<ul class="line-list">[\s\S]*?<\/ul>/.exec(page.html)[0].match(/<li>/g) || []).length;
+    assert.equal(rows + folded, 59);
+  })
+);
+
+test('pageSide: a defense is Black’s and a game is White’s, whatever move the main line stops on', () => {
+  const side = (family, mainLineSide) => pageSide({ family, mainLineSide });
+  assert.equal(side('Old Indian Defense', 'white'), 'black');
+  assert.equal(side('Four Knights Game', 'black'), 'white');
+  assert.equal(side("Queen's Indian Defense, with e3", 'white'), 'black');
+  assert.equal(side('Vienna Gambit, with Max Lange Defense', 'white'), 'white', 'the gambit is White’s');
+  assert.equal(side("King's Gambit Accepted", 'black'), 'black');
+});
+
+test('findParentLink: the Accepted and Declined halves of the Queen’s Gambit lead to its page, as the King’s Gambit’s do', () => {
+  const t1 = t1Families(buildFamilyIndex(buildEcoDataset().lines));
+  const linked = t1.filter((f) => findParentLink(f)).map((f) => [f.slug, findParentLink(f).href]);
+  assert.deepEqual(linked, [['kings-gambit-accepted', 'kings-gambit.html'], ['kings-gambit-declined', 'kings-gambit.html'], ['queens-gambit-accepted', 'queens-gambit.html'], ['queens-gambit-declined', 'queens-gambit.html']]);
+});
+
+test('findDrillCrossLink: an opening with only a deck against it links to that one, and says so', () => {
+  const entry = { family: "King's Gambit Accepted", slug: 'kings-gambit-accepted' };
+  const link = findDrillCrossLink(entry, { 'vs-kings-gambit-accepted': 'drill.html#opening=vs-kings-gambit-accepted' });
+  assert.equal(link.label, "Practice against the King's Gambit Accepted");
+  assert.equal(link.href, 'drill.html#opening=vs-kings-gambit-accepted');
+});
 
 // ---------------------------------------------------------------------------
 // findT0CrossLink / resolveMainLineSide (via findT0CrossLink's own side data)
@@ -292,4 +351,27 @@ test('buildVolumeCodeRows: real data -- the 80 B20-B99 Sicilian rows are no long
     sicilianRows.map((r) => r.names.find((n) => n.name === 'Sicilian Defense').variation).filter(Boolean),
   );
   assert.ok(distinctVariations.size >= 10, `expected many distinct dominant variations across 80 codes, got ${distinctVariations.size}`);
+});
+
+test('every variations page an opening links down to links back up to it', () =>
+  withTempDist(async (outDir) => {
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { written } = await buildEcoPages({ fetchImpl, outDir, nav: NAV });
+    const familyIndex = buildFamilyIndex(buildEcoDataset().lines);
+    const pairs = OPENINGS.flatMap((o) => variationPagesForOpening(o.name, familyIndex).map((v) => [o.slug, v.href]));
+    for (const pair of [['english-opening', 'english-opening-variations.html'], ['vienna-game', 'vienna-game-variations.html'], ['kings-gambit', 'kings-gambit-accepted-variations.html'], ['kings-gambit', 'kings-gambit-declined-variations.html']]) {
+      assert.ok(pairs.some(([slug, href]) => slug === pair[0] && href === pair[1]), pair.join(' to '));
+    }
+    for (const [slug, file] of pairs) {
+      assert.ok(written.find((w) => w.file === file).html.includes(`href="${slug}.html"`), `${file} should link to ${slug}.html`);
+    }
+  })
+);
+
+test('one branch of an opening keeps its own page as it was and gains a link, never the "same opening" treatment', () => {
+  const familyIndex = buildFamilyIndex(buildEcoDataset().lines);
+  const accepted = familyIndex.find((f) => f.family === "King's Gambit Accepted");
+  assert.equal(findT0CrossLink(accepted), null);
+  assert.equal(findParentLink(accepted).href, 'kings-gambit.html');
+  assert.equal(findParentLink(familyIndex.find((f) => f.family === 'Vienna Game')), null);
 });

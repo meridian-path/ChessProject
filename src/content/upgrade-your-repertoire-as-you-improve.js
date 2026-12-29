@@ -2,6 +2,7 @@
 
 const { atBand, bandLabel } = require('../ratingBands');
 const { sideName } = require('../render');
+const { bestOpenings } = require('../winRates');
 
 /**
  * Editorial guide answering "should I change my openings as I improve?" --
@@ -9,11 +10,9 @@ const { sideName } = require('../render');
  * answer (the query evidence behind this task). Two kinds of claim are kept
  * separate, same discipline as every other guide in this directory: general
  * chess-improvement study advice (stated as such), and this build's own
- * real numbers (computed from ctx.entries). The real-numbers section
- * reuses scoreRangeAcrossBands() and rankOpeningsByScore(), the same
- * functions should-you-study-openings-under-1500.js and
- * bestOpeningsByRatingBand.js already use -- no new statistics invented
- * for this page.
+ * real numbers. The best opening at each rating is openings.html's own
+ * (winRates.js's bestOpenings), and the spread across ratings is the
+ * scoreRangeAcrossBands() that should-you-study-openings-under-1500.js uses.
  */
 
 const { BANDS, SIDES, bandSlug } = require('./bestOpeningsByRatingBand');
@@ -57,27 +56,19 @@ const TRANSITIONS = [
 ];
 
 function render(ctx) {
-  const { entries, rankOpeningsByScore, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable } = ctx;
+  const { entries, winRates = null, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable } = ctx;
 
-  // Real check #1: does the TOP-ranked tracked opening for each side change
-  // as you move up through the bands, or does the same one stay on top the
-  // whole way? A genuinely checkable answer to "do I need to reconsider my
-  // opening as I improve," computed fresh from this build's own data.
-  const topBySideAndBand = SIDES.map((side) => {
-    const sideEntries = entries.filter((e) => e.openingConfig.side === side);
-    const perBand = BANDS.map((band) => {
-      const ranked = rankOpeningsByScore(sideEntries, band);
-      return { band, top: ranked[0] || null };
-    });
-    const distinctTops = new Set(perBand.map((b) => (b.top ? b.top.slug : null)).filter(Boolean));
-    return { side, perBand, changes: distinctTops.size > 1, distinctCount: distinctTops.size };
-  });
-
-  const topRows = topBySideAndBand
-    .flatMap(({ side, perBand }) =>
-      perBand.map(({ band, top }) => `<tr><td>${sideName(side)}</td><td>${escapeHtml(bandLabel(band))}</td><td>${top ? `<a href="${escapeHtml(top.slug)}.html">${displayName(top.name)}</a> (${formatPct(top.usedBalanced && top.scoreForSideBalanced != null ? top.scoreForSideBalanced : top.scoreForSide)}%)` : 'not enough data'}</td></tr>`)
-    )
-    .join('');
+  // Real check #1: does the best opening for each color change on the way up,
+  // and how often is the next one too close to it to call?
+  const bests = SIDES.flatMap((side) => BANDS.map((band) => ({ side, band, ...(winRates ? bestOpenings(winRates, band, side) : { best: null, close: [] }) })));
+  const ranked = bests.filter((b) => b.best);
+  const changes = SIDES.some((side) => new Set(ranked.filter((b) => b.side === side).map((b) => b.best)).size > 1);
+  const tight = ranked.filter((b) => b.close.length > 0).length;
+  const topCell = (side, band) => {
+    const { best } = bests.find((b) => b.side === side && b.band === band);
+    return best ? `<td><a href="${escapeHtml(best.href)}">${displayName(best.name)}</a> (${formatPct(best.bands[band].score)}%)</td>` : '<td>not enough data</td>';
+  };
+  const topRows = BANDS.map((band) => `<tr><td>${escapeHtml(bandLabel(band))}</td>${SIDES.map((side) => topCell(side, band)).join('')}</tr>`).join('');
 
   // Real check #2: how much does each tracked opening's OWN score actually
   // move between its lowest- and highest-scoring band? Same computation
@@ -97,10 +88,10 @@ function render(ctx) {
     <p><strong>You usually don&rsquo;t have to change openings when your rating goes up.</strong> ${avgRange != null ? `On average, an opening&rsquo;s best rating is only ${avgRange} points better than its worst, so what works for you now should keep working.` : 'Openings tend to score about the same at every rating.'}</p>
 
     <h2>What scores best at each rating</h2>
-    ${topRows ? wrapTable(`<table><caption class="sr-only">Top-scoring tracked opening by side and rating</caption><thead><tr><th scope="col">Side</th><th scope="col">Rating</th><th scope="col">Top opening</th></tr></thead><tbody>${topRows}</tbody></table>`, 'Top-scoring tracked opening by side and rating band') : '<p class="empty-note">Band data was not available for this build.</p>'}
-    <p>${topBySideAndBand.every((s) => !s.changes)
-      ? 'The leader is the same at every rating, for both colors.'
-      : 'The name at the top changes from one rating to the next, but usually by less than a point or two, which isn&rsquo;t enough to switch for. Only games between evenly matched players count here.'}</p>
+    ${wrapTable(`<table><caption class="sr-only">Best scoring opening for each color at each rating</caption><thead><tr><th scope="col">Rating</th><th scope="col">For White</th><th scope="col">For Black</th></tr></thead><tbody>${topRows}</tbody></table>`, 'Best scoring opening for each color at each rating')}
+    <p>${changes
+      ? 'The name at the top changes on the way up.'
+      : 'The name at the top never changes.'}${tight > 0 ? ` In ${tight === ranked.length ? 'every one of these' : `${tight} of these ${ranked.length}`} cases the next one down is too close to call, so a new name isn&rsquo;t a reason to switch.` : ''} The numbers are scores, which count a draw as half a win.</p>
 
     <h2>What to add at each step</h2>
     <p>This part is ordinary coaching advice and doesn&rsquo;t come from the data.</p>

@@ -6,20 +6,16 @@ const { sideName } = require('../render');
 /**
  * Editorial guide answering "how should I prepare openings differently for
  * rapid than for blitz or classical?" -- distinct from
- * opening-strategy-by-time-control.js's own broader "does my opening need
- * to change across time controls" survey (which explicitly limits itself to
- * a light "practical way to use this" note on rapid, not a dedicated
- * prep-depth guide). This page answers a narrower, more actionable
- * question: how MUCH opening prep actually pays off at rapid time
+ * src/renderSpeeds.js, which ranks the openings at each speed. This page
+ * answers a narrower, more actionable question: how MUCH opening prep actually pays off at rapid time
  * controls, and which of this build's own tracked openings fit that prep
  * budget.
  *
  * Same two-claims-kept-separate discipline as every other guide in this
  * directory: general, well-established chess advice about time pressure
  * and prep depth (stated as such, not as this site's own finding), and
- * this build's own measured numbers (computed from ctx.entries, with the
- * same honest pool disclosure opening-strategy-by-time-control.js already
- * uses). This build only ever fetches one speed pool (blitz, in the
+ * this build's own measured numbers (computed from ctx.entries, with an
+ * honest pool disclosure). This build only ever fetches one speed pool (blitz, in the
  * normal aggregate-backed build -- src/explorerSource.js's
  * actualPoolSpeeds()), so this page uses that blitz data as a stated
  * proxy for rapid rather than claiming rapid-specific numbers it doesn't
@@ -81,7 +77,7 @@ function render(ctx) {
       <li>After each rapid game, find the move where you ran out of preparation and learn what you should have played there.</li>
     </ol>
 
-    <p>The <a href="opening-report.html">opening report</a> will do that last step for your recent games. If you also play other speeds, there&rsquo;s a guide to <a href="opening-strategy-by-time-control.html">blitz and classical openings</a>.</p>
+    <p>The <a href="opening-report.html">opening report</a> will do that last step for your recent games. If you also play other speeds, there&rsquo;s a list of <a href="opening-strategy-by-time-control.html">the best openings for bullet, blitz and rapid</a>.</p>
   `;
 }
 

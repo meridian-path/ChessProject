@@ -26,8 +26,7 @@
  *     page's primary feature, so the fetch starts immediately rather than
  *     waiting on any user action, and is cached in memory once resolved.
  *   - The ~170 KB-gzip FEN reverse-lookup table is fetched lazily, once,
- *     the first time a visitor actually needs FEN identification (a paste,
- *     or a free-play move) -- deferred because it is used far less often
+ *     the first time a visitor pastes a game or moves a piece -- deferred because it is used far less often
  *     than search and is over 3x the payload.
  * Both are declared exceptions to this site's file:// invariant (see
  * TESTING.md). Either fetch() failing (e.g. this page opened directly from
@@ -40,7 +39,6 @@ const { mountFreeBoard } = require('../boardWidgetFree');
 const { parsePgnSafe, parseFenSafe } = require('../pgnWrapper');
 const { Chess } = require('chess.js');
 
-const STORAGE_KEY = 'lichess-stats.eco-explorer.v1';
 const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of how many rows match
 
 (function () {
@@ -61,16 +59,11 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
   }
 
   const boardMount = document.getElementById('explorer-board-mount');
-  const currentLineEl = document.getElementById('explorer-current-line');
-  const identifyStatusEl = document.getElementById('explorer-identify-status');
+  const nameEl = document.getElementById('explorer-current-line');
+  const noteEl = document.getElementById('explorer-identify-status');
   const searchInput = document.getElementById('explorer-search-input');
   const resultCountEl = document.getElementById('explorer-result-count');
   const resultsEl = document.getElementById('explorer-results');
-  const fenInput = document.getElementById('explorer-fen-input');
-  const fenSubmit = document.getElementById('explorer-fen-submit');
-  const pgnInput = document.getElementById('explorer-pgn-input');
-  const pgnSubmit = document.getElementById('explorer-pgn-submit');
-  const pasteErrorEl = document.getElementById('explorer-paste-error');
   if (!boardMount || !searchInput || !resultsEl) return;
 
   // --- search line index: fetched eagerly (this page's primary feature), cached in memory --
@@ -124,17 +117,56 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     return null;
   }
 
-  async function identifyFen(fen) {
-    identifyStatusEl.textContent = 'Identifying position…';
-    const reverseIndex = await loadReverseLookup();
-    if (!reverseIndex) {
-      identifyStatusEl.textContent = 'Position identification needs a network connection (this page was likely opened directly from disk).';
-      return;
+  // --- what the position or game is called ------------------------------------
+
+  /** [fen, eco, name] of a position, null without one. Throws when the table didn't load. */
+  async function nameOf(fen) {
+    const table = await loadReverseLookup();
+    if (!table) throw new Error('no table');
+    return binarySearchFen(table, truncateFenForLookup(fen));
+  }
+
+  /**
+   * The last position of a game that has a name of its own, which is how
+   * Lichess names a whole game too. Names from the searchable list win over the
+   * second source, whose wording is different.
+   */
+  async function nameOfGame(fens) {
+    await lineIndexPromise;
+    const listed = new Set((lineIndexData || []).map((row) => row[1]));
+    let other = null;
+    for (let i = fens.length - 1; i >= 0; i--) {
+      const row = await nameOf(fens[i]);
+      if (row && listed.has(row[2])) return { row, ply: i + 1 };
+      if (row && !other) other = { row, ply: i + 1 };
     }
-    const match = binarySearchFen(reverseIndex, truncateFenForLookup(fen));
-    identifyStatusEl.textContent = match
-      ? `Identified: ${match[2]} (${match[1]})`
-      : 'This position doesn’t have a name in the database.';
+    return other;
+  }
+
+  function showName(name, eco) {
+    nameEl.textContent = eco ? `${name} (${eco})` : name;
+  }
+
+  /** A sentence under the name, then links to the pages about that opening. */
+  function showNote(text, name) {
+    noteEl.replaceChildren(document.createTextNode(text));
+    if (!name) return;
+    const row = (lineIndexData || []).find((r) => r[1] === name);
+    const base = name.split(':')[0];
+    const links = [[t0Map[name] || t0Map[base], `${base}: win rate and replies`], [row && row[4], 'Its variations']];
+    for (const [href, label] of links) {
+      if (!href) continue;
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = label;
+      noteEl.append(' ', a);
+    }
+  }
+
+  const NO_TABLE = 'I can’t look the name up right now because the list didn’t load. Try reloading the page.';
+
+  function numbered(sans) {
+    return sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ');
   }
 
   // --- board -----------------------------------------------------------------
@@ -163,61 +195,75 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
   }
 
   function mountLine(row) {
+    asked++;
     teardownBoard();
     const [eco, name, , sanText] = row;
-    const sanTokens = sanText.split(' ').filter(Boolean);
-    const { fens, labels, finalFen } = replaySanLine(sanTokens);
+    const { fens, labels } = replaySanLine(sanText.split(' ').filter(Boolean));
     replayHandle = mountReplayBoard(boardMount, { fens, labels, startIndex: fens.length - 1 });
-    currentLineEl.textContent = `${name} (${eco}) - ${sanTokens.join(' ')}`;
-    identifyFen(finalFen);
+    showName(name, eco);
+    showNote(`${numbered(labels.slice(1))}.`, name);
+  }
+
+  // Goes up with everything the visitor asks for, so a slow answer to an older
+  // question never lands on top of a newer one.
+  let asked = 0;
+
+  /** The board to move pieces on, from the start or from a pasted position. */
+  async function mountFreePlay(fen) {
+    const mine = ++asked;
+    teardownBoard();
+    let last = null;
+    const sayWhere = async (position) => {
+      const now = ++asked;
+      try {
+        const row = await nameOf(position);
+        if (now !== asked) return;
+        if (row) last = row;
+        if (last) showName(last[2], last[1]);
+        else showName('No name for this position');
+        showNote(row ? '' : last ? 'That’s the last name it had. The position on the board has none of its own.' : 'It isn’t in the list. A pasted game works better, because I can look back through its moves.', last && last[2]);
+      } catch (err) {
+        if (now === asked) showNote(NO_TABLE);
+      }
+    };
+    freeBoardHandle = mountFreeBoard(boardMount, { fen, onMove: (info) => sayWhere(info.fen) });
+    if (fen && mine === asked) await sayWhere(freeBoardHandle.chess.fen());
+  }
+
+  async function mountGame(game) {
+    const mine = ++asked;
+    const fens = game.moves.map((m) => m.fen);
+    const labels = game.moves.map((m) => m.san);
+    let found = null;
+    let failed = false;
+    try { found = await nameOfGame(fens); } catch (err) { failed = true; }
+    if (mine !== asked) return;
+    teardownBoard();
+    const { White: white, Black: black } = game.headers;
+    if (white && black && white !== '?' && black !== '?') labels[labels.length - 1] += ` (${white} against ${black})`;
+    replayHandle = mountReplayBoard(boardMount, { fens, labels, startIndex: found ? found.ply - 1 : fens.length - 1 });
+    if (failed) { showName('Your game'); showNote(NO_TABLE); return; }
+    if (!found) { showName('No name for this one'); showNote('None of its positions are in the list.'); return; }
+    showName(found.row[2], found.row[1]);
+    const moves = numbered(labels.slice(0, found.ply));
+    showNote(found.ply < fens.length ? `Named by its first ${found.ply === 1 ? 'move' : `${Math.ceil(found.ply / 2)} moves`}: ${moves}. After that it has no name of its own.` : `${moves}.`, found.row[2]);
   }
 
   /**
-   * @param {string} [fen]
-   * @param {boolean} [autoIdentify] Whether to run the (network-fetching)
-   *   identify pass immediately on mount. `false` for the plain default
-   *   starting position on first page load -- firing the lazy
-   *   reverse-lookup fetch() merely because a visitor landed on the page,
-   *   before they've done anything, would defeat the entire point of
-   *   making it lazy (see this file's header comment and
-   *   src/ecoExplorerData.js's). `true` for a position the visitor (or a
-   *   restored localStorage value) actually asked to see.
+   * What was typed or pasted: a position, a game, moves with a mistake in them,
+   * or none of those, which makes it a name to search for.
    */
-  function mountFreePlay(fen, autoIdentify = true) {
-    teardownBoard();
-    freeBoardHandle = mountFreeBoard(boardMount, {
-      fen,
-      onMove: (info) => {
-        currentLineEl.textContent = `Free play. Last move: ${info.san}`;
-        identifyFen(info.fen);
-      },
-    });
-    if (fen) {
-      currentLineEl.textContent = 'Free play from a pasted position.';
-      if (autoIdentify) identifyFen(freeBoardHandle.chess.fen());
-    } else {
-      currentLineEl.textContent = 'Free play from the starting position. Move a piece to begin.';
-      identifyStatusEl.textContent = '';
+  function readPasted(text) {
+    if (/^\s*([pnbrqk1-8]+\/){7}[pnbrqk1-8]+/i.test(text)) {
+      const fields = text.trim().split(/\s+/);
+      const result = parseFenSafe([...fields, ...['w', 'KQkq', '-', '0', '1'].slice(fields.length - 1)].join(' '));
+      return result.ok ? { fen: result.fen } : { problem: result.message };
     }
-  }
-
-  /** A validated (parseFenSafe-checked) header FEN, or null if absent/invalid. */
-  function mountPgnResult(result) {
-    teardownBoard();
-    const plyFens = result.moves.map((m) => m.fen);
-    const plyLabels = result.moves.map((m) => m.san);
-    let startFen;
-    if (result.headers.FEN) {
-      const validated = parseFenSafe(result.headers.FEN);
-      if (validated.ok) startFen = validated.fen;
-    }
-    const fens = startFen ? [startFen, ...plyFens] : (plyFens.length > 0 ? plyFens : [result.finalFen]);
-    const labels = startFen ? ['Starting position', ...plyLabels] : (plyLabels.length > 0 ? plyLabels : ['Position']);
-    replayHandle = mountReplayBoard(boardMount, { fens, labels, startIndex: fens.length - 1 });
-    const white = result.headers.White || '?';
-    const black = result.headers.Black || '?';
-    currentLineEl.textContent = `${white} vs ${black}${result.headers.Event ? ` (${result.headers.Event})` : ''}`;
-    identifyFen(result.finalFen);
+    const isGame = /^\s*(\[|1\s*\.)/.test(text);
+    if (!isGame && !/^\s*([a-h][1-8]|[a-h]x|[KQRBN][a-h1-8x]|O-O)/.test(text)) return {};
+    const result = parsePgnSafe(isGame ? text : text.replace(/[,;]/g, ' '));
+    if (result.ok && result.moves.length) return { game: result };
+    return { problem: result.ok ? 'There are no moves in there.' : result.message };
   }
 
   // --- search / filter ---------------------------------------------------------
@@ -286,8 +332,8 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
       btn.addEventListener('click', () => {
         mountLine(row);
         // On a phone the board is above the list, so picking a line looked like nothing happened.
-        const { top, bottom } = boardMount.getBoundingClientRect();
-        if (top < 0 || bottom > window.innerHeight) boardMount.scrollIntoView({ block: 'start' });
+        const { bottom } = boardMount.getBoundingClientRect();
+        if (nameEl.getBoundingClientRect().top < 0 || bottom > window.innerHeight) nameEl.scrollIntoView({ block: 'start' });
       });
       nameTd.appendChild(btn);
       if (t0Map[name]) {
@@ -319,13 +365,18 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
 
   async function runSearch() {
     const typed = searchInput.value.trim();
-    const needle = needleFor(typed);
-    window.history.replaceState(null, '', typed ? `#q=${encodeURIComponent(typed)}` : window.location.pathname);
+    // A pasted game is too long for an address, and has people's names in it.
+    window.history.replaceState(null, '', typed && typed.length < 200 && !typed.startsWith('[') ? `#q=${encodeURIComponent(typed)}` : window.location.pathname);
+    const { fen, game, problem } = readPasted(typed);
+    if (fen) mountFreePlay(fen);
+    if (game) mountGame(game);
+    const needle = fen || typed.startsWith('[') ? '' : needleFor(typed);
     if (needle.length === 0) {
       renderResults([], 0);
+      resultCountEl.textContent = problem || '';
       return;
     }
-    if (!lineIndexData && !lineIndexFailed) resultCountEl.textContent = 'Loading search index…';
+    if (!lineIndexData && !lineIndexFailed) resultCountEl.textContent = 'Loading the list…';
     const lineIndex = lineIndexData || (await lineIndexPromise);
     // The visitor may have kept typing (or cleared the field) while this
     // awaited -- a newer input event already re-triggered runSearch for
@@ -338,6 +389,8 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     }
     const matched = lineIndex.filter((row) => matchesQuery(row, needle));
     renderResults(matched.slice(0, MAX_RESULTS_RENDERED), matched.length);
+    if (matched.length === 0 && game) resultCountEl.textContent = '';
+    if (matched.length === 0 && problem) resultCountEl.textContent = problem;
   }
 
   let searchDebounceHandle = null;
@@ -345,82 +398,13 @@ const MAX_RESULTS_RENDERED = 100; // keep the results DOM small regardless of ho
     if (searchDebounceHandle) clearTimeout(searchDebounceHandle);
     searchDebounceHandle = setTimeout(runSearch, 80);
   });
+
+  // --- initial state ---------------------------------------------------------
+
+  mountFreePlay();
   const searched = new URLSearchParams(window.location.hash.slice(1)).get('q');
   if (searched) {
     searchInput.value = searched;
     runSearch();
   }
-
-  // --- localStorage: last-viewed position (validated on every read, per security-standards.md 4.4) --
-
-  function loadLastFen() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (typeof parsed !== 'object' || parsed === null || typeof parsed.fen !== 'string') return null;
-      // Never trust a stored FEN directly -- re-run the same validation a
-      // pasted FEN gets, since a stored value is attacker-writable via any
-      // past XSS or a shared machine (security-standards.md 4.4).
-      const validated = parseFenSafe(parsed.fen);
-      return validated.ok ? validated.fen : null;
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function saveLastFen(fen) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ fen }));
-    } catch (err) {
-      // localStorage unavailable (private mode, quota, disabled) -- fine, just don't persist.
-    }
-  }
-
-  // --- PGN / FEN paste -----------------------------------------------------------
-
-  function showPasteError(message) {
-    pasteErrorEl.textContent = message || '';
-  }
-
-  function runFenSubmit() {
-    showPasteError('');
-    const result = parseFenSafe(fenInput.value);
-    if (!result.ok) {
-      showPasteError(result.message);
-      return;
-    }
-    mountFreePlay(result.fen);
-    saveLastFen(result.fen);
-  }
-
-  function runPgnSubmit() {
-    showPasteError('');
-    // Point 5 of the security spec ("yield to the UI, never freeze the tab
-    // on a large-but-under-cap input"): run the actual parse on the next
-    // task-queue turn so this click handler returns immediately and the
-    // browser can paint a working state first, rather than blocking the
-    // main thread synchronously on a worst-case-sized (still under-cap)
-    // paste.
-    identifyStatusEl.textContent = 'Reading PGN…';
-    setTimeout(() => {
-      const result = parsePgnSafe(pgnInput.value);
-      if (!result.ok) {
-        identifyStatusEl.textContent = '';
-        showPasteError(result.message);
-        return;
-      }
-      mountPgnResult(result);
-      saveLastFen(result.finalFen);
-    }, 0);
-  }
-
-  if (fenSubmit) fenSubmit.addEventListener('click', runFenSubmit);
-  if (pgnSubmit) pgnSubmit.addEventListener('click', runPgnSubmit);
-
-  // --- initial state ---------------------------------------------------------
-
-  const restoredFen = loadLastFen();
-  mountFreePlay(restoredFen || undefined);
-  renderResults([], 0);
 })();

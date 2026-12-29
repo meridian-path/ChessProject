@@ -129,45 +129,6 @@ function t1Families(familyIndex) {
   return familyIndex.filter((f) => f.lineCount >= MIN_T1_LINES);
 }
 
-/**
- * Builds one family's lines into a nested tree keyed by `segments` (the
- * comma-separated path after the family name's colon, already parsed by
- * ecoData.js's parseFamilyVariation -- never re-parsed here). Each node is
- * `{ label, lines: Array, children: Map<string, node> }`; `lines` holds
- * EVERY dataset row whose segments path lands exactly here -- an array,
- * not a single line, because the vendored dataset's own README documents
- * that "multiple entries may exist for one opening so common transpositions
- * resolve": verified against the real data, 31 distinct segment paths in
- * the Sicilian Defense family alone carry more than one row (different
- * move orders reaching the same named position). An earlier version of
- * this function stored a single `line` and silently dropped 64 of the
- * Sicilian's 391 real rows to a last-write-wins overwrite -- `lines` (an
- * array, possibly empty for a pure grouping node with no line of its own)
- * is what keeps every row. The family's own root-level line(s) (no colon,
- * `segments.length === 0`) attach directly to the returned root node.
- *
- * @param {Array} linesForFamily
- * @returns {{label:null, lines:Array, children:Map}}
- */
-function buildVariationTree(linesForFamily) {
-  const root = { label: null, lines: [], children: new Map() };
-  for (const line of linesForFamily) {
-    if (line.segments.length === 0) {
-      root.lines.push(line);
-      continue;
-    }
-    let node = root;
-    for (const seg of line.segments) {
-      if (!node.children.has(seg)) {
-        node.children.set(seg, { label: seg, lines: [], children: new Map() });
-      }
-      node = node.children.get(seg);
-    }
-    node.lines.push(line);
-  }
-  return root;
-}
-
 // Suffix applied to every T1 family hub filename (`${slug}-variations.html`),
 // never just `${slug}.html`. Required, not stylistic: measured against the
 // real vendored data, 8 of the 64 T1 family slugs collide exactly with an
@@ -212,5 +173,4 @@ module.exports = {
   sideForLine,
   buildFamilyIndex,
   t1Families,
-  buildVariationTree,
 };

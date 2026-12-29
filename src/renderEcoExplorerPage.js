@@ -25,9 +25,9 @@
  * (crawlable, works with JavaScript disabled) -- the full 3,810-line list
  * itself does not need to be duplicated here as static HTML, since every
  * one of those lines is already server-rendered somewhere crawlable: 94.7%
- * of them inside a T1 family hub's variation tree (src/renderEcoPages.js's
- * renderVariationTree, which -- verified in test/buildEcoPages.test.js --
- * loses zero rows), the rest inside the T2 browse index. Design-standards
+ * of them on a T1 family's variations page (src/renderEcoPages.js, which --
+ * verified in test/buildEcoPages.test.js -- loses zero rows), the rest
+ * inside the T2 browse index. Design-standards
  * section 6's "T3's full row list must exist either in the initial HTML or
  * in a crawlable T2 index" is satisfied by that OR, not by this page
  * duplicating ~400 KB of markup nobody would read.
@@ -53,7 +53,7 @@ const ECO_EXPLORER_LEGAL_LINKS = { privacy: 'privacy.html', about: 'about.html',
 // genuine SEO defect regardless of what any one check happens to catch --
 // not something to knowingly reintroduce just because the tooling wouldn't
 // flag it yet.
-const EXPLORER_TITLE_BASE = 'Interactive ECO Opening Explorer';
+const EXPLORER_TITLE_BASE = 'What Chess Opening Is This? Name It by Its Moves';
 
 /**
  * `<script type="application/json" id="...">` block, `<` escaped to
@@ -80,15 +80,12 @@ function jsonDataScript(id, data) {
  */
 function renderEcoExplorerPage({ nav, t0CrossLinkMap, lineIndexUrl, reverseLookupUrl, topFamilies, stats }) {
   const title = pageTitle(EXPLORER_TITLE_BASE);
-  let description = `Search all ${stats.totalLines.toLocaleString()} named chess openings by name, ECO code, or move sequence. Play any line on the board, or paste a FEN or PGN to identify a position.`;
-  if (description.length > 160) {
-    description = `Search all ${stats.totalLines.toLocaleString()} named chess openings by name, ECO code, or move. Play any line, or paste a FEN/PGN to identify a position.`;
-  }
+  const description = `Paste a game, a few moves or a FEN and see what the chess opening is called. Or look one up by name or code, from a list of ${stats.totalLines.toLocaleString()}.`;
   const canonical = absoluteUrl(ECO_EXPLORER_FILE);
   const breadcrumbItems = [
     { label: 'Home', href: nav.home },
     { label: 'Chess Opening Encyclopedia', href: ECO_INDEX_FILE },
-    { label: 'Explorer', href: ECO_EXPLORER_FILE },
+    { label: 'Name an opening', href: ECO_EXPLORER_FILE },
   ];
 
   // No DefinedTermSet block on this page (craft-audit item 5, second half):
@@ -112,81 +109,45 @@ function renderEcoExplorerPage({ nav, t0CrossLinkMap, lineIndexUrl, reverseLooku
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, jsonLd })}
+${renderDocumentHead({ ads: false, title, description, canonical, jsonLd })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'eco')}
   <main id="main-content">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'ECO opening explorer',
-      subtitle: `Search all ${stats.totalLines.toLocaleString()} named lines across ${stats.totalFamilies} families and every ECO code, A&ndash;E. You can play any
-        line on the board, or paste a FEN or PGN to find out what an opening is called. The names are from the
-        CC0-licensed <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.`,
+      title: 'What opening is this?',
+      subtitle: `Paste a game or its first few moves and I’ll tell you what the opening is called. You can also make the moves on the
+        board, or type a name to see how it goes.`,
     })}
 
     <noscript>
-      <p class="explorer-noscript">This tool needs JavaScript to search and play. Browse the
-        <a href="${ECO_INDEX_FILE}">full Chess Opening Encyclopedia</a> or jump straight to a family guide below --
-        every line is also listed there as plain text.</p>
+      <p class="explorer-noscript">This needs JavaScript. Every opening is also listed as plain text in the
+        <a href="${ECO_INDEX_FILE}">chess opening encyclopedia</a>.</p>
     </noscript>
 
     <div class="explorer-layout" data-explorer-app>
+      <form class="explorer-ask" id="explorer-search-form" role="search" onsubmit="return false">
+        <label for="explorer-search-input">Moves, a PGN, a FEN or a name</label>
+        <textarea id="explorer-search-input" rows="2" placeholder="1. e4 c5 2. Nf3 d6" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <!-- The answer follows every keystroke. The button is here for anyone who
+             moves through forms with a screen reader or presses Enter to send. -->
+        <button type="submit" class="sr-only">Look it up</button>
+      </form>
       <div class="explorer-board-panel">
-        <!-- sr-only h2 (accessibility fix, same pattern src/buildStatic.js's
-             homeDemoMarkup() and src/renderRepertoireExplorer.js's own board
-             panel already use): this figure was the page's only section
-             between the page's h1 and the first visible h2 ("Or browse by
-             family"), and cm-chessboard's Accessibility extension injects
-             its own h3 heading ("Move piece") client-side inside
-             #explorer-board-mount once the widget mounts -- with no h2
-             ancestor yet, that skipped a level (h1 straight to h3). Reusing
-             the figure's own aria-label text as a visually-hidden real
-             heading fixes the sequence for real (h1, h2, h3 in order)
-             without changing anything visible. Note for future editors: no
-             literal angle-bracket tag mentions in this comment, on purpose
-             -- test/buildEcoExplorer.test.js's "one H1" check greps the
-             raw rendered HTML with a naive regex that can't tell a comment
-             from real markup, so writing out the actual h1 tag with its
-             brackets here would itself count as a second one. -->
+        <p id="explorer-current-line" class="explorer-current-line" role="status">Waiting for a move</p>
+        <p id="explorer-identify-status" class="explorer-identify-status">The names are the ones Lichess uses.</p>
+        <!-- The h2 keeps the heading order whole: the board adds an h3 of its own
+             when it loads. -->
         <figure class="board-figure" aria-label="Explorer board">
           ${spriteDefsHtml()}
-          <h2 class="sr-only">Explorer board</h2>
+          <h2 class="sr-only">Board</h2>
           <div id="explorer-board-mount" class="explorer-board-mount"></div>
         </figure>
-        <p id="explorer-current-line" class="explorer-current-line" role="status" aria-live="polite"></p>
-        <p id="explorer-identify-status" class="explorer-identify-status" role="status" aria-live="polite"></p>
-
-        <details class="explorer-paste">
-          <summary>Identify a position from a FEN or PGN</summary>
-          <div class="explorer-paste-inputs">
-            <label for="explorer-fen-input">FEN</label>
-            <div class="explorer-paste-row">
-              <input type="text" id="explorer-fen-input" placeholder="e.g. rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2" autocomplete="off">
-              <button type="button" id="explorer-fen-submit">Identify position</button>
-            </div>
-            <label for="explorer-pgn-input">PGN</label>
-            <textarea id="explorer-pgn-input" rows="5" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 ..."></textarea>
-            <button type="button" id="explorer-pgn-submit">Identify game</button>
-          </div>
-          <p id="explorer-paste-error" class="explorer-error" role="alert"></p>
-        </details>
       </div>
-
       <div class="explorer-search-panel">
-        <form class="lookup-form" id="explorer-search-form" role="search" onsubmit="return false">
-          <label for="explorer-search-input">Search by name, ECO code, or move</label>
-          <input type="text" id="explorer-search-input" placeholder="e.g. Najdorf, B90, or e4 c5" autocomplete="off">
-          <!-- Results filter live on every keystroke (src/browser/ecoExplorer.client.js);
-               this form is never actually submitted (onsubmit="return false" above). A
-               real, focusable submit control is still required (WCAG 2.1 H32 / html-validate's
-               wcag/h32) for anyone relying on Enter-to-submit or a screen reader's form
-               navigation -- visually hidden, not removed, since the live filtering already
-               covers sighted mouse/keyboard use. -->
-          <button type="submit" class="sr-only">Search</button>
-        </form>
         <p id="explorer-result-count" class="explorer-result-count" role="status" aria-live="polite"></p>
-        <section id="explorer-results" class="table-scroll" tabindex="0" aria-label="Search results"></section>
+        <section id="explorer-results" class="table-scroll" tabindex="0" aria-label="Openings that match"></section>
       </div>
     </div>
 

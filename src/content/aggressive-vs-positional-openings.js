@@ -7,7 +7,7 @@ const { sideName } = require('../render');
  * Editorial guide answering "which opening fits my playing style?" -- the
  * aggressive/tactical vs. solid/positional framing players already use to
  * pick a repertoire. Two kinds of claim are kept strictly separate, same
- * discipline as opening-strategy-by-time-control.js: the STYLE label on
+ * discipline as the other guides here: the STYLE label on
  * each tracked opening is conventional chess reputation (stated as such,
  * cited nowhere on this site as a measurement), while the draw-rate
  * numbers are 100% real, computed from ctx.entries the same as every
@@ -45,6 +45,9 @@ const STYLE = {
   'kings-indian-defense': { label: 'aggressive', blurb: 'Black gives White the center and then goes for the king' },
   'nimzo-indian-defense': { label: 'positional', blurb: 'Black damages White’s pawns and then plays against them' },
   'slav-defense': { label: 'positional', blurb: 'sturdy, and the bishop on c8 isn’t shut in. There are wild lines, but you can skip them' },
+  'english-opening': { label: 'positional', blurb: 'White holds back in the center and plays on the queenside' },
+  'vienna-game': { label: 'aggressive', blurb: 'f4 is coming sooner or later, though you can play it like a slow Italian if you want' },
+  'kings-gambit': { label: 'aggressive', blurb: 'White gives up a pawn on move two and goes for the king' },
 };
 
 const STYLE_LABELS = { aggressive: 'Aggressive', positional: 'Positional', flexible: 'Flexible' };

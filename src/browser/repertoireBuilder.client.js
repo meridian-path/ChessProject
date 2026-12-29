@@ -1,32 +1,17 @@
 'use strict';
 
 /**
- * Repertoire Builder v1 (spec section 3.1) -- esbuild entry point for
- * repertoire-builder.html's bundle (src/buildStatic.js's
- * buildRepertoireBuilderBundle() call, unchanged by this task -- see
- * src/renderRepertoireBuilder.js's header comment).
+ * repertoire-builder.html. Everything happens in the visitor's browser: the
+ * repertoires live in localStorage, the scores are this site's own files, and
+ * nothing is sent anywhere.
  *
- * Everything here runs entirely in the visitor's browser: repertoires are
- * built, saved (localStorage key rb.repertoires.v1, spec 3.1 PERSISTENCE),
- * and exported with zero data ever sent to any server. Band data
- * (src/browser/bandData.client.js) is a static, same-origin fetch of this
- * site's own committed shard files -- also never a third-party call.
- *
- * State model: `current` is always either `null` (no repertoire open) or a
- * direct reference into `repertoires` (the parsed localStorage array) --
- * mutating `current` via src/repertoireModel.js's ops therefore mutates the
- * array in place with no separate write-back step; persist() just
- * re-serializes the whole array.
- *
- * `path` is the current board position as an array of NORMALIZED
- * (standard chess.js long-algebraic, never Explorer-form) UCI moves from
- * the repertoire root -- the single source of truth this module keeps for
- * "where the board currently is", mirrored into the mounted board's own
- * `chess` instance, the move-path breadcrumb, and every bandData.lookup()
- * call.
+ * `current` is the repertoire on the board. It's one of `repertoires` (the saved
+ * list, changed in place and written out whole), or a new one that joins the
+ * list with its first move. `path` is the position on the board, as the moves
+ * that lead to it.
  */
 
-const { atBand, bandLabel } = require('../ratingBands');
+const { atBand } = require('../ratingBands');
 const {
   createRepertoire,
   nodeAtPath,
@@ -37,1107 +22,710 @@ const {
   countNodes,
   size,
   toPgn,
-  fromPgn,
-  importPackJson,
   mergeTree,
-  isValidNode,
   parseRepertoireList,
   sanitizeFilename,
   STORAGE_KEY,
   MAX_REPERTOIRES,
   MAX_TOTAL_BYTES,
 } = require('../repertoireModel');
-const { lookup: lookupBandData } = require('./bandData.client');
-const { readBandState, onBandStateChange } = require('./bandState.client');
+const { AS_GOOD, compareCommon } = require('../commonMoves');
+const { coverage, progress, outOf100 } = require('../repertoireCoverage');
+const { moveText } = require('../drillLogic');
+const { lookup } = require('./bandData.client');
+const { readBandState, writeBandState } = require('./bandState.client');
+const { nameOfLine } = require('./openingNames');
+const { createTree, samePath } = require('./repertoireTree');
+const { createLoad } = require('./repertoireLoad');
+const { count } = require('./count');
 const { COLOR } = require('../boardWidget');
 const { mountFreeBoard } = require('../boardWidgetFree');
-// buildPackCore.js, not buildPack.js -- see src/repertoireModel.js's own
-// import comment / src/buildPackCore.js's header for why.
 const { applyExplorerUci } = require('../buildPackCore');
 const { formatInterval } = require('../stats');
-const { escapeHtml, formatPct } = require('../render');
-// eslint-disable-next-line global-require -- chess.js already a hard
-// dependency of boardWidget.js/bandData.client.js; used here only for
-// scratch replays (normalizing a candidate move, deriving SAN for the
-// tree), never for anything visitor-supplied without going through
-// applyExplorerUci first.
+const { formatPct } = require('../render');
 const { Chess } = require('chess.js');
 
-(function () {
-  const rootEl = document.getElementById('rb-workspace');
-  if (!rootEl) return; // markup not present (shouldn't happen on this page) -- nothing to wire up
+const DEFAULT_NAME = 'My repertoire';
+const MAX_UNDO = 50;
+// Below this the ± itself can't be trusted: ten wins out of ten would read "100% ±0.0".
+const MIN_SCORED_GAMES = 30;
+const SHOWN_MOVES = 6;
+const WORTH_ANSWERING = 0.01; // a reply rarer than 1 in 100 can wait
 
-  // ---------------------------------------------------------------------
-  // State
-  // ---------------------------------------------------------------------
+const byId = (id) => document.getElementById(id);
+const colorName = (side) => (side === 'white' ? 'White' : 'Black');
+const other = (side) => (side === 'white' ? 'black' : 'white');
+const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+const listed = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join(''));
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function start() {
+  const layout = byId('rb-layout');
+  const boardEl = byId('rb-board');
+  const movesEl = byId('rb-moves');
+  const noteEl = byId('rb-note');
+  const noticeEl = byId('rb-notice');
+  const aboutEl = byId('rb-about');
+  const savedEl = byId('rb-saved');
+  const ratingSelect = byId('rb-rating');
+  const picker = byId('rb-current');
+  const nameInput = byId('rb-name-input');
+  const removeBtn = byId('rb-remove-btn');
+
   let repertoires = [];
-  let current = null; // reference into `repertoires`, or null
-  let path = []; // normalized UCI moves from the root, current board position
-  let boardHandle = null;
+  let current = null;
+  let path = [];
+  let board = null;
   let orientation = COLOR.white;
-  let lastLookup = null; // most recent 'in'-coverage bandData result, for the out-of-book panel
-  let undoSnapshots = []; // { repertoireJson, path } from before each change, the newest last
-  let startFrom = null; // { color, name, moves } from a link that opens the builder at a position
-  let saveDebounce = null;
-  let createBand = readDefaultBand();
-  let activeMobilePanel = 'band';
-  // Import (spec 3.1 IMPORT / W1b): the most recently parsed-but-not-yet-
-  // applied import (fromPgn/importPackJson's own `{root, ...}` result plus
-  // hints for prefilling the confirm form). Cleared on cancel/apply/close.
-  let pendingImport = null;
+  let undoSnapshots = []; // the tree and the path from before each change, the newest last
+  let showAll = false; // the rarer moves of this position too
+  let progressRun = 0;
 
-  // A generous client-side pre-check on a CHOSEN FILE's size, before it is
-  // ever read into memory -- distinct from (and in addition to) the real
-  // security gates inside fromPgn/importPackJson themselves (their own
-  // MAX_IMPORT_PGN_BYTES/MAX_PACK_JSON_BYTES, both 2 MB), so an obviously
-  // oversized file is rejected without reading a single byte of it.
-  const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
-  const MAX_UNDO = 50;
+  const isSaved = () => repertoires.includes(current);
+  const isEmpty = () => current.root.children.length === 0;
+  const newest = (list) => list.reduce((a, b) => (!a || b.updated > a.updated ? b : a), null);
 
-  function readDefaultBand() {
-    // Read-only use of the site-wide band state (spec: bandState.client.js
-    // is "THE WS-1.4 INTEGRATION POINT" and must not gain a second source
-    // of truth) -- purely a friendly default for the "create repertoire"
-    // band picker, never written back to from here.
-    try {
-      const state = readBandState();
-      const offered = document.querySelectorAll('.rb-band-choice[data-band]');
-      for (const btn of offered) {
-        if (btn.getAttribute('data-band') === state.band) return state.band;
-      }
-    } catch (err) {
-      // fall through to the server-rendered default below
-    }
-    return null; // keep whatever the server-rendered aria-pressed default already shows
+  // --- keeping it ------------------------------------------------------------
+
+  function say(text, state = '') {
+    noteEl.textContent = text;
+    noteEl.dataset.state = state;
   }
 
-  // ---------------------------------------------------------------------
-  // DOM refs
-  // ---------------------------------------------------------------------
-  const $ = (sel, root) => (root || document).querySelector(sel);
-  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
-
-  const libraryEl = document.getElementById('rb-library');
-  const createPanel = document.getElementById('rb-create-panel');
-  const createForm = document.getElementById('rb-create-form');
-  const nameInput = document.getElementById('rb-name-input');
-  const bandChoiceGroup = document.getElementById('rb-band-choice-group');
-  const savedPanel = document.getElementById('rb-saved-panel');
-  const savedItemsEl = document.getElementById('rb-saved-items');
-  const newBtn = document.getElementById('rb-new-btn');
-
-  const importToggleBtn = document.getElementById('rb-import-toggle-btn');
-  const importPanel = document.getElementById('rb-import-panel');
-  const importFileInput = document.getElementById('rb-import-file');
-  const importPasteEl = document.getElementById('rb-import-paste');
-  const importParseBtn = document.getElementById('rb-import-parse-btn');
-  const importStatusEl = document.getElementById('rb-import-status');
-  const importConfirmEl = document.getElementById('rb-import-confirm');
-  const importSummaryEl = document.getElementById('rb-import-summary');
-  const importNameInput = document.getElementById('rb-import-name-input');
-  const importSideFieldset = document.getElementById('rb-import-side-fieldset');
-  const importBandChoiceGroup = document.getElementById('rb-import-band-choice-group');
-  const importTargetSelect = document.getElementById('rb-import-target-select');
-  const importConfirmBtn = document.getElementById('rb-import-confirm-btn');
-  const importCancelBtn = document.getElementById('rb-import-cancel-btn');
-
-  const workspaceEl = document.getElementById('rb-workspace');
-  const currentNameEl = document.getElementById('rb-current-name');
-  const savedNoteEl = document.getElementById('rb-saved-note');
-  const exportBtn = document.getElementById('rb-export-btn');
-  const renameBtn = document.getElementById('rb-rename-btn');
-  const closeBtn = document.getElementById('rb-close-btn');
-  const segmentedEl = document.querySelector('.rb-segmented');
-  const tabBand = document.getElementById('rb-tab-band');
-  const tabTree = document.getElementById('rb-tab-tree');
-  const bandPanel = document.getElementById('rb-band-panel');
-  const treePanel = document.getElementById('rb-tree-panel');
-  const boardEl = document.getElementById('rb-board');
-  const movePathEl = document.getElementById('rb-move-path');
-  const flipBtn = document.getElementById('rb-flip-btn');
-  const resetBtn = document.getElementById('rb-reset-btn');
-  const undoBtn = document.getElementById('rb-undo-btn');
-  const backBtn = document.getElementById('rb-back-btn');
-  const ratingEl = document.getElementById('rb-rating');
-  const practiceLink = document.getElementById('rb-practice-link');
-  const createCancelBtn = document.getElementById('rb-create-cancel');
-  const startFromEl = document.getElementById('rb-start-from');
-  const bandTableWrapper = document.getElementById('rb-band-table-wrapper');
-  const treeRootEl = document.getElementById('rb-tree-root');
-  const nodeCountEl = document.getElementById('rb-node-count');
-
-  // ---------------------------------------------------------------------
-  // Persistence (spec 3.1 PERSISTENCE)
-  // ---------------------------------------------------------------------
-
   function loadRepertoires() {
-    let raw;
-    try {
-      raw = window.localStorage.getItem(STORAGE_KEY);
-    } catch (err) {
-      repertoires = [];
-      return;
-    }
-    if (!raw) {
-      repertoires = [];
-      return;
-    }
+    let raw = null;
+    try { raw = window.localStorage.getItem(STORAGE_KEY); } catch (err) { /* storage is off */ }
+    if (!raw) return;
     const result = parseRepertoireList(raw);
     if (result.ok) {
       repertoires = result.list;
       return;
     }
-    // Never a silent wipe (spec 3.1): offer a real recovery path -- export
-    // whatever bytes are still there, or start fresh.
-    repertoires = [];
-    showRecoveryBanner(raw, result.error);
+    // Never a silent wipe: whatever is there can be saved to a file first.
+    notice('I couldn’t read the repertoires saved in this browser. You can download what’s there before you start over.', [
+      ['Download it', () => download('repertoire-builder-recovery.json', raw)],
+      ['Start over', () => {
+        try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) { /* storage is off */ }
+        noticeEl.hidden = true;
+      }],
+    ]);
   }
 
-  function showRecoveryBanner(raw, errorMessage) {
-    const banner = document.createElement('div');
-    banner.className = 'rb-out-of-book';
-    banner.setAttribute('role', 'alert');
-    const p = document.createElement('p');
-    p.textContent = `Your saved repertoires could not be read (${errorMessage}). You can export what is still there, or start fresh.`;
-    banner.appendChild(p);
-    const exportRawBtn = document.createElement('button');
-    exportRawBtn.type = 'button';
-    exportRawBtn.className = 'btn-secondary';
-    exportRawBtn.textContent = 'Export raw data';
-    exportRawBtn.addEventListener('click', () => downloadText('repertoire-builder-recovery.json', raw));
-    const startFreshBtn = document.createElement('button');
-    startFreshBtn.type = 'button';
-    startFreshBtn.className = 'btn-secondary';
-    startFreshBtn.textContent = 'Start fresh (clears unreadable data)';
-    startFreshBtn.addEventListener('click', () => {
-      try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }
-      banner.remove();
-    });
-    banner.appendChild(exportRawBtn);
-    banner.appendChild(startFreshBtn);
-    libraryEl.insertBefore(banner, libraryEl.firstChild);
+  /** Writes the whole list, after every change, so closing the page at any moment loses nothing. */
+  function save() {
+    let problem = '';
+    if (size(repertoires) > MAX_TOTAL_BYTES) {
+      problem = 'This didn’t save, because your repertoires have grown past what fits here. Save this one as a PGN, then delete one.';
+    } else {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(repertoires));
+      } catch (err) {
+        problem = 'This didn’t save. Your browser’s storage is full or turned off, so save it as a PGN before you leave.';
+      }
+    }
+    savedEl.dataset.state = problem ? 'error' : '';
+    if (problem) say(problem, 'error');
+    showSaved(problem ? 'not saved' : 'saved in this browser');
   }
 
-  function setSavedNote(state, text) {
-    savedNoteEl.textContent = text;
-    savedNoteEl.setAttribute('data-state', state);
+  function showSaved(how) {
+    savedEl.textContent = `${plural(countNodes(current.root), 'move')}, ${how}`;
   }
 
-  function persistNow() {
-    saveDebounce = null;
-    const payload = JSON.stringify(repertoires);
-    const bytes = size(repertoires);
-    if (bytes > MAX_TOTAL_BYTES) {
-      setSavedNote('error', 'Could not save: your saved repertoires are too large. Delete one, or export and remove it.');
+  // Another tab saves the whole list too, so take over what it wrote before adding to it.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY) return;
+    const result = parseRepertoireList(event.newValue || '[]');
+    if (!result.ok) return;
+    const wasSaved = isSaved();
+    repertoires = result.list;
+    const same = repertoires.find((r) => r.id === current.id);
+    if (same && JSON.stringify(same.root) === JSON.stringify(current.root)) current = same;
+    else if (same || wasSaved) {
+      const at = path;
+      open(same || newest(repertoires) || draft('white'));
+      if (same && nodeAtPath(current.root, at)) goTo(at);
       return;
     }
-    try {
-      window.localStorage.setItem(STORAGE_KEY, payload);
-      setSavedNote('saved', `Saved ${new Date().toLocaleTimeString()}`);
-    } catch (err) {
-      setSavedNote('error', 'Could not save (your browser storage may be full or disabled).');
-    }
-  }
-
-  // Visible "Saving..." within 100ms of the action (design-standards.md's
-  // response-time rule), actual write debounced at 500ms (spec 3.1).
-  function schedulePersist() {
-    setSavedNote('saving', 'Saving…');
-    if (saveDebounce) window.clearTimeout(saveDebounce);
-    saveDebounce = window.setTimeout(persistNow, 500);
-  }
-
-  // Leaving right after a move must not lose it.
-  window.addEventListener('pagehide', () => {
-    if (!saveDebounce) return;
-    window.clearTimeout(saveDebounce);
-    persistNow();
+    draw();
   });
 
-  function downloadText(filename, text) {
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
+  function download(filename, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = el('a', { href: url, download: filename });
+    document.body.append(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
   }
 
-  // ---------------------------------------------------------------------
-  // Undo
-  // ---------------------------------------------------------------------
-
-  function snapshotForUndo() {
-    if (!current) return;
-    undoSnapshots = [...undoSnapshots, { repertoireJson: JSON.stringify(current), path: path.slice() }].slice(-MAX_UNDO);
-    undoBtn.disabled = false;
-  }
-
-  function performUndo() {
-    const undoSnapshot = undoSnapshots.pop();
-    if (!undoSnapshot || !current) return;
-    const { root } = JSON.parse(undoSnapshot.repertoireJson);
-    current.root = root;
-    path = undoSnapshot.path;
-    rebuildBoardAtPath();
-    renderMovePath();
-    renderTree();
-    refreshBandTable();
-    schedulePersist();
-  }
-
-  // ---------------------------------------------------------------------
-  // Chess replay helpers
-  // ---------------------------------------------------------------------
-
-  /** A fresh Chess() replayed to `path` (normalized standard UCI, safe via applyExplorerUci). */
-  function chessAtPath(p) {
-    const chess = new Chess();
-    for (const uci of p) {
-      applyExplorerUci(chess, uci);
+  /** Puts a new repertoire on the saved list, unless the list is full. */
+  function keep() {
+    if (isSaved()) return true;
+    if (repertoires.length >= MAX_REPERTOIRES) {
+      say(`You already have ${MAX_REPERTOIRES} repertoires, and that’s all I can keep here. Delete one you don’t need first.`, 'error');
+      return false;
     }
+    repertoires.push(current);
+    return true;
+  }
+
+  function uniqueName(name) {
+    const taken = new Set(repertoires.map((r) => r.name));
+    let unique = name;
+    for (let n = 2; taken.has(unique); n += 1) unique = `${name} ${n}`;
+    return unique;
+  }
+
+  function draft(side, name = DEFAULT_NAME) {
+    return createRepertoire({ name: uniqueName(name), side, band: readBandState().band });
+  }
+
+  // --- chess -----------------------------------------------------------------
+
+  function chessAt(moves) {
+    const chess = new Chess();
+    moves.forEach((uci) => applyExplorerUci(chess, uci));
     return chess;
   }
 
-  /** Normalizes an Explorer-form (or already-standard) uci at the CURRENT path into this project's standard chess.js form, and returns the move's SAN too. */
-  function normalizeUciAtCurrentPath(uci) {
-    const chess = chessAtPath(path);
-    const result = applyExplorerUci(chess, uci);
-    return { uci: `${result.from}${result.to}${result.promotion || ''}`, san: result.san, fen: chess.fen() };
+  function sansOf(moves) {
+    return chessAt(moves).history();
   }
 
-  // ---------------------------------------------------------------------
-  // Board mount / move commit
-  // ---------------------------------------------------------------------
+  // Undo puts new nodes in the tree, so a node always stands for the same line.
+  const sans = new WeakMap();
+  function sanAt(node, moves) {
+    if (!sans.has(node)) sans.set(node, sansOf(moves).pop());
+    return sans.get(node);
+  }
 
-  function rebuildBoardAtPath() {
-    const chess = chessAtPath(path);
-    if (boardHandle) {
-      boardHandle.reset(chess.fen());
-    } else {
-      boardHandle = mountFreeBoard(boardEl, { fen: chess.fen(), orientation, onMove: onBoardMove });
+  /** The files write castling as the king taking its own rook. */
+  function plainUci({ uci, san }) {
+    if (san.startsWith('O-O-O')) return `${uci.slice(0, 2)}c${uci[1]}`;
+    return san.startsWith('O-O') ? `${uci.slice(0, 2)}g${uci[1]}` : uci;
+  }
+
+  // --- moving about ----------------------------------------------------------
+
+  function showBoard({ slide = false } = {}) {
+    const fen = chessAt(path).fen();
+    if (board) {
+      board.reset(fen, slide);
+      return;
     }
-    undoBtn.disabled = undoSnapshots.length === 0;
+    boardEl.replaceChildren();
+    board = mountFreeBoard(boardEl, { fen, orientation, onMove: onBoardMove });
   }
 
-  function onBoardMove(moveInfo) {
-    // mountFreeBoard's onMove gives {san, fen, isGameOver}, not uci --
-    // boardHandle.chess is the SAME chess.js instance that just made the
-    // move (see boardWidget.js's mountFreeBoard), so its own history is the
-    // correct, cheapest source for the move actually played.
-    const history = boardHandle.chess.history({ verbose: true });
-    const last = history[history.length - 1];
-    if (!last) return;
-    const uci = `${last.from}${last.to}${last.promotion || ''}`;
-    commitMove(uci, { alreadyOnBoard: true });
+  function turnBoard(side) {
+    orientation = side === 'black' ? COLOR.black : COLOR.white;
+    if (board) board.board.setOrientation(orientation);
   }
 
-  /**
-   * @param {string} uci already normalized, standard chess.js form.
-   * @param {{alreadyOnBoard?: boolean}} [opts] true when the board's own
-   *   cm-chessboard visual already reflects this move (a real drag/click on
-   *   the board itself) -- false (the default, band-row clicks) means this
-   *   function must also drive the board's visual via reset().
-   */
-  function commitMove(uci, { alreadyOnBoard = false } = {}) {
-    if (!current) return;
-    snapshotForUndo();
-    lastLookup = null; // invalidated by any move; refreshBandTable() will repopulate the 'last covered' fallback naturally as new lookups succeed
-    addMove(current, path, uci);
-    path = [...path, uci];
-    if (!alreadyOnBoard) {
-      const chess = chessAtPath(path);
-      boardHandle.reset(chess.fen());
-    }
-    renderMovePath();
-    renderTree();
-    refreshBandTable();
-    schedulePersist();
+  function onBoardMove() {
+    const last = board.chess.history({ verbose: true }).pop();
+    if (last) playMove(last.lan, { onBoard: true });
   }
 
-  function jumpToPath(newPath) {
+  function goTo(newPath, opts) {
     path = newPath;
-    rebuildBoardAtPath();
-    renderMovePath();
-    renderTree();
-    refreshBandTable();
+    showAll = false;
+    showBoard(opts);
+    draw();
   }
 
-  // ---------------------------------------------------------------------
-  // Move-path breadcrumb
-  // ---------------------------------------------------------------------
-
-  function renderMovePath() {
-    backBtn.disabled = path.length === 0;
-    practiceLink.hidden = countNodes(current.root) === 0;
-    const ol = document.createElement('ol');
-    const startLi = document.createElement('li');
-    if (path.length === 0) {
-      startLi.setAttribute('aria-current', 'page');
-      startLi.textContent = 'Starting position';
-      ol.appendChild(startLi);
-    } else {
-      const startBtn = document.createElement('button');
-      startBtn.type = 'button';
-      startBtn.className = 'rb-crumb-link';
-      startBtn.textContent = 'Start';
-      startBtn.addEventListener('click', () => jumpToPath([]));
-      startLi.appendChild(startBtn);
-      ol.appendChild(startLi);
-
-      const chess = new Chess();
-      path.forEach((uci, i) => {
-        const result = applyExplorerUci(chess, uci);
-        const sep = document.createElement('li');
-        sep.className = 'breadcrumb-sep';
-        sep.setAttribute('aria-hidden', 'true');
-        sep.textContent = '/';
-        ol.appendChild(sep);
-        const li = document.createElement('li');
-        const isLast = i === path.length - 1;
-        if (isLast) {
-          li.setAttribute('aria-current', 'page');
-          li.textContent = result.san;
-        } else {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'rb-crumb-link';
-          btn.textContent = result.san;
-          const targetPath = path.slice(0, i + 1);
-          btn.addEventListener('click', () => jumpToPath(targetPath));
-          li.appendChild(btn);
-        }
-        ol.appendChild(li);
-      });
-    }
-    movePathEl.replaceChildren(ol);
-  }
-
-  // ---------------------------------------------------------------------
-  // Tree rendering (spec 3.1: full-width, arrow-key navigation, Enter jumps board, delete-with-confirm)
-  // ---------------------------------------------------------------------
-
-  function renderTree() {
-    if (!current) {
-      treeRootEl.replaceChildren();
-      nodeCountEl.textContent = '';
-      return;
-    }
-    nodeCountEl.textContent = `${countNodes(current.root)} move${countNodes(current.root) === 1 ? '' : 's'} saved`;
-    const chess = new Chess();
-    const rootUl = buildTreeLevel(current.root, [], chess);
-    treeRootEl.replaceChildren(...rootUl.childNodes);
-  }
-
-  function buildTreeLevel(node, nodePath, chess) {
-    const ul = document.createElement('ul');
-    ul.className = 'rb-tree';
-    ul.setAttribute('role', 'group');
-    for (const child of node.children) {
-      const result = applyExplorerUci(chess, child.uci);
-      const childPath = [...nodePath, child.uci];
-      const li = document.createElement('li');
-      li.setAttribute('role', 'none');
-
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'rb-tree-node-row';
-      row.setAttribute('role', 'treeitem');
-      row.setAttribute('tabindex', '-1');
-      row.dataset.path = JSON.stringify(childPath);
-      const isCurrent = pathsEqual(childPath, path);
-      if (isCurrent) row.setAttribute('aria-current', 'true');
-      const label = document.createElement('span');
-      label.textContent = result.san;
-      row.appendChild(label);
-
-      const delBtn = document.createElement('span');
-      delBtn.className = 'rb-tree-delete';
-      delBtn.setAttribute('role', 'button');
-      delBtn.setAttribute('tabindex', '-1');
-      delBtn.setAttribute('aria-label', `Delete ${result.san} and everything after it`);
-      delBtn.textContent = '×';
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        confirmAndDelete(childPath, result.san);
-      });
-
-      row.addEventListener('click', () => jumpToPath(childPath));
-      row.addEventListener('keydown', (e) => onTreeKeydown(e, row));
-      li.appendChild(row);
-      li.appendChild(delBtn);
-
-      if (child.children.length > 0) {
-        li.appendChild(buildTreeLevel(child, childPath, chess));
-      }
-      ul.appendChild(li);
-      chess.undo();
-    }
-    return ul;
-  }
-
-  function pathsEqual(a, b) {
-    return a.length === b.length && a.every((v, i) => v === b[i]);
-  }
-
-  function confirmAndDelete(nodePath, san) {
-    const node = nodeAtPath(current.root, nodePath);
-    if (!node) return;
-    const descendants = countNodes(node);
-    const suffix = descendants > 0 ? ` and its ${descendants} following move${descendants === 1 ? '' : 's'}` : '';
-    // eslint-disable-next-line no-alert -- native confirm is the deliberate choice for this task's budget (spec: "behind a confirm that names the count"); no custom modal component built here.
-    if (!window.confirm(`Delete ${san}${suffix}?`)) return;
-    snapshotForUndo();
-    deleteNode(current, nodePath);
-    if (path.length >= nodePath.length && pathsEqual(path.slice(0, nodePath.length), nodePath)) {
-      // the board was somewhere inside the deleted subtree -- back up to the deleted node's parent
-      jumpToPath(nodePath.slice(0, -1));
-    } else {
-      renderTree();
-    }
-    schedulePersist();
-  }
-
-  // Roving-tabindex arrow-key navigation (WAI-ARIA treeview pattern):
-  // Up/Down move focus across the flattened, currently-visible row order;
-  // Right moves into the first child; Left moves to the parent; Enter/Space
-  // jumps the board to that row's position.
-  function onTreeKeydown(e, row) {
-    const rows = $$('.rb-tree-node-row', treeRootEl);
-    const idx = rows.indexOf(row);
-    if (idx === -1) return;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      focusRow(rows[Math.min(idx + 1, rows.length - 1)]);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      focusRow(rows[Math.max(idx - 1, 0)]);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      const li = row.closest('li');
-      const childRow = li && $('ul .rb-tree-node-row', li);
-      if (childRow) focusRow(childRow);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const parentUl = row.closest('li').parentElement;
-      const parentRow = parentUl && parentUl.closest('li') && $(':scope > .rb-tree-node-row', parentUl.closest('li'));
-      if (parentRow) focusRow(parentRow);
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      jumpToPath(JSON.parse(row.dataset.path));
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      // Keyboard-reachable equivalent of the row's own delete (x) control,
-      // which is deliberately tabindex="-1" (a roving-tabindex treeview
-      // exposes one stop per row, not two) -- without this, a keyboard-only
-      // visitor could navigate the tree but never delete a node from it.
-      e.preventDefault();
-      const label = row.querySelector('span') ? row.querySelector('span').textContent : '';
-      confirmAndDelete(JSON.parse(row.dataset.path), label);
-    }
-  }
-
-  function focusRow(row) {
-    if (!row) return;
-    $$('.rb-tree-node-row', treeRootEl).forEach((r) => r.setAttribute('tabindex', '-1'));
-    row.setAttribute('tabindex', '0');
-    row.focus();
-  }
-
-  // ---------------------------------------------------------------------
-  // Band reply table (spec 3.1: THE live band table -- the whole point)
-  // ---------------------------------------------------------------------
-
-  function inRepertoireUci() {
+  /** Plays a move from the position on the board and saves it if it's new. */
+  function playMove(uci, { onBoard = false } = {}) {
     const node = nodeAtPath(current.root, path);
-    if (!node) return new Set();
-    return new Set(node.children.map((c) => c.uci));
+    const next = [...path, uci];
+    let said = '';
+    if (!node.children.some((c) => c.uci === uci)) {
+      const san = sansOf(next).pop();
+      const replaced = isOwnPly(current.side, path) ? node.children : [];
+      const old = listed(replaced.map((c) => sanAt(c, [...path, c.uci])));
+      const later = replaced.reduce((n, c) => n + countNodes(c), 0);
+      // eslint-disable-next-line no-alert -- the site has no dialog of its own
+      const goAhead = later === 0 || window.confirm(`Play ${san} here in place of ${old}? That deletes ${old} and the ${plural(later, 'move')} after it.`);
+      if (!goAhead || !keep()) {
+        showBoard();
+        return;
+      }
+      remember();
+      addMove(current, path, uci);
+      save();
+      if (old) said = `${san} took the place of ${old}.`;
+      noticeEl.hidden = true;
+    }
+    path = next;
+    showAll = false;
+    if (!onBoard) showBoard({ slide: true });
+    say(said);
+    draw();
   }
 
-  async function refreshBandTable() {
-    if (!current) return;
-    const requestPath = path;
-    bandTableWrapper.replaceChildren();
-    const loading = document.createElement('p');
-    loading.className = 'rb-empty-note';
-    loading.textContent = 'Loading scores…';
-    bandTableWrapper.appendChild(loading);
-
-    const result = await lookupBandData({ play: path, band: current.band, pool: current.pool });
-    if (requestPath !== path) return; // a newer move superseded this in-flight lookup
-
-    if (result.coverage === 'unavailable') {
-      bandTableWrapper.replaceChildren();
-      const p = document.createElement('p');
-      p.className = 'rb-empty-note';
-      p.textContent = 'The scores didn’t load. You may be offline. You can keep building, and it will try again on your next move.';
-      bandTableWrapper.appendChild(p);
-      return;
+  /** Goes to a line, adding what's missing but never replacing a move of yours. */
+  function follow(moves, opts) {
+    let at = [];
+    let added = false;
+    remember();
+    for (const uci of moves) {
+      const { children } = nodeAtPath(current.root, at);
+      if (isOwnPly(current.side, at) && children.length > 0 && !children.some((c) => c.uci === uci)) break;
+      if (!children.some((c) => c.uci === uci)) {
+        if (!keep()) break;
+        addMove(current, at, uci);
+        added = true;
+      }
+      at = [...at, uci];
     }
+    if (added) save();
+    else undoSnapshots.pop();
+    goTo(at, opts);
+    if (at.length < moves.length && isSaved()) say('You already play a different move from here, so I didn’t add the rest.');
+  }
 
-    if (result.coverage === 'out-of-book') {
-      renderOutOfBook();
-      return;
+  function remember() {
+    undoSnapshots = [...undoSnapshots, { root: JSON.stringify(current.root), path }].slice(-MAX_UNDO);
+  }
+
+  function undo() {
+    const before = undoSnapshots.pop();
+    if (!before) return;
+    current.root = JSON.parse(before.root);
+    current.updated = new Date().toISOString();
+    save();
+    say('');
+    goTo(before.path);
+  }
+
+  function remove(target) {
+    const node = nodeAtPath(current.root, target);
+    if (!node || target.length === 0) return;
+    const later = countNodes(node);
+    // eslint-disable-next-line no-alert -- the site has no dialog of its own
+    if (later > 0 && !window.confirm(`Delete ${sanAt(node, target)} and the ${plural(later, 'move')} after it?`)) return;
+    remember();
+    deleteNode(current, target);
+    save();
+    if (samePath(path.slice(0, target.length), target)) goTo(target.slice(0, -1));
+    else draw();
+  }
+
+  // --- what's on the page ----------------------------------------------------
+
+  function draw() {
+    const empty = isEmpty();
+    byId('rb-back-btn').disabled = path.length === 0;
+    byId('rb-reset-btn').disabled = path.length === 0;
+    byId('rb-undo-btn').disabled = undoSnapshots.length === 0;
+    byId('rb-starters').hidden = !empty || path.length > 0;
+    byId('rb-starters').querySelectorAll('[data-side]').forEach((a) => { a.hidden = a.dataset.side !== current.side; });
+    for (const id of ['rb-export-btn', 'rb-copy-btn']) byId(id).disabled = empty;
+    byId('rb-delete-btn').disabled = !isSaved();
+    byId('rb-side-switch').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === current.side)));
+    byId('rb-current-name').textContent = current.name;
+    byId('rb-practice-link').href = `drill.html#mine=${encodeURIComponent(current.id)}`;
+    ratingSelect.value = current.band;
+    if (document.activeElement !== nameInput) nameInput.value = current.name;
+    drawPicker();
+    drawLine();
+    drawTree();
+    drawMoves();
+    drawProgress();
+  }
+
+  function drawPicker() {
+    const all = isSaved() ? repertoires : [...repertoires, current];
+    byId('rb-picker').hidden = all.length < 2;
+    picker.replaceChildren(...all.map((r) => new Option(`${r.name} (${colorName(r.side)}, ${isSaved() || r !== current ? plural(countNodes(r.root), 'move') : 'new'})`, r.id, false, r === current)));
+  }
+
+  /** The moves so far, each one a way back, and what the opening is called. */
+  function drawLine() {
+    const here = path;
+    byId('rb-where').hidden = path.length === 0;
+    const chess = new Chess();
+    const fens = [];
+    const parts = path.map((uci, i) => {
+      const { san } = applyExplorerUci(chess, uci);
+      fens.push(chess.fen());
+      const button = el('button', { type: 'button' }, san);
+      if (i === path.length - 1) button.setAttribute('aria-current', 'true');
+      button.addEventListener('click', () => goTo(here.slice(0, i + 1)));
+      return [...(i % 2 === 0 ? [el('span', { className: 'rb-num' }, `${i / 2 + 1}.`), ' '] : []), button, ' '];
+    });
+    byId('rb-line').replaceChildren(...parts.flat());
+    if (path.length === 0) return;
+    nameOfLine(fens).then((name) => { if (here === path) byId('rb-opening-name').textContent = name || ''; });
+  }
+
+  const tree = createTree(byId('rb-tree'), { onJump: (target) => goTo(target, { slide: true }), onRemove: remove });
+
+  function drawTree() {
+    byId('rb-tree-panel').hidden = isEmpty();
+    tree.draw({ root: current.root, side: current.side, path, sanAt });
+    if (!savedEl.dataset.state) showSaved(isSaved() ? 'saved in this browser' : 'not saved yet');
+    const here = path.length > 0 && nodeAtPath(current.root, path);
+    removeBtn.hidden = !here;
+    if (!here) return;
+    const later = countNodes(here);
+    removeBtn.textContent = `Delete ${sanAt(here, path)}${later > 0 ? ` and the ${plural(later, 'move')} after it` : ''}`;
+  }
+
+  /** On a phone the list is below the board, and may have been scrolled away from its first row. */
+  function showFromTheTop() {
+    if (!window.matchMedia('(max-width: 767px)').matches) return;
+    const top = layout.getBoundingClientRect().top;
+    const listTop = movesEl.getBoundingClientRect().top;
+    if (top < -4 || listTop > window.innerHeight * 0.6) window.scrollTo({ top: window.scrollY + top, behavior: 'auto' });
+  }
+
+  // --- the moves people play here --------------------------------------------
+
+  async function drawMoves() {
+    const [here, rep, { band, pool }] = [path, current, current];
+    // Another move, rating or repertoire since then makes this answer out of date.
+    const isStale = () => here !== path || rep !== current || band !== current.band;
+    const mine = isOwnPly(current.side, path);
+    const mover = mine ? current.side : other(current.side);
+    byId('rb-turn').textContent = mine
+      ? (path.length < 2 ? 'Your first move' : 'Your move')
+      : `${colorName(mover)}’s ${path.length === 0 ? 'first moves' : 'replies'}`;
+    const hadFocus = movesEl.contains(document.activeElement);
+    movesEl.inert = true;
+
+    const result = await lookup({ play: here, band, pool });
+    if (isStale()) return;
+    const thin = result.coverage !== 'in' || result.moves.length === 0;
+    const before = result.coverage !== 'unavailable' && thin && here.length > 0 ? await lookup({ play: here.slice(0, -1), band, pool }) : null;
+    if (isStale()) return;
+
+    // Pointing out a best move is for your own turn only.
+    const compared = mine ? compareCommon(result.moves) : null;
+    const top = compared && compared.common > 1 && compared.level.length === 0 ? compared.best : null;
+    const rows = movesHere(result, mine);
+    const parts = [];
+    if (result.coverage === 'unavailable') parts.push(el('p', {}, 'The scores didn’t load. You may be offline. You can keep playing moves, and I’ll try again on the next one.'));
+    else if (thin) parts.push(whyNoScores(result, before));
+    if (rows.length > 0) parts.push(...table(rows, mine, top));
+    movesEl.replaceChildren(...parts);
+    if (!thin) movesEl.append(el('p', { className: 'rb-source' }, footnote(result, compared, top)));
+    movesEl.inert = false;
+    const first = hadFocus && movesEl.querySelector('.rb-pick');
+    if (first) first.focus({ preventScroll: true }); // so the keyboard can go straight on
+  }
+
+  /** What people play, then anything of yours they don't. Scores turned to your side. */
+  function movesHere(result, mine) {
+    const { children } = nodeAtPath(current.root, path);
+    const answerTo = (child) => child && child.children[0] && sanAt(child.children[0], [...path, child.uci, child.children[0].uci]);
+    const rows = result.moves.slice().sort((a, b) => b.games - a.games).map((m) => {
+      const uci = plainUci(m);
+      const child = children.find((c) => c.uci === uci);
+      return { uci, san: m.san, games: m.games, share: m.playedPct, score: mine ? m.score : 1 - m.score, half: (m.scoreHi - m.scoreLo) / 2, saved: Boolean(child), answer: mine ? null : answerTo(child) };
+    });
+    const known = new Set(rows.map((r) => r.uci));
+    const rare = children.filter((c) => !known.has(c.uci)).map((c) => ({ uci: c.uci, san: sanAt(c, [...path, c.uci]), games: 0, saved: true, answer: mine ? null : answerTo(c) }));
+    return [...rows, ...rare];
+  }
+
+  function table(rows, mine, top) {
+    // Replies still without an answer come first, because those are the ones to do.
+    const todo = mine ? rows : rows.filter((r) => !r.answer);
+    const done = mine ? [] : rows.filter((r) => r.answer);
+    const shown = todo.filter((r, i) => showAll || (mine ? i < SHOWN_MOVES || r.saved : i < SHOWN_MOVES && r.share >= WORTH_ANSWERING));
+    const body = (list) => el('tbody', {}, ...list.map((r) => moveRow(r, mine, top)));
+    const head = el('tr', {}, ...[['Move'], ['Of 100 games', 'num'], ['Your score', 'num'], ...(mine ? [] : [['Your answer']])]
+      .map(([text, className = '']) => el('th', { scope: 'col', className }, text)));
+    const parts = [el('table', { className: 'rb-moves' }, el('thead', {}, head), ...[shown, done].filter((list) => list.length > 0).map(body))];
+    const hidden = todo.length - shown.length;
+    if (hidden > 0) {
+      const more = el('button', { type: 'button', className: 'rb-link' }, `Show ${plural(hidden, 'rarer move')}`);
+      more.addEventListener('click', () => { showAll = true; drawMoves(); });
+      parts.push(more);
     }
+    return parts;
+  }
 
-    lastLookup = result;
-    renderBandRows(result);
+  function moveRow(r, mine, top) {
+    const here = path;
+    const pick = el('button', { type: 'button', className: 'rb-pick' }, r.san);
+    const move = el('td', {}, pick);
+    if (top && r.san === top.san) move.append(' ', el('span', { className: 'rb-tag' }, 'Top score'));
+    if (mine && r.saved) move.append(' ', el('span', { className: 'rb-tag rb-tag--yours' }, 'Yours'));
+    const often = el('td', { className: 'num' }, r.games > 0 ? outOf100(r.share) : '–', ...(r.games > 0 ? [el('small', {}, plural(r.games, 'game'))] : []));
+    const score = el('td', { className: 'num' }, r.games < MIN_SCORED_GAMES ? el('span', { className: 'rb-dash' }, '–') : `${formatPct(r.score * 100)}%`);
+    if (r.games >= MIN_SCORED_GAMES) score.append(el('small', {}, formatInterval(r.half)));
+    const row = el('tr', { className: mine && r.saved ? 'is-yours' : '' }, move, often, score, ...(mine ? [] : [el('td', {}, r.answer || el('span', { className: 'rb-num' }, 'none yet'))]));
+    row.addEventListener('click', () => {
+      if (here !== path) return; // a second tap before the next position's moves are in
+      playMove(r.uci);
+      showFromTheTop();
+    });
+    return row;
+  }
+
+  function footnote(result, compared, top) {
+    const said = [`Your score, as ${colorName(current.side)}, is your wins plus half your draws.`];
+    if (top) said.push('Top score is the best of the moves that at least 1 in 10 people play.');
+    else if (compared && compared.common > 1) {
+      const { best, level, common } = compared;
+      const scores = [best, ...level].map((m) => m.score);
+      const close = Math.max(...scores) - Math.min(...scores) <= AS_GOOD ? `within ${AS_GOOD * 100} points of each other` : 'too close to call';
+      said.push(level.length === common - 1
+        ? `The moves people play most score ${close}, so go with the one you like.`
+        : `${listed([best, ...level].map((m) => m.san))} score ${close}.`);
+    }
+    said.push(`Counted from ${plural(result.games, 'blitz game')} ${atBand(current.band)}${result.retrieved ? ` on ${dayText(result.retrieved)}` : ''}.`);
+    if (movesEl.querySelector('.rb-dash')) said.push(`A dash means fewer than ${MIN_SCORED_GAMES} games, too few to score.`);
+    return said.join(' ');
   }
 
   function dayText(isoDate) {
     return new Date(`${isoDate}T12:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   }
 
-  /** Says which rating the numbers are for, with a way to use the one at the top of the page. */
-  function renderRating() {
-    ratingEl.replaceChildren(`Games ${atBand(current.band)}.`);
-    const wanted = readBandState().band;
-    if (wanted === current.band) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'rb-crumb-link';
-    btn.textContent = `Show ${bandLabel(wanted)} instead`;
-    btn.addEventListener('click', () => useRating(wanted));
-    ratingEl.append(btn);
-  }
-
-  function useRating(band) {
-    current.band = band;
-    lastLookup = null;
-    renderRating();
-    refreshBandTable();
-    schedulePersist();
-  }
-
-  function renderOutOfBook() {
-    bandTableWrapper.replaceChildren();
-    const div = document.createElement('div');
-    div.className = 'rb-out-of-book';
-    const h4 = document.createElement('h4');
-    h4.textContent = 'Not enough games from here';
-    div.appendChild(h4);
-    const p = document.createElement('p');
-    p.textContent = lastLookup
-      ? `Too few games ${atBand(current.band)} get this far to show scores. The position before this one had ${lastLookup.games.toLocaleString()} games.`
-      : `Too few games ${atBand(current.band)} get this far to show scores.`;
-    div.appendChild(p);
-    const p2 = document.createElement('p');
-    p2.textContent = 'You can keep adding moves of your own on the board.';
-    div.appendChild(p2);
-    bandTableWrapper.appendChild(div);
-  }
-
-  function renderBandRows(result) {
-    const yours = inRepertoireUci();
-    const table = document.createElement('table');
-    table.className = 'rb-band-table';
-    const thead = document.createElement('thead');
-    thead.innerHTML = '<tr><th>Move</th><th class="num rb-games">Games</th><th class="num">Played</th><th class="num">Score</th><th><span class="sr-only">Add it</span></th></tr>';
-    table.appendChild(thead);
-    const tbody = document.createElement('tbody');
-
-    const sorted = result.moves.slice().sort((a, b) => b.games - a.games);
-    for (const m of sorted) {
-      const normalized = normalizeUciAtCurrentPath(m.uci);
-      const isYours = yours.has(normalized.uci);
-      const tr = document.createElement('tr');
-      if (isYours) tr.className = 'rb-band-row--yours';
-
-      const sanTd = document.createElement('td');
-      sanTd.textContent = m.san;
-      tr.appendChild(sanTd);
-
-      const gamesTd = document.createElement('td');
-      gamesTd.className = 'num rb-games';
-      gamesTd.textContent = m.games.toLocaleString();
-      tr.appendChild(gamesTd);
-
-      const pctTd = document.createElement('td');
-      pctTd.className = 'num';
-      pctTd.textContent = m.playedPct != null ? `${formatPct(m.playedPct * 100)}%` : '–';
-      tr.appendChild(pctTd);
-
-      const scoreTd = document.createElement('td');
-      scoreTd.className = 'num';
-      const halfWidth = m.scoreHi != null && m.scoreLo != null ? (m.scoreHi - m.scoreLo) / 2 : null;
-      scoreTd.textContent = `${formatPct(m.score * 100)}%`;
-      if (halfWidth != null) {
-        const ci = document.createElement('span');
-        ci.className = 'ci';
-        ci.textContent = ` ${formatInterval(halfWidth)}`;
-        scoreTd.appendChild(ci);
+  function whyNoScores(result, before) {
+    const rating = atBand(current.band);
+    const [heading, why] = (() => {
+      if (result.games > 0) return ['The games split up here', `${plural(result.games, 'game')} ${rating} reached this position, but no move was played often enough to score.`];
+      if (result.maxPly && path.length >= result.maxPly) return ['That’s as far as the scores go', `I count the first ${result.maxPly / 2} moves of each game.`];
+      if (before && before.coverage === 'in' && result.minGames) {
+        return ['Not enough games from here', `Fewer than ${result.minGames} games ${rating} reached this position, so I can’t show scores. The position before it had ${before.games.toLocaleString('en-US')}.`];
       }
-      tr.appendChild(scoreTd);
-
-      const actionTd = document.createElement('td');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'rb-play-btn';
-      btn.setAttribute('aria-pressed', isYours ? 'true' : 'false');
-      const more = document.createElement('span');
-      more.className = 'rb-wide';
-      more.textContent = isYours ? ' to your repertoire' : ' this move';
-      btn.append(isYours ? 'Added' : 'Play', more);
-      btn.addEventListener('click', () => commitMove(normalized.uci));
-      actionTd.appendChild(btn);
-      tr.appendChild(actionTd);
-
-      tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
-
-    const provenance = document.createElement('p');
-    provenance.className = 'rb-provenance';
-    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)}${result.retrieved ? `, counted on ${dayText(result.retrieved)}` : ''}.`;
-
-    bandTableWrapper.replaceChildren(table, provenance);
+      return ['Not enough games from here', `Too few games ${rating} get this far to show scores.`];
+    })();
+    return el('div', { className: 'rb-thin' }, el('p', {}, el('strong', {}, `${heading}.`), ` ${why} You can keep playing moves of your own on the board.`));
   }
 
-  // ---------------------------------------------------------------------
-  // Library (create / open / delete repertoires)
-  // ---------------------------------------------------------------------
+  // --- how far along it is ---------------------------------------------------
 
-  function renderLibrary() {
-    if (repertoires.length === 0) {
-      savedPanel.hidden = true;
-      createPanel.hidden = false;
-      createCancelBtn.hidden = true;
+  const replies = new Map(); // what the other side plays, by rating and line
+  async function repliesAt(band, pool, moves) {
+    const key = `${band} ${moves.join(' ')}`;
+    if (!replies.has(key)) {
+      const result = await lookup({ play: moves, band, pool });
+      if (result.coverage === 'unavailable') throw new Error('offline');
+      replies.set(key, { moves: result.coverage === 'in' ? result.moves.map((m) => ({ uci: plainUci(m), share: m.playedPct })) : null });
+    }
+    return replies.get(key);
+  }
+
+  function shortLine(moves) {
+    const all = sansOf(moves);
+    if (all.length <= 8) return moveText(all);
+    const from = (all.length - 3) - ((all.length - 3) % 2);
+    return `… ${all.slice(from).map((san, i) => ((from + i) % 2 === 0 ? `${(from + i) / 2 + 1}. ${san}` : san)).join(' ')}`;
+  }
+
+  /** What to do here, until there's progress to show in its place. */
+  async function drawProgress() {
+    progressRun += 1;
+    const run = progressRun;
+    const { root, side, band, pool } = current;
+    let counted = null;
+    if (!isEmpty()) {
+      try { counted = await coverage(root, side, (moves) => repliesAt(band, pool, moves)); } catch (err) { /* offline, and the list says so */ }
+    }
+    if (run !== progressRun) return;
+    const at = counted && progress(counted, side);
+    if (!at) {
+      aboutEl.replaceChildren(el('p', {}, isOwnPly(side, path) ? 'Pick the move you want to play.' : 'Pick one, then choose your answer to it.'));
       return;
     }
-    createPanel.hidden = !startFrom;
-    createCancelBtn.hidden = !startFrom;
-    newBtn.hidden = Boolean(startFrom);
-    savedPanel.hidden = false;
-    savedItemsEl.replaceChildren();
-    for (const rep of repertoires) {
-      const li = document.createElement('li');
-      li.className = 'rb-saved-item';
-      const meta = document.createElement('div');
-      const nameEl = document.createElement('strong');
-      nameEl.textContent = rep.name;
-      const metaLine = document.createElement('div');
-      metaLine.className = 'rb-saved-item-meta';
-      metaLine.textContent = `${rep.side === 'white' ? 'White' : 'Black'} · ${bandLabel(rep.band)} · ${countNodes(rep.root)} move${countNodes(rep.root) === 1 ? '' : 's'}`;
-      meta.appendChild(nameEl);
-      meta.appendChild(metaLine);
-
-      const actions = document.createElement('div');
-      actions.className = 'rb-saved-item-actions';
-      const openBtn = document.createElement('button');
-      openBtn.type = 'button';
-      openBtn.className = 'btn-primary';
-      openBtn.textContent = 'Open';
-      openBtn.addEventListener('click', () => {
-        const moves = startFrom && startFrom.color === rep.side ? startFrom.moves : [];
-        clearStartFrom();
-        openRepertoire(rep.id);
-        followInto(moves);
-      });
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'btn-secondary';
-      deleteBtn.textContent = 'Delete';
-      deleteBtn.addEventListener('click', () => deleteRepertoire(rep.id, rep.name));
-      actions.appendChild(openBtn);
-      actions.appendChild(deleteBtn);
-
-      li.appendChild(meta);
-      li.appendChild(actions);
-      savedItemsEl.appendChild(li);
+    const parts = [el('p', {}, `${atBand(band, true)} you’re ready for `, el('strong', {}, `${at.atLeast ? 'at least ' : ''}${outOf100(at.share)} of 100 games`), ` up to move ${at.upTo}${at.next >= 0.005 ? `, and ${outOf100(at.next)} up to move ${at.upTo + 1}` : ''}.`)];
+    const gap = counted.gaps[0];
+    if (gap && gap.reach < WORTH_ANSWERING) {
+      parts.push(el('p', {}, 'Nothing you haven’t answered comes up in more than 1 of 100 games.'));
+    } else if (gap && !samePath(gap.path, path) && !samePath(gap.path.slice(0, -1), path)) {
+      const go = el('button', { type: 'button', className: 'rb-link' }, shortLine(gap.path));
+      go.addEventListener('click', () => { follow(gap.path, { slide: true }); showFromTheTop(); });
+      parts.push(el('p', {}, 'Next: ', go, `, in ${outOf100(gap.reach)} of 100 games.`));
     }
+    aboutEl.replaceChildren(...parts);
   }
 
-  function deleteRepertoire(id, name) {
-    // eslint-disable-next-line no-alert -- native confirm, same deliberate choice as confirmAndDelete() above.
-    if (!window.confirm(`Delete the whole repertoire "${name}"? This cannot be undone.`)) return;
-    repertoires = repertoires.filter((r) => r.id !== id);
-    persistNow();
-    renderLibrary();
-  }
+  // --- which repertoire ------------------------------------------------------
 
-  function openRepertoire(id) {
-    const rep = repertoires.find((r) => r.id === id);
-    if (!rep) return;
+  function open(rep) {
     current = rep;
-    path = [];
-    orientation = current.side === 'black' ? COLOR.black : COLOR.white;
     undoSnapshots = [];
-    libraryEl.hidden = true;
-    workspaceEl.hidden = false;
-    currentNameEl.textContent = current.name;
-    practiceLink.href = `drill.html#mine=${encodeURIComponent(current.id)}`;
-    renderRating();
-    setSavedNote('idle', '');
-    if (boardHandle) {
-      boardHandle.destroy();
-      boardHandle = null;
-    }
-    rebuildBoardAtPath();
-    renderMovePath();
-    renderTree();
-    refreshBandTable();
+    savedEl.dataset.state = '';
+    say('');
+    turnBoard(rep.side);
+    goTo([]);
   }
 
-  /** Goes to a line in the open repertoire, adding what's missing but never replacing a move of yours. */
-  function followInto(moves) {
-    if (moves.length === 0) return;
-    snapshotForUndo();
-    let at = [];
-    let added = false;
-    for (const uci of moves) {
-      const { children } = nodeAtPath(current.root, at);
-      const mine = (at.length % 2 === 0) === (current.side === 'white');
-      if (mine && children.length > 0 && children[0].uci !== uci) break;
-      added = addMove(current, at, uci).changed || added;
-      at = [...at, uci];
-    }
-    if (added) schedulePersist();
-    else undoSnapshots.pop();
-    jumpToPath(at);
-    if (at.length < moves.length) setSavedNote('idle', 'You already have a different move from here, so the rest wasn’t added.');
-  }
-
-  function closeWorkspace() {
-    if (boardHandle) {
-      boardHandle.destroy();
-      boardHandle = null;
-    }
-    current = null;
-    path = [];
-    workspaceEl.hidden = true;
-    libraryEl.hidden = false;
-    renderLibrary();
-  }
-
-  function handleCreateSubmit(e) {
-    e.preventDefault();
-    if (repertoires.length >= MAX_REPERTOIRES) {
-      window.alert(`You already have ${MAX_REPERTOIRES} saved repertoires, the most this tool keeps. Delete one first.`); // eslint-disable-line no-alert -- native alert, same deliberate minimal-UI choice as the confirm() calls above.
+  /** White and Black each have their own repertoire, so the switch goes to the other one. */
+  function playAs(side) {
+    if (side === current.side) return;
+    noticeEl.hidden = true;
+    if (isEmpty()) {
+      current.side = side;
+      if (isSaved()) save();
+      turnBoard(side);
+      goTo([]);
       return;
     }
-    const name = nameInput.value;
-    const side = $('input[name="rb-side"]:checked').value;
-    const bandBtn = $('.rb-band-choice[aria-pressed="true"]', bandChoiceGroup);
-    const band = bandBtn ? bandBtn.getAttribute('data-band') : '1600-1800';
-    const rep = createRepertoire({ name, side, band });
-    repertoires.push(rep);
-    nameInput.value = '';
-    const moves = startFrom && startFrom.color === side ? startFrom.moves : [];
-    clearStartFrom();
-    persistNow();
-    openRepertoire(rep.id);
-    followInto(moves);
+    open(newest(repertoires.filter((r) => r.side === side)) || draft(side));
   }
 
-  // ---------------------------------------------------------------------
-  // Import (spec 3.1 IMPORT / task title's "builder import" half): a .pgn
-  // file/paste (fromPgn -- full variation tree, see repertoireModel.js) or
-  // a Repertoire Pack pack.json (importPackJson). Both untrusted-on-read
-  // (security-standards.md); this module never re-implements either
-  // parser -- it only reads the chosen file's bytes and calls the model
-  // layer, and renders every returned string via .textContent, never
-  // innerHTML (the model layer explicitly does NOT sanitize a pack's
-  // `title` field -- see importPackJson's own doc comment -- so THIS is
-  // the boundary that makes an HTML-injection payload in a title land as
-  // inert text rather than markup).
-  // ---------------------------------------------------------------------
-
-  function setImportStatus(state, text) {
-    importStatusEl.textContent = text;
-    importStatusEl.setAttribute('data-state', state);
+  function notice(text, choices) {
+    noticeEl.replaceChildren(el('p', {}, text), el('div', { className: 'rb-buttons' }, ...choices.map(([label, onClick]) => {
+      const button = el('button', { type: 'button', className: 'rb-button' }, label);
+      button.addEventListener('click', onClick);
+      return button;
+    })));
+    noticeEl.hidden = false;
   }
 
-  function resetImportPanel() {
-    pendingImport = null;
-    importConfirmEl.hidden = true;
-    setImportStatus('idle', '');
-    importFileInput.value = '';
-    importPasteEl.value = '';
-  }
-
-  importToggleBtn.addEventListener('click', () => {
-    const willShow = importPanel.hidden;
-    importPanel.hidden = !willShow;
-    importToggleBtn.setAttribute('aria-expanded', String(willShow));
-    if (!willShow) resetImportPanel();
-  });
-
-  importCancelBtn.addEventListener('click', () => {
-    resetImportPanel();
-  });
-
-  /** Reads the chosen file (if any) as text, else the paste textarea's value. Never throws -- FileReader errors resolve to a { ok:false } shape the caller renders via .textContent. */
-  function readImportSource() {
-    return new Promise((resolve) => {
-      const file = importFileInput.files && importFileInput.files[0];
-      if (!file) {
-        resolve({ ok: true, text: importPasteEl.value });
-        return;
-      }
-      if (file.size > MAX_IMPORT_FILE_BYTES) {
-        resolve({ ok: false, message: `That file is too large (limit ${Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024))} MB).` });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => resolve({ ok: true, text: String(reader.result || '') });
-      reader.onerror = () => resolve({ ok: false, message: 'That file could not be read.' });
-      reader.readAsText(file);
-    });
-  }
-
-  /** Format auto-detection: a pack.json is a JSON object; anything else is treated as PGN text. Trying JSON.parse first (rather than sniffing a leading "{") is the same discipline importPackJson itself uses -- never guess a format from a heuristic when an authoritative parse is one call away. */
-  function detectAndParseImport(text) {
-    const trimmed = typeof text === 'string' ? text.trim() : '';
-    if (trimmed.length === 0) {
-      return { kind: 'error', message: 'Choose a file or paste some text to import.' };
-    }
-    let looksLikeJson = false;
-    try {
-      JSON.parse(trimmed);
-      looksLikeJson = true;
-    } catch (err) {
-      looksLikeJson = false;
-    }
-    if (looksLikeJson) {
-      const result = importPackJson(trimmed);
-      if (!result.ok) return { kind: 'error', message: result.message };
-      return { kind: 'pack', result };
-    }
-    const result = fromPgn(trimmed);
-    if (!result.ok) return { kind: 'error', message: result.message };
-    return { kind: 'pgn', result };
-  }
-
-  function populateImportTargetSelect() {
-    importTargetSelect.replaceChildren();
-    const newOption = document.createElement('option');
-    newOption.value = '__new__';
-    newOption.textContent = 'A new repertoire';
-    importTargetSelect.appendChild(newOption);
-    for (const rep of repertoires) {
-      const opt = document.createElement('option');
-      opt.value = rep.id;
-      opt.textContent = `Merge into "${rep.name}"`;
-      importTargetSelect.appendChild(opt);
-    }
-  }
-
-  importParseBtn.addEventListener('click', async () => {
-    setImportStatus('saving', 'Reading…');
-    importConfirmEl.hidden = true;
-    const source = await readImportSource();
-    if (!source.ok) {
-      setImportStatus('error', source.message);
-      return;
-    }
-    const parsed = detectAndParseImport(source.text);
-    if (parsed.kind === 'error') {
-      setImportStatus('error', parsed.message);
-      return;
-    }
-
-    if (!isValidNode(parsed.result.root)) {
-      // Defense in depth -- the model layer already validates this before
-      // returning ok:true, but an import target is untrusted data all the
-      // way to the moment it is actually attached to a real repertoire.
-      setImportStatus('error', 'That import produced a repertoire tree this tool could not accept.');
-      return;
-    }
-
-    pendingImport = parsed;
-    const moveCount = countNodes(parsed.result.root);
-    const skippedNote = parsed.kind === 'pgn' && parsed.result.skippedVariations > 0
-      ? ` (${parsed.result.skippedVariations} variation${parsed.result.skippedVariations === 1 ? '' : 's'} could not be recovered and ${parsed.result.skippedVariations === 1 ? 'was' : 'were'} skipped)`
-      : '';
-    importSummaryEl.textContent = parsed.kind === 'pack'
-      ? `Read "${parsed.result.title}": ${moveCount} move${moveCount === 1 ? '' : 's'}, ${parsed.result.side} to prepare, band ${parsed.result.band ? bandLabel(parsed.result.band) : 'not specified'}.${skippedNote}`
-      : `Read ${moveCount} move${moveCount === 1 ? '' : 's'} from the PGN.${skippedNote}`;
-    setImportStatus('idle', '');
-
-    // Prefill from a pack's own known side/band; a plain PGN carries
-    // neither, so the visitor picks (defaults to whatever the create
-    // form's own band picker already defaulted to).
-    importNameInput.value = parsed.kind === 'pack' ? parsed.result.title : 'Imported repertoire';
-    const isPack = parsed.kind === 'pack';
-    if (isPack) {
-      $$('input[name="rb-import-side"]', importSideFieldset).forEach((r) => { r.checked = r.value === parsed.result.side; });
-    }
-    if (isPack && parsed.result.band) {
-      $$('.rb-band-choice', importBandChoiceGroup).forEach((b) => {
-        b.setAttribute('aria-pressed', b.getAttribute('data-band') === parsed.result.band ? 'true' : 'false');
-      });
-    }
-
-    populateImportTargetSelect();
-    importConfirmEl.hidden = false;
-  });
-
-  importBandChoiceGroup.addEventListener('click', (e) => {
-    const btn = e.target.closest('.rb-band-choice');
-    if (!btn) return;
-    $$('.rb-band-choice', importBandChoiceGroup).forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    btn.setAttribute('aria-pressed', 'true');
-  });
-
-  importConfirmBtn.addEventListener('click', () => {
-    if (!pendingImport) return;
-    const target = importTargetSelect.value;
-
-    if (target === '__new__') {
-      if (repertoires.length >= MAX_REPERTOIRES) {
-        window.alert(`You already have ${MAX_REPERTOIRES} saved repertoires, the most this tool keeps. Delete one first, or merge this import into an existing one instead.`); // eslint-disable-line no-alert -- same deliberate minimal-UI choice as elsewhere in this file.
-        return;
-      }
-      const side = $('input[name="rb-import-side"]:checked').value;
-      const bandBtn = $('.rb-band-choice[aria-pressed="true"]', importBandChoiceGroup);
-      const band = bandBtn ? bandBtn.getAttribute('data-band') : '1600-1800';
-      const rep = createRepertoire({ name: importNameInput.value, side, band });
-      rep.root = pendingImport.result.root; // already validated (isValidNode, checked again just above) -- replaces the fresh empty root createRepertoire() built
-      repertoires.push(rep);
-      persistNow();
-      resetImportPanel();
-      importPanel.hidden = true;
-      importToggleBtn.setAttribute('aria-expanded', 'false');
-      openRepertoire(rep.id);
-      return;
-    }
-
-    const targetRep = repertoires.find((r) => r.id === target);
-    if (!targetRep) return;
-    const added = mergeTree(targetRep, pendingImport.result.root);
-    persistNow();
-    resetImportPanel();
-    importPanel.hidden = true;
-    importToggleBtn.setAttribute('aria-expanded', 'false');
-    openRepertoire(targetRep.id);
-    setSavedNote('saved', added > 0 ? `Imported ${added} new move${added === 1 ? '' : 's'}.` : 'There was nothing new to import.');
-  });
-
-  // ---------------------------------------------------------------------
-  // Toolbar: flip, reset, undo, export, rename, close, mobile segmented tabs
-  // ---------------------------------------------------------------------
-
-  function setActiveMobilePanel(panel) {
-    activeMobilePanel = panel;
-    bandPanel.classList.toggle('rb-panel-hidden', panel !== 'band');
-    treePanel.classList.toggle('rb-panel-hidden', panel !== 'tree');
-    tabBand.setAttribute('aria-selected', String(panel === 'band'));
-    tabTree.setAttribute('aria-selected', String(panel === 'tree'));
-  }
-
-  segmentedEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-panel]');
-    if (!btn) return;
-    setActiveMobilePanel(btn.getAttribute('data-panel'));
-  });
-
-  flipBtn.addEventListener('click', () => {
-    orientation = orientation === COLOR.white ? COLOR.black : COLOR.white;
-    if (boardHandle) boardHandle.board.setOrientation(orientation);
-  });
-
-  resetBtn.addEventListener('click', () => jumpToPath([]));
-  undoBtn.addEventListener('click', performUndo);
-
-  exportBtn.addEventListener('click', () => {
-    if (!current) return;
-    const pgn = toPgn(current);
-    downloadText(sanitizeFilename(current.name), pgn);
-  });
-
-  renameBtn.addEventListener('click', () => {
-    if (!current) return;
-    // eslint-disable-next-line no-alert -- native prompt, same deliberate minimal-UI choice as elsewhere in this file.
-    const next = window.prompt('Rename this repertoire', current.name);
-    if (next == null) return;
-    setName(current, next);
-    currentNameEl.textContent = current.name;
-    persistNow();
-    renderLibrary();
-  });
-
-  closeBtn.addEventListener('click', closeWorkspace);
-  newBtn.addEventListener('click', () => {
-    createPanel.hidden = false;
-    createCancelBtn.hidden = false;
-    newBtn.hidden = true;
-    nameInput.focus();
-  });
-  createCancelBtn.addEventListener('click', () => {
-    clearStartFrom();
-    renderLibrary();
-    newBtn.focus();
-  });
-  backBtn.addEventListener('click', () => jumpToPath(path.slice(0, -1)));
-
-  /** #moves=e2e4,e7e5&color=white&name=Italian+Game: other pages link here with a position to start from. */
-  function readStartFrom() {
+  /** #moves=e2e4,e7e5&color=white&name=Italian%20Game: other pages link here with a position to start from. */
+  function readLink() {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const color = params.get('color');
-    if (!params.has('moves') || (color !== 'white' && color !== 'black')) return;
-    const moves = params.get('moves').split(',').filter(Boolean).slice(0, 40);
+    if (!params.has('moves') || (color !== 'white' && color !== 'black')) return null;
+    window.history.replaceState(null, '', window.location.pathname);
     const chess = new Chess();
-    const sans = [];
     try {
-      moves.forEach((uci) => sans.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san));
+      const moves = params.get('moves').split(',').filter(Boolean).slice(0, 40)
+        .map((uci) => chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).lan);
+      return { moves, color, name: params.get('name') || DEFAULT_NAME };
     } catch (err) {
-      return; // not a real line, so start from scratch as usual
-    }
-    startFrom = { color, moves };
-    nameInput.value = (params.get('name') || '').slice(0, 80);
-    $$('input[name="rb-side"]', createForm).forEach((r) => { r.checked = r.value === color; });
-    if (sans.length > 0) {
-      startFromEl.textContent = `You’re adding ${sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ')}.${repertoires.some((r) => r.side === color) ? ' Open one of the repertoires above to put it there, or start a new one.' : ''}`;
-      startFromEl.hidden = false;
+      return null; // not a real line
     }
   }
 
-  function clearStartFrom() {
-    startFrom = null;
-    startFromEl.hidden = true;
-    if (window.location.hash.includes('moves=')) window.history.replaceState(null, '', window.location.pathname);
+  function followLink({ moves, color, name }) {
+    noticeEl.hidden = true;
+    if (current && isEmpty() && current.side === color) { // an opening picked for the board in front of you
+      if (current.name.startsWith(DEFAULT_NAME)) setName(current, uniqueName(name));
+      follow(moves, { slide: true });
+      return;
+    }
+    const same = repertoires.filter((r) => r.side === color && r.root.children.length > 0);
+    const holding = newest(same.filter((r) => nodeAtPath(r.root, moves)));
+    if (holding) {
+      open(holding);
+      goTo(moves);
+      return;
+    }
+    open(draft(color, name));
+    if (same.length === 0) {
+      follow(moves);
+      return;
+    }
+    // On the board, but in none of the saved ones until they say which.
+    for (let i = 0; i < moves.length; i += 1) addMove(current, moves.slice(0, i), moves[i]);
+    goTo(moves);
+    notice(`${moveText(sansOf(moves))} isn’t in your repertoires yet. Where should it go?`, [
+      ...same.map((r) => [r.name, () => { noticeEl.hidden = true; open(r); follow(moves); }]),
+      ['A new one', () => { if (keep()) { noticeEl.hidden = true; save(); draw(); } }],
+    ]);
   }
 
-  function pressBand(band) {
-    $$('.rb-band-choice', bandChoiceGroup).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-band') === band)));
+  function addLoaded({ root, name, side, band }, into) {
+    if (into) {
+      const target = repertoires.find((r) => r.id === into);
+      const added = mergeTree(target, root);
+      save();
+      open(target);
+      say(added > 0 ? `${plural(added, 'new move')} added.` : 'Everything in that PGN was here already.');
+    } else {
+      const was = current;
+      current = { ...draft(side, name.trim() || DEFAULT_NAME), root };
+      if (band) current.band = band;
+      if (!keep()) {
+        current = was;
+        return false;
+      }
+      save();
+      open(current);
+      say(`${plural(countNodes(root), 'move')} loaded.`);
+    }
+    noticeEl.hidden = true;
+    layout.scrollIntoView();
+    return true;
   }
-  let rating = readBandState().band;
-  onBandStateChange((state) => {
-    if (state.band === rating) return;
-    rating = state.band;
-    pressBand(rating);
-    if (current) useRating(rating);
+
+  // --- controls --------------------------------------------------------------
+
+  byId('rb-side-switch').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button) playAs(button.dataset.side);
+  });
+  ratingSelect.addEventListener('change', () => {
+    current.band = ratingSelect.value;
+    writeBandState({ ...readBandState(), band: current.band }); // the other pages follow
+    if (isSaved()) save();
+    draw();
+  });
+  picker.addEventListener('change', () => {
+    noticeEl.hidden = true;
+    const rep = repertoires.find((r) => r.id === picker.value);
+    if (rep) open(rep);
+  });
+  nameInput.addEventListener('change', () => {
+    setName(current, nameInput.value.trim() || DEFAULT_NAME);
+    nameInput.value = current.name;
+    if (isSaved()) save();
+    byId('rb-current-name').textContent = current.name;
+    drawPicker();
+  });
+  byId('rb-new-btn').addEventListener('click', () => {
+    noticeEl.hidden = true;
+    open(draft(current.side));
+    layout.scrollIntoView();
+  });
+  byId('rb-delete-btn').addEventListener('click', () => {
+    // eslint-disable-next-line no-alert -- the site has no dialog of its own
+    if (!window.confirm(`Delete “${current.name}” and its ${plural(countNodes(current.root), 'move')}? You can’t undo this.`)) return;
+    const { side } = current;
+    repertoires = repertoires.filter((r) => r !== current);
+    open(newest(repertoires.filter((r) => r.side === side)) || newest(repertoires) || draft(side));
+    save();
+    layout.scrollIntoView();
   });
 
-  bandChoiceGroup.addEventListener('click', (e) => {
-    const btn = e.target.closest('.rb-band-choice');
-    if (!btn) return;
-    $$('.rb-band-choice', bandChoiceGroup).forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    btn.setAttribute('aria-pressed', 'true');
+  byId('rb-back-btn').addEventListener('click', () => goTo(path.slice(0, -1), { slide: true }));
+  byId('rb-reset-btn').addEventListener('click', () => goTo([]));
+  byId('rb-undo-btn').addEventListener('click', undo);
+  byId('rb-flip-btn').addEventListener('click', () => turnBoard(orientation === COLOR.white ? 'black' : 'white'));
+  removeBtn.addEventListener('click', () => remove(path));
+
+  byId('rb-export-btn').addEventListener('click', () => {
+    count('repertoire-export');
+    download(sanitizeFilename(current.name), toPgn(current));
+  });
+  byId('rb-copy-btn').addEventListener('click', async ({ target }) => {
+    const label = target.textContent;
+    try {
+      await navigator.clipboard.writeText(toPgn(current));
+      count('repertoire-export');
+      target.textContent = 'Copied';
+    } catch (err) {
+      target.textContent = 'Couldn’t copy';
+    }
+    window.setTimeout(() => { target.textContent = label; }, 2000);
+  });
+  createLoad({ repertoires: () => repertoires, onLoad: addLoaded });
+
+  window.addEventListener('hashchange', () => {
+    const link = readLink();
+    if (link) followLink(link);
   });
 
-  createForm.addEventListener('submit', handleCreateSubmit);
+  // --- first look ------------------------------------------------------------
 
-  // ---------------------------------------------------------------------
-  // Init
-  // ---------------------------------------------------------------------
+  loadRepertoires();
+  const link = readLink();
+  if (link) followLink(link);
+  else open(newest(repertoires) || draft('white'));
+}
 
-  function init() {
-    if (createBand) {
-      $$('.rb-band-choice', bandChoiceGroup).forEach((b) => {
-        b.setAttribute('aria-pressed', b.getAttribute('data-band') === createBand ? 'true' : 'false');
-      });
-    }
-    loadRepertoires();
-    readStartFrom();
-    renderLibrary();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+if (document.getElementById('rb-workspace')) start();

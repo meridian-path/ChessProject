@@ -46,6 +46,9 @@ const {
   isValidUsername, isValidChessComUsername, buildGameUrl, buildLeakAnalysis, buildLeakAnalysisFromChessCom,
   encodeShareFragment, decodeShareFragment, inferRatingForPool, bandForPlayerRating,
 } = require('../leakAnalysis');
+const { usernameFragment } = require('../usernameFragment');
+const { count } = require('./count');
+const { createMyOpenings } = require('./myOpenings');
 const { parse: parseLeakReport } = require('../leakModel');
 const { lookup: bandLookup } = require('./bandData.client');
 const { FILES, RANKS, START_BOARD, applyUciMoves } = require('../chessPosition');
@@ -125,6 +128,11 @@ function formatSanLineFromUci(play) {
 }
 
 (function () {
+  const openings = createMyOpenings({
+    band: () => readBandState().band,
+    onCountAgain: ({ username, platform }) => runReport(username, platform),
+  });
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -133,6 +141,7 @@ function formatSanLineFromUci(play) {
   const resultEl = $('report-result');
   const form = $('report-form');
   const usernameInput = $('report-username');
+  const bandSelect = $('report-band');
   const platformSelect = $('report-platform'); // optional: a stale cached HTML shell without it just always reads as 'lichess' below, never crashes
   if (!statusEl || !resultEl || !form || !usernameInput) return;
 
@@ -233,7 +242,7 @@ function formatSanLineFromUci(play) {
   // -- rendering: one leak row, collapsed with a progressive-disclosure
   // "why this is the recommendation" detail (spec 3.2.4 Screen 2) ----------
 
-  function renderLeakRow(leak, index) {
+  function renderLeakRow(leak, index, shared) {
     const detailId = `leak-detail-${index}`;
     return `
       <li class="leak-row">
@@ -246,7 +255,7 @@ function formatSanLineFromUci(play) {
           <button type="button" class="leak-toggle" aria-expanded="false" aria-controls="${detailId}" data-leak-toggle="${index}">See the numbers</button>
         </div>
         <div class="leak-actions">
-          <a href="${escapeHtml(leak.links.drill)}">Practice it</a>
+          ${shared ? '' : `<a href="${escapeHtml(leak.links.drill)}">Practice it</a>`}
           <a href="${escapeHtml(leak.links.builder)}">Add it to a repertoire</a>
         </div>
         <div class="leak-detail" id="${detailId}" hidden>
@@ -397,13 +406,14 @@ function formatSanLineFromUci(play) {
         }
       })();
       const encoded = encodeShareFragment(report);
+      count('report-share');
       const base = `${window.location.origin}${window.location.pathname}`;
       let url;
       let note = '';
       if (encoded.ok) {
         url = `${base}#${bandFragment ? `${bandFragment}&` : ''}${encoded.fragment}`;
       } else {
-        url = `${base}?username=${encodeURIComponent(report.username)}`;
+        url = `${base}${usernameFragment('', report.username, report.platform)}`;
         note = SHARE_FRAGMENT_MAX_CHARS_FALLBACK_NOTE;
       }
       try {
@@ -449,6 +459,7 @@ function formatSanLineFromUci(play) {
   }
 
   onBandStateChange((state) => {
+    openings.refresh();
     if (!shownReport || state.band === shownReport.band) return;
     // A saved or shared report has to fetch the games again, so that's a choice.
     if (lastRun) { compareAt(shownReport); return; }
@@ -458,13 +469,15 @@ function formatSanLineFromUci(play) {
 
   function renderSuccessScreen(report, watchList, opts = {}) {
     shownReport = report;
-    const { cancelled = false, bandWarning = null } = opts;
+    const { cancelled = false, bandWarning = null, shared = false } = opts;
     const platform = report.platform === 'chesscom' ? 'chesscom' : 'lichess';
     setPlatform(platform);
     const top = report.leaks[0];
+    // Somebody who opens a shared link is reading about the person who sent it.
+    const [whom, their] = shared ? [escapeHtml(report.username), 'their'] : ['you', 'your'];
     const verdict = top
-      ? `Your biggest opening leak is ${escapeHtml(top.yourMove.san)} ${whereHtml(top)}. It costs you about ${top.costPer100.toFixed(1)} points per 100 games.`
-      : 'No leaks found. In the positions that could be compared, your moves score about as well as the best ones at your rating.';
+      ? `The move to look at first is ${escapeHtml(top.yourMove.san)} ${whereHtml(top)}. It costs ${whom} about ${top.costPer100.toFixed(1)} points per 100 games.`
+      : `Nothing stands out. In the positions I could compare, ${their} moves score about as well as the best ones at ${their} rating.`;
     const platformLabel = platform === 'chesscom' ? ' (Chess.com)' : '';
     // Ordered to match the real pipeline (fetched -> usable for analysis ->
     // reached band-data coverage), so two close-but-different numbers (e.g.
@@ -473,7 +486,7 @@ function formatSanLineFromUci(play) {
     // contradictory").
     const provenance = `${report.gamesFetched.toLocaleString()} games fetched, ${report.gamesUsable.toLocaleString()} usable, and ${report.gamesInCoverage.toLocaleString()} of those could be compared. ${escapeHtml(bandLabel(report.band))}, ${escapeHtml(report.pool)}${platformLabel}, ${escapeHtml(new Date(report.generated).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}.${cancelled ? ' (You stopped it early, so this only uses the games that had loaded.)' : ''}`;
 
-    const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i)).join('');
+    const leakRows = report.leaks.map((leak, i) => renderLeakRow(leak, i, shared)).join('');
 
     // Site-audit item: the report has always compared the visitor's moves
     // against whichever band the header selector holds, with no check
@@ -497,11 +510,12 @@ function formatSanLineFromUci(play) {
 
     setResult(`
       <section>
+        <h2>${shared ? 'Moves worth changing' : 'Moves you could change'}</h2>
         ${bandWarningHtml}
         <p class="report-verdict">${verdict}</p>
         <p class="report-provenance">${provenance}</p>
         <ul class="leak-list">${leakRows}</ul>
-        <button type="button" class="fetch-cancel" data-share-report>Copy my report link</button>
+        <button type="button" class="fetch-cancel" ${shared ? 'data-run-mine>Get one for my own games' : 'data-share-report>Copy my report link'}</button>
       </section>
       ${renderWatchList(watchList)}
       ${historySection}
@@ -509,6 +523,11 @@ function formatSanLineFromUci(play) {
     if (bandWarning) wireBandWarningFix(resultEl, bandWarning.ownBand, report);
     wireLeakToggles(resultEl);
     wireShareButton(resultEl, report);
+    const mine = resultEl.querySelector('[data-run-mine]');
+    if (mine) mine.addEventListener('click', () => {
+      usernameInput.value = '';
+      usernameInput.focus();
+    });
 
     if (platform !== 'chesscom') {
       renderPlayerHistorySection(report.username).then((html) => {
@@ -715,6 +734,7 @@ function formatSanLineFromUci(play) {
     shownReport = null;
     updateProgress(0);
     setResult('');
+    openings.hide();
 
     // Kicked off now, in parallel with the (much heavier) game fetch below,
     // and only awaited once we know a report is actually coming -- one
@@ -763,6 +783,16 @@ function formatSanLineFromUci(play) {
       return;
     }
 
+    // "Players at my rating" is the rating Lichess has for them. Every other
+    // page then starts at that rating too.
+    const ownBand = bandSelect.value ? null : bandOf(await profilePromise, readBandState().pool);
+    if (controller !== activeController) return;
+    const wanted = bandSelect.value || ownBand;
+    if (wanted && wanted !== readBandState().band) {
+      writeBandState({ ...readBandState(), band: wanted });
+      window.history.replaceState(null, '', `${window.location.pathname}${usernameFragment(window.location.hash, username, platform)}`);
+    }
+
     lastRun = { username, platform, lines, chessComGames, cancelled, profilePromise };
     await analyse(lastRun);
   }
@@ -808,6 +838,7 @@ function formatSanLineFromUci(play) {
     // The rating changed, or someone else was looked up, while this was working.
     if (lastRun !== run || readBandState().band !== state.band) return;
     setStatus('');
+    openings.show(username, platform, result.games || []);
 
     if (!result.ok) {
       if (result.gamesFetched === 0) {
@@ -851,6 +882,13 @@ function formatSanLineFromUci(play) {
     })();
 
     renderSuccessScreen(result.report, result.watchList, { cancelled, bandWarning });
+    count('report-done');
+  }
+
+  /** The rating group a Lichess profile falls in, or null without a rating at that speed. */
+  function bandOf(profile, pool) {
+    const rating = profile && profile.perfs ? inferRatingForPool(profile.perfs, pool) : null;
+    return rating == null ? null : bandForPlayerRating(rating);
   }
 
   function loadFromLocalStorage() {
@@ -877,21 +915,26 @@ function formatSanLineFromUci(play) {
       const username = usernameInput.value.trim();
       if (!username) return;
       const platform = currentPlatform();
-      const url = new URL(window.location.href);
-      url.searchParams.set('username', username);
-      url.searchParams.set('platform', platform);
-      window.history.replaceState(null, '', url);
+      window.history.replaceState(null, '', `${window.location.pathname}${usernameFragment(window.location.hash, username, platform)}`);
       runReport(username, platform);
+      // On a phone the form fills the screen, and the answer appears under it.
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('report-top').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    });
+    bandSelect.addEventListener('change', () => {
+      if (bandSelect.value && shownReport) writeBandState({ ...readBandState(), band: bandSelect.value });
     });
 
     const shared = loadFromShareFragment();
     if (shared) {
-      usernameInput.value = shared.username;
-      renderSuccessScreen(shared, [], { cancelled: false }); // sets the platform select from shared.platform itself
+      renderSuccessScreen(shared, [], { cancelled: false, shared: true }); // sets the platform select from shared.platform itself
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
+    // Old links have the name after a "?". The page's first script moves it
+    // behind the "#" before anything can count the visit; this reads either.
+    const after = new URLSearchParams(window.location.hash.slice(1));
+    const params = after.has('username') ? after : new URLSearchParams(window.location.search);
     // Site-audit item 3 (2026-08-26): a `?platform=` value is untrusted the
     // same as `?username=` (spec 3.7 N2's own standing rule) -- only the two
     // real enum values are ever accepted, anything else silently falls back
@@ -918,6 +961,11 @@ function formatSanLineFromUci(play) {
     if (saved) {
       usernameInput.value = saved.username;
       renderSuccessScreen(saved, [], { cancelled: false }); // sets the platform select from saved.platform itself
+    }
+    const counted = openings.restore();
+    if (counted && !saved) {
+      setPlatform(counted.platform);
+      usernameInput.value = counted.username;
     }
   }
 

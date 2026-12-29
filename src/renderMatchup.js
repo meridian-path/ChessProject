@@ -11,6 +11,7 @@ const { MATCHUPS, matchupFile } = require('./matchups');
 const { socialImageUrl } = require('./socialImages');
 
 const MATCHUP_CSS = `
+.title-note { display: block; margin-top: var(--space-2); font: var(--weight-bold) condensed 1.5rem/1.1 var(--font-display); letter-spacing: 0; }
 .duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 4rem); margin-top: var(--space-6); }
 .duel h2 { margin: 0 0 var(--space-3); font: var(--type-section-lead); }
 .duel p { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
@@ -67,7 +68,7 @@ function answerText(a, b, short, bands) {
   return `${numbers} The ${winner} does clearly better ${rows.length === bands.length ? 'at every rating' : list(rows)}${rows.length === bands.length ? '.' : '. At other ratings it’s too close to say.'}`;
 }
 
-function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate }) {
+function renderMatchupPage({ matchup, a, b, nav, legalLinks, dataDate, drillPages = {} }) {
   const [shortA, shortB] = matchup.short;
   const file = matchupFile(matchup);
   const plain = `${a.name} vs ${b.name}`;
@@ -113,7 +114,7 @@ ${renderDocumentHead({ title, description, canonical: absoluteUrl(file), ogType:
   <main id="main-content">
     <section class="sheet sheet--${sheet}">
       ${renderBreadcrumb(crumbs)}
-      <h1 class="page-title">${escapeHtml(shortA)} or ${escapeHtml(shortB)}?</h1>
+      <h1 class="page-title">${escapeHtml(shortA)} vs ${escapeHtml(shortB)} <span class="title-note">which one scores better?</span></h1>
       <p class="subtitle">${escapeHtml(answerText(a, b, matchup.short, bands))}</p>
       <div class="duel">
         ${half(a)}
@@ -129,10 +130,10 @@ ${renderDocumentHead({ title, description, canonical: absoluteUrl(file), ogType:
       <div><h3>Pick the ${escapeHtml(shortB)} if</h3><p>${escapeHtml(matchup.pickB)}</p></div>
     </div>
 
-    <div class="action-row"><a class="action-link action-link--primary" href="${escapeHtml(a.href)}">${displayName(a.name)}</a><a class="action-link action-link--primary" href="${escapeHtml(b.href)}">${displayName(b.name)}</a><a class="action-link" href="compare-openings.html">Compare any two</a></div>
+    <div class="action-row"><a class="action-link action-link--primary" href="${escapeHtml(a.href)}">${displayName(a.name)}</a><a class="action-link action-link--primary" href="${escapeHtml(b.href)}">${displayName(b.name)}</a>${[[a, shortA], [b, shortB]].filter(([row]) => drillPages[row.slug]).map(([row, short]) => `<a class="action-link" href="${escapeHtml(drillPages[row.slug])}">Practice the ${escapeHtml(short)}</a>`).join('')}</div>
 
     <h2>Similar comparisons</h2>
-    <ul class="link-list">${others.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}</ul>
+    <ul class="link-list">${others.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} or ${escapeHtml(m.short[1])}?</a></li>`).join('')}<li><a href="compare-openings.html">Compare any two openings</a></li></ul>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}
   ${spriteDefsHtml()}

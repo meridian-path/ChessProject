@@ -27,12 +27,10 @@ test('renderPrivacyPage produces a full document mentioning GoatCounter, Google 
   assert.match(html, /<link rel="canonical" href="[^"]*privacy\.html">/);
 });
 
-test('renderPrivacyPage discloses the opening drill\'s local storage use, still claiming no cookies of its own', () => {
+test('the privacy page says what stays in the browser, what gets counted and how to turn that off', () => {
   const html = renderPrivacyPage({ nav: NAV, legalLinks: LEGAL_LINKS });
-  assert.match(html, /does not set any cookies/);
-  assert.match(html, /positions you have practiced and when they are due/);
-  assert.match(html, /local storage/);
-  assert.match(html, /not a cookie/);
+  for (const said of [/positions you&rsquo;ve practiced/, /repertoires you build/, /last opening report/, /date of your first visit/, /None of that is a cookie/, /Chess\.com username/, /Substack/]) assert.match(html, said);
+  assert.match(html, /href="privacy\.html#toggle-goatcounter"/);
 });
 
 test('renderAboutPage produces a full document and does not invent a personal author name', () => {

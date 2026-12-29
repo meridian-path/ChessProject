@@ -26,6 +26,34 @@ test('parseArgs: applies defaults', () => {
   assert.equal(args.maxPlies, 16);
   assert.equal(args.minGames, 50);
   assert.equal(args.games, Infinity);
+  assert.equal(args.slices, 1);
+});
+
+test('parseArgs: refuses numbers it cannot count with', () => {
+  assert.throws(() => parseArgs(['--slices', '0', '--games', '10']), /--slices/);
+  assert.throws(() => parseArgs(['--slices', 'ten', '--games', '10']), /--slices/);
+  assert.throws(() => parseArgs(['--slices', '10']), /needs --games/);
+  assert.throws(() => parseArgs(['--games', '10k']), /--games/);
+  assert.throws(() => parseArgs(['--min-games', '']), /--min-games/);
+  assert.throws(() => parseArgs(['--max-plies', '256']), /--max-plies/);
+});
+
+test('run(): stops before reading anything when the visits would not fit on the disk', async () => {
+  const dir = tmpDir();
+  const work = path.join(dir, 'work');
+  fs.mkdirSync(work);
+  await assert.rejects(run(['--source', path.join(dir, 'missing.pgn'), '--out', path.join(dir, 'out'), '--work-dir', work, '--games', '1e15']), /GB free/);
+  assert.deepEqual(fs.readdirSync(work), []);
+});
+
+test('run(): cleans up its work folder, also when it fails', async () => {
+  const dir = tmpDir();
+  const work = path.join(dir, 'work');
+  fs.mkdirSync(work);
+  await run(['--source', FIXTURE_PATH, '--out', path.join(dir, 'out'), '--work-dir', work, '--workers', '1', '--games', '50']);
+  assert.deepEqual(fs.readdirSync(work), []);
+  await assert.rejects(run(['--source', path.join(dir, 'missing.pgn'), '--out', path.join(dir, 'out'), '--work-dir', work, '--workers', '1']), /ENOENT/);
+  assert.deepEqual(fs.readdirSync(work), []);
 });
 
 test('utcDateHeaderToIso: converts the dump\'s dotted date format', () => {

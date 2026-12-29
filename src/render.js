@@ -19,6 +19,7 @@
  */
 
 const { bandLabel, RATING_BAND_KEYS, DEFAULT_BAND } = require('./ratingBands');
+const { todayStripHtml } = require('./todayStrip');
 
 function escapeHtml(str) {
   return String(str)
@@ -524,6 +525,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   }
 
   * { box-sizing: border-box; }
+  img { max-width: 100%; height: auto; }
 
   .sr-only {
     position: absolute;
@@ -665,6 +667,10 @@ ${designTokensCss(THEME_ROLES.dark)}
     margin-inline: calc(50% - 50vw);
     padding: var(--space-3) calc(50vw - 50%);
   }
+  .today { display: flex; flex-wrap: wrap; gap: 0 var(--space-6); margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); background: var(--color-ink-9); color: var(--color-ink-0); font: var(--type-compact); }
+  .today[hidden] { display: none; }
+  .today p { margin: 0; }
+  .today a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: var(--weight-bold); }
   .site-header--canary { background: var(--sheet-canary); color: var(--on-canary); }
   .site-header--pink { background: var(--sheet-pink); color: var(--on-pink); }
   .brand {
@@ -816,10 +822,9 @@ ${designTokensCss(THEME_ROLES.dark)}
   .rating-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-5); margin-top: var(--space-5); }
   @media (min-width: 760px) { .rating-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .rating-grid > div { border-top: 2px solid currentColor; padding-top: var(--space-3); }
-  .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
+  .rating-grid h2, .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
   .rating-grid p { margin: 0 0 var(--space-3); }
   .rating-grid b { display: block; }
-  .home-return { margin: var(--space-4) 0 0; font-weight: var(--weight-medium); }
 
   .empty-note { color: var(--color-muted); background: var(--color-surface-alt); padding: var(--space-4); }
 
@@ -1209,11 +1214,6 @@ ${designTokensCss(THEME_ROLES.dark)}
     margin-right: var(--space-2);
     white-space: nowrap;
   }
-  .variation-group-label {
-    font-weight: var(--weight-bold);
-    color: var(--color-text);
-    margin: var(--space-3) 0 var(--space-1);
-  }
   .eco-index-table td.eco-names span + span::before { content: ", "; }
 
   .pagination {
@@ -1345,6 +1345,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   .prose p { margin: 0 0 var(--space-4); line-height: var(--leading-relaxed); }
   .prose h2 { margin-top: var(--space-6); }
   .prose ul, .prose ol { padding-left: var(--space-5); line-height: var(--leading-relaxed); }
+  .table-names-wrap th { white-space: normal; }
   .prose blockquote {
     border-left: 4px solid var(--color-text);
     padding-left: var(--space-4);
@@ -1590,14 +1591,15 @@ ${designTokensCss(THEME_ROLES.dark)}
      .drill-layout, reused rather than inventing a second one
      (design-standards.md: conform at the interaction layer). Single
      column below 1024px. */
-  .explorer-layout { margin: var(--space-4) 0 var(--space-6); }
+  .explorer-layout { display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-7); }
   @media (min-width: 1024px) {
     .explorer-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 420px) 1fr;
-      gap: var(--space-6);
-      align-items: start;
+      grid-template: "ask board" auto "found board" 1fr / 1fr minmax(0, 420px);
+      gap: var(--space-4) var(--space-6);
     }
+    .explorer-ask { grid-area: ask; }
+    .explorer-board-panel { grid-area: board; }
+    .explorer-search-panel { grid-area: found; }
   }
   main .explorer-layout, main .explorer-top-families { max-width: none; }
 
@@ -1606,37 +1608,18 @@ ${designTokensCss(THEME_ROLES.dark)}
   tr.is-yours td:first-child { font-weight: var(--weight-bold); }
 
   .explorer-board-mount { min-height: 320px; }
-  @media (max-width: 1023px) {
-    .explorer-layout { display: flex; flex-direction: column; }
-    .explorer-search-panel { order: -1; margin-bottom: var(--space-6); }
-  }
-  .explorer-current-line { font-weight: var(--weight-bold); margin: var(--space-3) 0 0; min-height: 1.4em; }
-  .explorer-identify-status { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-1) 0 var(--space-3); min-height: 1.2em; }
+  .explorer-current-line { font: var(--weight-bold) var(--text-xl)/1.15 var(--font-display); margin: 0; min-height: 1.15em; scroll-margin-top: var(--space-4); }
+  .explorer-identify-status { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-2) 0 var(--space-3); min-height: 1.4em; }
+  .explorer-identify-status a { margin-left: var(--space-2); }
 
-  .explorer-paste { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
-  .explorer-paste summary { cursor: pointer; font-weight: var(--weight-bold); min-height: 24px; }
-  .explorer-paste-inputs { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
-  .explorer-paste-inputs label { font-size: var(--text-sm); font-weight: var(--weight-bold); }
-  .explorer-paste-row { display: flex; gap: var(--space-2); }
-  .explorer-paste-inputs input,
-  .explorer-paste-inputs textarea {
-    font: inherit; padding: var(--space-2) var(--space-3); border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); width: 100%;
+  .explorer-ask label { display: block; font-weight: var(--weight-bold); margin-bottom: var(--space-2); }
+  .explorer-ask textarea {
+    display: block; width: 100%; font: inherit; padding: var(--space-3) var(--space-4); resize: vertical;
+    border: var(--border-control) solid var(--color-border-strong); border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
   }
-  .explorer-paste-inputs input:focus-visible,
-  .explorer-paste-inputs textarea:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
-  .explorer-paste-inputs textarea { resize: vertical; font-size: var(--text-sm); }
-  .explorer-paste-row button,
-  .explorer-paste-inputs > button {
-    min-height: 44px; font: inherit; font-weight: var(--weight-bold); white-space: nowrap;
-    padding: var(--space-2) var(--space-4); border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer;
-  }
-  .explorer-paste-row button:hover,
-  .explorer-paste-inputs > button:hover { background: var(--color-hover); }
-  .explorer-error { color: var(--color-loss-text); font-size: var(--text-sm); min-height: 1.2em; margin: var(--space-2) 0 0; }
+  .explorer-ask textarea:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 
-  .explorer-search-panel .lookup-form { margin-bottom: var(--space-2); }
   .explorer-result-count { color: var(--color-muted); font-size: var(--text-sm); min-height: 1.2em; margin: 0 0 var(--space-2); }
   .explorer-result-name {
     font: inherit; font-weight: var(--weight-bold); color: var(--color-accent-dark); background: none;
@@ -1943,6 +1926,12 @@ const THEME_TOGGLE_SCRIPT = `<script>
 })();
 </script>`;
 
+// Ads load only where there's something to read. A page made for tapping a
+// board (`ads: false`) invites taps an ad could get by accident, and Google
+// doesn't allow ads on error and contact pages.
+const ADS_SCRIPT = `
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9767914878112531" crossorigin="anonymous"></script>`;
+
 /**
  * @param {string|{title:string, description?:string, canonical?:string,
  *   ogType?:'website'|'article', jsonLd?:string, noindex?:boolean,
@@ -1967,7 +1956,7 @@ const THEME_TOGGLE_SCRIPT = `<script>
  */
 function renderDocumentHead(arg) {
   const opts = typeof arg === 'string' ? { title: arg } : (arg || {});
-  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage } = opts;
+  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage, firstScript, ads = !noindex } = opts;
 
   const metaDescription = description
     ? `\n  <meta name="description" content="${escapeHtml(description)}">`
@@ -2005,10 +1994,10 @@ function renderDocumentHead(arg) {
   <title>${displayNameText(title)}</title>${metaDescription}${canonicalLink}${robotsMeta}${og}${feedLink}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  ${THEME_PREPAINT_SCRIPT}
+  ${firstScript ? `<script>${firstScript}</script>\n  ` : ''}${THEME_PREPAINT_SCRIPT}
   <link rel="stylesheet" href="/${SITE_CSS_FILE}">${extraStyleBlock}${jsonLdBlock}
-  <script data-goatcounter="https://dylangerrrr.goatcounter.com/count" data-goatcounter-settings='{"allow_query":["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ref"]}' async src="https://gc.zgo.at/count.js"></script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9767914878112531" crossorigin="anonymous"></script>
+  <script data-goatcounter="https://dylangerrrr.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+  <script src="/visit.js" defer></script>${ads ? ADS_SCRIPT : ''}
 </head>`;
 }
 
@@ -2039,7 +2028,7 @@ const BRAND_MARK_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden=
 // site's single most useful personalized surface, not an equal peer of
 // the ECO index it used to sit next to.
 //
-// 'builder' and 'faq' are deliberately NOT in this list -- dropping them
+// 'faq' is deliberately NOT in this list -- dropping entries
 // from NAV_ORDER would silently orphan their pages (repertoire-builder.html
 // had no OTHER inbound link anywhere on the site), so this task also adds a
 // homepage CTA for the builder tool (buildStatic.js's indexPage(), "Build
@@ -2047,12 +2036,12 @@ const BRAND_MARK_SVG = '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden=
 // legal-links row (renderFooter() below), the same "reachable from every
 // page, just not the top nav" treatment this site already gives Privacy/
 // About/Contact/Methodology.
-const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'player', 'guides'];
+const NAV_ORDER = ['openings', 'tiers', 'daily', 'drill', 'builder', 'player', 'guides'];
 const NAV_LABELS = {
   // Kept (unused by NAV_ORDER above, but still real page destinations other
   // code links to directly): builder, repertoire, eco, faq. Not deleted --
   // see the site-audit item 1 comment above for where each is still reachable.
-  builder: 'Repertoire builder',
+  builder: 'Builder',
   repertoire: 'Repertoire explorer',
   openings: 'Openings',
   tiers: 'Tier list',
@@ -2100,8 +2089,8 @@ const HEADER_BAND_DEFAULT = DEFAULT_BAND;
 // 1600-1800 with no control at all, a real gap against this set's own
 // stated criterion) -- src/browser/homeDemo.client.js reads/writes the
 // same shared band state as every other page here.
-// The homepage, the ranking and the tier list have their own rating switch.
-const BAND_CONTROL_PAGES = new Set(['builder', 'player', 'drill', 'repertoire', 'compare']);
+// The homepage, the ranking, the tier list and the builder have their own.
+const BAND_CONTROL_PAGES = new Set(['player', 'drill', 'repertoire', 'compare']);
 
 // Site-audit item 1's nav collapse (2026-08-26) folded
 // 'repertoire'/'eco'/'compare' into the single 'openings' ("Explore") nav
@@ -2221,7 +2210,10 @@ function renderHeader(nav, active = null, { sheet = null } = {}) {
   // on narrow viewports since it's the widest of the three (.brand-row's
   // flex-wrap, see SITE_CSS).
   const sheetClass = sheet ? ` site-header--${sheet}` : '';
-  return `<a class="skip-link" href="#main-content">Skip to main content</a>
+  // The daily and practice pages show what's waiting in their own way.
+  const strip = active === 'daily' || active === 'drill' ? '' : `
+  ${todayStripHtml()}`;
+  return `<a class="skip-link" href="#main-content">Skip to main content</a>${strip}
   <header class="site-header${sheetClass}">
     <a class="brand" href="${escapeHtml(siteRelativeHref(nav.home || nav.openings || nav.repertoire || '/'))}">${BRAND_MARK_SVG}Repertoire Builder</a>
     <nav class="site-nav" aria-label="Main">
@@ -2325,7 +2317,7 @@ function renderNewsletterSignup() {
  * has to appear everywhere they do.
  */
 function renderDisclosure() {
-  return `<p class="disclosure-note">Disclosure: this site includes voluntary support links (PayPal and Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes directly from Lichess&rsquo;s public API and Opening Explorer, unaffected by any link on this page.</p>`;
+  return `<p class="disclosure-note">Disclosure: this site includes voluntary support links (PayPal and Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes from games people played on Lichess, and none of these links change it.</p>`;
 }
 
 /**
@@ -2337,19 +2329,20 @@ function renderDisclosure() {
  */
 const FOOTER_OPENINGS = [
   ['italian-game', 'Italian Game'], ['ruy-lopez', 'Ruy Lopez'], ['scotch-game', 'Scotch Game'],
-  ['queens-gambit', "Queen's Gambit"], ['london-system', 'London System'], ['sicilian-defense', 'Sicilian Defense'],
+  ['queens-gambit', "Queen's Gambit"], ['london-system', 'London System'], ['english-opening', 'English Opening'],
+  ['vienna-game', 'Vienna Game'], ['kings-gambit', "King's Gambit"], ['sicilian-defense', 'Sicilian Defense'],
   ['french-defense', 'French Defense'], ['caro-kann-defense', 'Caro-Kann Defense'], ['scandinavian-defense', 'Scandinavian Defense'],
   ['kings-indian-defense', "King's Indian Defense"], ['nimzo-indian-defense', 'Nimzo-Indian Defense'], ['slav-defense', 'Slav Defense'],
 ];
 const FOOTER_TOOLS = [
   ['openings', 'Opening win rates'], ['chess-opening-tier-list', 'Opening tier list'], ['chess-opening-tier-list-maker', 'Make your own tier list'], ['compare-openings', 'Compare two openings'],
-  ['daily', 'The daily five'], ['drill', 'Practice'], ['opening-report', 'Report on your games'],
+  ['daily', 'The daily five'], ['chess-opening-traps', 'Opening traps'], ['drill', 'Practice'], ['opening-report', 'Your own openings'],
   ['repertoire-builder', 'Repertoire builder'], ['repertoire', 'Moves by rating'],
 ];
 const FOOTER_READ = [
   ['guides', 'All guides'], ['best-chess-openings-for-beginners', 'Best openings for beginners'],
   ['sicilian-vs-french-vs-caro-kann', 'Sicilian, French or Caro-Kann?'], ['how-to-beat-the-london-system', 'Beating the London'],
-  ['eco-openings', 'Opening encyclopedia'],
+  ['chess-gambit-tier-list', 'Gambits, ranked'], ['opening-strategy-by-time-control', 'Bullet, blitz or rapid'], ['eco-openings', 'Opening encyclopedia'],
 ];
 
 function renderFooterMap() {
@@ -2710,7 +2703,7 @@ ${renderDocumentHead({ title, description, canonical })}
        tree would be unreadable.</p>
     ${renderRepertoireTree(tree)}
   </main>
-  ${renderFooter('Data source: <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer API</a> (explorer.lichess.ovh, keyless, no account required).', legalLinks)}
+  ${renderFooter('Counted from public <a href="https://database.lichess.org/" rel="noopener noreferrer">Lichess</a> games.', legalLinks)}
 </div>
 </body>
 </html>

@@ -51,17 +51,18 @@ function scoreRowHtml(bands, side) {
  * @param {Array<{uci,san}>} opts.line
  * @param {string} opts.side
  * @param {string} opts.plainName for the board's text alternative
+ * @param {string} [opts.leadHtml] goes under the heading in place of the moves
  * @param {Array} [opts.bands]
  * @param {string} [opts.introHtml] one or two paragraphs
  * @param {string} [opts.actionsHtml]
  * @param {string} [opts.captionHtml]
  */
-function renderOpeningHero({ titleHtml, titleNote, breadcrumb = '', line, side, plainName, bands = [], introHtml = '', actionsHtml = '', captionHtml = '' }) {
+function renderOpeningHero({ titleHtml, titleNote, breadcrumb = '', line, side, plainName, leadHtml, bands = [], introHtml = '', actionsHtml = '', captionHtml = '' }) {
   const moves = sanText(line);
   const parts = [
     breadcrumb,
     `<h1 class="page-title">${titleHtml} <span class="title-note">${titleNote}</span></h1>`,
-    `<p class="hero-moves">${escapeHtml(moves)}, played by ${sideName(side)}</p>`,
+    leadHtml || `<p class="hero-moves">${escapeHtml(moves)}, played by ${sideName(side)}</p>`,
     scoreRowHtml(bands, side),
     introHtml,
     actionsHtml ? `<div class="action-row">${actionsHtml}</div>` : '',

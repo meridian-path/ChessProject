@@ -73,6 +73,7 @@ const { buildFamilyIndex } = require('./ecoFamilies');
 const { ECO_INDEX_FILE } = require('./renderEcoPages');
 const { buildEcoExplorerPage, REVERSE_LOOKUP_FILE, LINE_INDEX_FILE } = require('./buildEcoExplorer');
 const { withExplorerCache } = require('./explorerCache');
+const { KEEP_FILE, renderKeepPage } = require('./renderKeep');
 const { renderPrivacyPage, renderAboutPage, renderContactPage, render404Page, adsTxtContent, cloudflareHeadersContent } = require('./renderCompliance');
 const { renderSitemapXml, robotsTxtContent, OLD_REPERTOIRE_BANDS } = require('./sitemap');
 const { indexNowKeyFileName, indexNowKeyFileContent } = require('./indexNow');
@@ -437,6 +438,12 @@ const PAGE_SCRIPTS = {
   'tier-maker.js': 'tierMaker.client.js',
   'daily.js': 'daily.client.js',
   'play.js': 'play.client.js',
+  'visit.js': 'visit.client.js',
+  'traps.js': 'traps.client.js',
+  'trap-quiz.js': 'trapQuiz.client.js',
+  'keep.js': 'keep.client.js',
+  'speeds.js': 'speeds.client.js',
+  'gambits.js': 'gambits.client.js',
 };
 
 function buildPageScript(entry) {
@@ -444,15 +451,6 @@ function buildPageScript(entry) {
     path.join(__dirname, 'browser', entry),
     `/* Built by src/buildStatic.js from src/browser/${entry}. Edit that file and rebuild. */`
   );
-}
-
-// Greets a returning visitor with the reviews waiting in their own browser
-// (src/browser/drill.client.js's deck). Hidden, and empty, for everyone else.
-function returnPromptHtml(drillFile) {
-  if (!drillFile) return '';
-  return `
-        <p class="home-return" id="home-return" hidden></p>
-        <script>(function(){try{var deck=JSON.parse(localStorage.getItem('rb.drill.v2'));var now=Date.now();var n=deck.cards.filter(function(c){return c.sm2.dueAt&&new Date(c.sm2.dueAt).getTime()<=now;}).length;if(!n)return;var el=document.getElementById('home-return');el.innerHTML='Welcome back. <a href="${escapeHtml(drillFile)}">'+n+(n===1?' position is':' positions are')+' ready to review &rarr;</a>';el.hidden=false;}catch(e){}})();</script>`;
 }
 
 // The rating-band pickers as one role=group control with 44px pill
@@ -481,11 +479,11 @@ function bandPickerHtml() {
     </div>`;
 }
 
-function indexPage(contentEntries = [], drillFile = null) {
+function indexPage(contentEntries = [], drillFile = null, winRates = undefined) {
   return renderHomePage({
     entries: contentEntries,
+    winRates,
     drillFile,
-    returnPrompt: returnPromptHtml(drillFile),
     nav: STATIC_NAV,
     legalLinks: LEGAL_LINKS,
     reportFile: OPENING_REPORT_FILE,
@@ -848,7 +846,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     drillPages: openingDrillPages,
   });
 
-  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles } = await buildContentPages({
+  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles, reportRows, winRates } = await buildContentPages({
     fetchImpl: cachedFetchImpl,
     outDir: OUT_DIR,
     nav: STATIC_NAV,
@@ -879,7 +877,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(path.join(OUT_DIR, BUILDER_FILE), renderRepertoireBuilderPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'repertoire-builder.js'), buildRepertoireBuilderBundle(), 'utf8');
 
-  fs.writeFileSync(path.join(OUT_DIR, OPENING_REPORT_FILE), renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, OPENING_REPORT_FILE), renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS, openings: reportRows }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'opening-report.js'), buildOpeningReportBundle(), 'utf8');
 
   fs.writeFileSync(path.join(OUT_DIR, DRILL_HUB_FILE), renderDrillHubPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS, decks: drillDecks }), 'utf8');
@@ -940,7 +938,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     );
   }
 
-  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile, winRates), 'utf8');
   // player.html itself is now the redirect stub written earlier in this
   // function (spec 3.2) -- playerLookupPage()/buildPlayerLookupBundle()
   // stay exported (test/buildStatic.test.js exercises them directly) but
@@ -957,6 +955,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(path.join(OUT_DIR, 'privacy.html'), renderPrivacyPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'about.html'), renderAboutPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'contact.html'), renderContactPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, KEEP_FILE), renderKeepPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'ads.txt'), adsTxtContent(), 'utf8');
 
   // /methodology.html (spec WS-3.3 section 3.5): the public page documenting
@@ -988,8 +987,9 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
       // WS-3.2 gave repertoire.html a real, distinct URL -- the 404 page's
       // "Home" link must point at the actual site root now, not there.
       homeLink: '/',
-      openingsLink: STATIC_NAV.openings,
-      repertoireLink: repertoireFragmentUrl(DRILL_DEFAULT_BAND, 'white'),
+      // This page answers at any depth of address, so its links start at the root.
+      openingsLink: `/${STATIC_NAV.openings}`,
+      repertoireLink: `/${repertoireFragmentUrl(DRILL_DEFAULT_BAND, 'white')}`,
     }),
     'utf8'
   );
@@ -1064,6 +1064,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     'privacy.html',
     'about.html',
     'contact.html',
+    KEEP_FILE,
     'methodology.html',
     '404.html',
     drillFile, // DRILL_HUB_FILE
@@ -1103,12 +1104,10 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   assertNoTokenLeak(OUT_DIR, getApiToken());
   assertNoPlaceholderLeak(OUT_DIR);
 
-  // A T1 ECO family hub page whose main line
-  // has too few games at every rating band today (buildEcoPages.js's own
-  // `noindex` -- computed fresh each build from live Explorer data) stays
-  // out of the sitemap until real numbers exist. Not a fixed list: any
-  // family graduates automatically the moment its own game count clears
-  // minGamesForPct at a single band, with no code change here.
+  // A T1 ECO family hub page without enough results (buildEcoPages.js's
+  // worthIndexing, computed fresh each build) stays out of the sitemap. Not
+  // a fixed list: a family gets in as soon as its counts are high enough,
+  // with no code change here.
   const noindexEcoFiles = new Set(ecoWritten.filter((e) => e.noindex).map((e) => e.file));
   // WS-1 placeholder pages carry `noindex` themselves (renderDocumentHead's
   // `noindex: true`, set by each renderer while its own module's
@@ -1173,7 +1172,7 @@ async function main() {
     for (const { file } of contentWritten) {
       console.log(`  - ${file}`);
     }
-    console.log(`  - ${ecoWritten.length} ECO pages (T1 family hubs + T2 volume/browse indexes, Phase 7d)${ecoWritten.some((e) => e.noindex) ? ` -- ${ecoWritten.filter((e) => e.noindex).length} family hub(s) still noindex (main line has too few games at every rating band)` : ''}`);
+    console.log(`  - ${ecoWritten.length} ECO pages (T1 family hubs + T2 volume/browse indexes, Phase 7d)${ecoWritten.some((e) => e.noindex) ? ` -- ${ecoWritten.filter((e) => e.noindex).length} family hub(s) still noindex (too few results for the main line and the variations)` : ''}`);
     console.log(`  - ${ecoExplorerResult.file} + eco-explorer.js + ${ecoExplorerResult.lineIndexFile} + ${ecoExplorerResult.reverseLookupFile} (interactive ECO explorer, Phase 7e, ${ecoExplorerResult.lineIndexCount.toLocaleString()} search rows, ${ecoExplorerResult.reverseLookupCount.toLocaleString()} reverse-lookup positions)`);
     console.log('  - compare-openings.html + compare-openings.js (Compare Openings tool, site-audit item 11)');
     console.log('  - privacy.html, about.html, contact.html, ads.txt (compliance pages)');

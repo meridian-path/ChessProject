@@ -11,10 +11,7 @@
  * existing opening as rating rises (not the starting breadth question);
  * should-you-study-openings-under-1500.js covers whether opening study is
  * worth the TIME at all (not how many openings to split that time across).
- * None of the three answers "how many" as its own question -- same "one
- * broad guide touches it lightly, a dedicated guide goes deep" pattern
- * already established by opening-strategy-by-time-control.js vs.
- * rapid-chess-opening-prep.js (see that file's own header comment).
+ * None of the three answers "how many" as its own question.
  *
  * Query-demand evidence (cited by real URL, not just "multiple sites"):
  * chess.com/blog/paulchuxin/crafting-your-ultimate-
@@ -34,7 +31,7 @@
  * site measured. The only site-own claim is a plain count of what this
  * build itself tracks (ctx.entries.length, split by side) -- not a ranking,
  * not a score, just an honest number, and NOT presented as evidence for the
- * 2-4 recommendation above (this site's own 12-opening build is bigger than
+ * 2-4 recommendation above (this site's own list of full pages is bigger than
  * that number, not a confirmation of it -- an earlier draft of the
  * paragraph below made exactly that mistake, caught in review).
  *
@@ -70,6 +67,11 @@ function render(ctx) {
 
     <h2>Why not more?</h2>
     <p>Mostly because of time. If you study openings for an hour a week and split it five ways, you&rsquo;ll know four moves of everything and none of the plans that come afterward. A decent check is whether you can play your first six or seven moves in a blitz game without stopping to think, and then say what you&rsquo;re trying to do next. If you can&rsquo;t yet, a new opening won&rsquo;t help.</p>
+
+    ${ctx.reachTable ? `<h2>How often will you get to play it?</h2>
+    <p>The other side has a say. You can study the Ruy Lopez all month and still only get it when Black answers 1. e4 with 1...e5 and then plays 2...Nc6. I counted how many of your games with that color each opening would come up in, out of 100, if you aimed for it every time.</p>
+    ${ctx.reachTable}
+    <p>If you only have time for one, start with one near the top of these lists. As you improve, Black&rsquo;s answers get more varied and the numbers for White go down. The answers to 1. d4 go the other way, because stronger players open with it more often. You can look up <a href="opening-report.html">how often your own opponents would let you play one</a>.</p>` : ''}
 
     <h2>Which ones to pick</h2>
     <p>Whatever you like playing. There are ${entries.length} openings with full pages here, ${whiteCount} for White and ${blackCount} for Black, and any of them will do at club level. If you have no preference, look at the <a href="best-white-openings-1600-1800.html">best-scoring White openings</a> and the <a href="best-black-openings-1600-1800.html">best-scoring Black openings</a> for your rating. Those links open at 1600-1800 and you can move up or down from there.</p>

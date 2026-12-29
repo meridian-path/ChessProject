@@ -14,7 +14,7 @@ const { thumbSvg, emptyBoardHtml } = require('./renderTierList');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { MOVE_BOARD_CSS } = require('./moveBoardCss');
 const { SWITCH_CSS } = require('./ratingSwitch');
-const { absoluteUrl, pageTitle } = require('./site');
+const { absoluteUrl, pageTitle, playedText } = require('./site');
 const { breadcrumbJsonLd, jsonLdScript } = require('./structuredData');
 const { nearestBand } = require('./drillDeck');
 const { moveText } = require('./drillLogic');
@@ -122,6 +122,7 @@ function renderDrillHubPage({ nav, legalLinks, decks = [] }) {
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
+    ads: false,
     title: pageTitle('Chess Opening Practice, by Rating'),
     description: 'Play a chess opening against the moves people use at your rating. Take back a wrong move, get a hint or start over. Free, with no account.',
     canonical,
@@ -161,13 +162,13 @@ ${renderDocumentHead({
       <section id="practice-own">
         <h2>Practice your own openings</h2>
         <div id="practice-mine"><p>Build a set of moves in the <a href="repertoire-builder.html">repertoire builder</a> and it shows up here to practice.</p></div>
-        <div id="practice-report"><p>Get a <a href="opening-report.html">report on your Lichess games</a> and you can practice the moves that cost you the most.</p></div>
+        <div id="practice-report"><p><a href="opening-report.html">Check your own games</a> and I&rsquo;ll put the openings you see most here.</p></div>
       </section>
 
       <h2>Where the moves come from</h2>
-      <p>I counted a month of Lichess blitz games at each rating. The other side plays the most common replies. Your answer is the move that scored best out of the ones people play often, and if another common move does just as well, that counts too.</p>
-      <p>You see a position again the next day if you missed it. If you knew it, the wait gets longer each time. All of this is only saved in this browser. <span id="practice-clear"></span></p>
-      <div class="action-row"><a class="action-link" href="drill-reference.html">Read every line</a><a class="action-link" href="daily.html">Play the daily five</a></div>
+      <p>The numbers come from blitz games on Lichess${playedText() ? `, played ${playedText()}` : ''}. The other side plays the most common replies. Your answer is the move that scored best out of the ones people play often, and if another common move does just as well, that counts too.</p>
+      <p>You see a position again the next day if you missed it. If you knew it, the wait gets longer each time. All of this is only saved in this browser, so <a href="keep.html">keep a copy</a> if you&rsquo;d hate to lose it. <span id="practice-clear"></span></p>
+      <div class="action-row"><a class="action-link" href="drill-reference.html">Read every line</a><a class="action-link" href="opening-principles-by-win-rate.html">Do the opening rules hold up?</a><a class="action-link" href="daily.html">Play the daily five</a></div>
     </div>
     <script type="application/json" id="practice-data">${JSON.stringify(data)}</script>
     <script src="drill-hub.js" defer></script>

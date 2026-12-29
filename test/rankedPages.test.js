@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildWinRates, rankedRows, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv } = require('../src/winRates');
+const { buildWinRates, rankedRows, bestOpenings, tierFor, tierList, withThe, sanText, scoreHalfWidth, winRatesCsv } = require('../src/winRates');
 const { buildRankedPages } = require('../src/rankedPages');
 const { MATCHUPS, matchupFile, matchupsFor } = require('../src/matchups');
 const { OPENINGS } = require('../src/openings');
@@ -30,6 +30,24 @@ test('rankedRows sorts by score, can keep one color, and leaves out openings sho
   const wr = buildWinRates({ entries: sampleEntries(), totals: TOTALS });
   assert.deepEqual(rankedRows(wr, BAND).map((r) => r.slug), ['scotch-game', 'italian-game', 'caro-kann-defense', 'french-defense']);
   assert.deepEqual(rankedRows(wr, BAND, 'black').map((r) => r.slug), ['caro-kann-defense', 'french-defense']);
+});
+
+test('the best opening needs 3,000 games when any opening has them, and a rarer one above it is named', () => {
+  const wr = buildWinRates({ entries: sampleEntries({ 'scotch-game': [56, 1500], 'italian-game': [54, 9000], 'ruy-lopez': [53.9, 9000] }), totals: TOTALS });
+  const { best, close, rarer } = bestOpenings(wr, BAND, 'white');
+  assert.deepEqual([best.slug, close.map((r) => r.slug), rarer.map((r) => r.slug)], ['italian-game', ['ruy-lopez'], ['scotch-game']]);
+  const rare = buildWinRates({ entries: sampleEntries({ 'scotch-game': [56, 1500], 'italian-game': [54, 1200] }), totals: TOTALS });
+  assert.equal(bestOpenings(rare, BAND, 'white').best.slug, 'scotch-game', 'with nothing popular, the best there is');
+});
+
+test('all ratings together weighs each rating by its games', () => {
+  const wr = buildWinRates({ entries: sampleEntries(), totals: TOTALS });
+  const { bands } = wr.rows.find((r) => r.slug === 'scotch-game');
+  const cells = BANDS.map((b) => bands[b]);
+  const games = cells.reduce((n, c) => n + c.games, 0);
+  assert.equal(bands.all.games, games);
+  assert.ok(Math.abs(bands.all.score - cells.reduce((s, c) => s + c.score * c.games, 0) / games) <= 0.05);
+  assert.equal(wr.games.all, 100000 * BANDS.length);
 });
 
 test('each color is measured against its own average, and small samples are pulled toward it', () => {
@@ -63,11 +81,15 @@ test('the CSV has one row per opening and rating with enough games, and numbers 
 
 test('the ranking page leads with the answer, lists every ranked opening, and names the ones it cannot rank', () => {
   const html = pages().page('openings.html');
-  assert.match(html, /<h1 class="page-title">Chess opening win rates, ranked<\/h1>/);
-  assert.match(html, /highest score for White is the <?[^.]*Scotch Game/);
+  assert.match(html, /<h1 class="page-title">Which chess opening has the highest win rate\?<\/h1>/);
+  assert.match(html, /id="rank-answer">For White it&rsquo;s <a href="scotch-game\.html">the Scotch Game<\/a>, which wins [\d.]+% of its games/);
   assert.match(html, /href="scotch-game\.html"/);
   // King's Indian has 518 games: it must be said out loud, not silently dropped.
-  assert.match(html, /Not ranked at 1600-1800 yet, with under 1,000 games: <a href="kings-indian-defense\.html">/);
+  assert.match(html, /Not ranked over all ratings, with under 1,000 games at most of them: <a href="kings-indian-defense\.html">/);
+  const said = JSON.parse(html.match(/id="rank-data">([\s\S]*?)<\/script>/)[1]).text;
+  assert.deepEqual(Object.keys(said), ['all', 'u1200', '1200-1400', ...BANDS]);
+  assert.match(said[BAND].answer, /^At 1600-1800: For White it&rsquo;s <a href="italian-game\.html">.*The Scotch Game scores higher, from only 2,000 games\./);
+  assert.match(said[BAND].note, /Not ranked at 1600-1800 yet, with under 1,000 games: <a href="kings-indian-defense\.html">/);
   const dataset = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((b) => b['@type'] === 'Dataset');
   assert.equal(dataset.dateModified, '2026-08-18');
   assert.equal(dataset.license, 'http://creativecommons.org/publicdomain/zero/1.0/');
@@ -76,7 +98,7 @@ test('the ranking page leads with the answer, lists every ranked opening, and na
 
 test('the tier list says which opening comes out on top and dates its numbers', () => {
   const html = pages().page('chess-opening-tier-list.html');
-  assert.match(html, /Scotch Game comes out on top for White and the Caro-Kann Defense for Black/);
+  assert.match(html, /At 1600-1800 the Italian Game does best for White and the Caro-Kann Defense for Black, out of the ones people play a lot\./);
   assert.match(html, /on August 18, 2026\./);
 });
 
@@ -130,7 +152,7 @@ test('head-to-heads compare two different openings for the same color, once each
 test('a head-to-head page only names a better opening when the gap is bigger than chance', () => {
   const file = 'caro-kann-vs-french-defense.html';
   const clear = pages().page(file);
-  assert.match(clear, /<h1[^>]*>Caro-Kann or French\?<\/h1>/);
+  assert.match(clear, /<h1[^>]*>Caro-Kann vs French <span/);
   assert.doesNotMatch(clear, /and so is every other rating/);
   const level = pages(sampleEntries({ 'caro-kann-defense': [49.5, 1500], 'french-defense': [49.9, 1500] })).page(file);
   assert.match(level, /and so is every other rating/);
@@ -153,4 +175,11 @@ test('withThe leaves the article off a person\'s name and keeps it for a piece',
 
 test('sanText numbers the moves the way a score sheet does', () => {
   assert.equal(sanText([{ san: 'e4' }, { san: 'e5' }, { san: 'Nf3' }]), '1. e4 e5 2. Nf3');
+});
+
+test('an opening with a full page takes its family’s row, and the King’s Gambit doesn’t take the Accepted one’s', () => {
+  const entries = sampleEntries({ 'english-opening': [52, 5000], 'vienna-game': [53, 3000], 'kings-gambit': [54, 3300] });
+  const family = (name, side) => ({ slug: name.toLowerCase().replace(/'/g, '').replace(/\W+/g, '-'), family: name, side, eco: 'A00', line: [{ uci: 'e2e4', san: 'e4' }], href: 'family.html', bands: entries[0].model.bands });
+  const wr = buildWinRates({ entries, families: [family('English Opening', 'white'), family('Vienna Game', 'white'), family("King's Gambit Accepted", 'black')], totals: TOTALS });
+  assert.deepEqual(wr.rows.map((r) => [r.slug, r.href]), [['english-opening', 'english-opening.html'], ['vienna-game', 'vienna-game.html'], ['kings-gambit', 'kings-gambit.html'], ['kings-gambit-accepted', 'family.html']]);
 });

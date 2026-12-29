@@ -13,6 +13,10 @@ const QUESTIONS_PER_DAY = 5;
 // One file of positions covers this many days, so a visit loads one small file.
 const DAYS_PER_FILE = 30;
 
+// You can miss this many days in a row and keep your streak.
+const DAYS_FORGIVEN = 2;
+const DAYS_REMEMBERED = 800;
+
 // Lichess puzzle ratings, [from, below), for each of the day's five.
 const SLOTS = [[600, 1000], [1000, 1250], [1250, 1500], [1500, 1800], [1800, 2200]];
 
@@ -46,6 +50,11 @@ function dayNumber(date) {
   return Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - DAY_ONE) / 86400000) + 1;
 }
 
+/** The date of a day, for "the five from December 26". */
+function dateOfDay(day) {
+  return new Date(DAY_ONE + (day - 1) * 86400000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
 /** Which file holds a day and where in it. After the last day the list starts again. */
 function placeOfDay(day, totalDays) {
   const index = (((day - 1) % totalDays) + totalDays) % totalDays;
@@ -59,22 +68,50 @@ function isRight(question, uci) {
   return question.moves[best].endsWith('#') && Boolean(question.moves[uci]) && question.moves[uci].endsWith('#');
 }
 
-/** What gets pasted into a chat: the score, never the answers. */
+/** What gets pasted into a chat: the score, never the answers. The link opens the same five, with the score to beat. */
 function shareText(day, results) {
   const right = results.filter(Boolean).length;
-  return `Find the best move, the daily five No. ${day}: ${right}/${results.length}\n${results.map((r) => (r ? '■' : '□')).join('')}\nhttps://repertoire-builder.com/daily.html`;
+  return `Find the best move, the daily five No. ${day}: ${right}/${results.length}\n${results.map((r) => (r ? '■' : '□')).join('')}\nhttps://repertoire-builder.com/daily.html#day=${day}&vs=${right}`;
 }
 
-/** The streak after finishing `day`, given what was saved before it. */
-function nextRecord(saved, day, results) {
+/**
+ * What a shared link asks for: a day, and the score of whoever sent it.
+ * Anything out of range is ignored, and so is a day that hasn't come yet
+ * (a friend in a later time zone).
+ */
+function readChallenge(hash, today) {
+  const params = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  const number = (key) => (/^\d{1,5}$/.test(params.get(key) || '') ? Number(params.get(key)) : null);
+  const day = number('day');
+  const vs = number('vs');
+  if (day === null || day < 1 || day > today) return { day: today, vs: null };
+  return { day, vs: vs !== null && vs <= QUESTIONS_PER_DAY ? vs : null };
+}
+
+function lastPlayed(saved) {
+  if (Number.isInteger(saved.last)) return saved.last;
+  return Math.max(0, ...Object.keys(saved.days || {}).map(Number));
+}
+
+/** The streak as it stands on `today`: zero once too many days have been missed. */
+function streakOn(saved, today) {
+  const old = saved && typeof saved === 'object' ? saved : {};
+  return old.streak > 0 && today - lastPlayed(old) <= DAYS_FORGIVEN + 1 ? old.streak : 0;
+}
+
+/**
+ * The record after finishing `day`. The streak counts days played, and only
+ * the day itself can add to it, so older days are played for fun.
+ */
+function nextRecord(saved, day, results, today = day) {
   const old = saved && typeof saved === 'object' ? saved : {};
   const days = { ...(old.days || {}) };
-  const isNew = !days[day];
-  if (isNew) days[day] = results.map((r) => (r ? 1 : 0));
-  const kept = Object.keys(days).map(Number).sort((a, b) => b - a).slice(0, 90);
-  let streak = 0;
-  for (let d = day; days[d]; d -= 1) streak += 1;
-  return { days: Object.fromEntries(kept.map((d) => [d, days[d]])), streak, best: Math.max(old.best || 0, streak) };
+  if (!days[day]) days[day] = results.map((r) => (r ? 1 : 0));
+  const kept = Object.keys(days).map(Number).sort((a, b) => b - a).slice(0, DAYS_REMEMBERED);
+  const last = lastPlayed(old);
+  const counts = day === today && today > last;
+  const streak = counts ? streakOn(old, today) + 1 : (old.streak || 0);
+  return { days: Object.fromEntries(kept.map((d) => [d, days[d]])), streak, best: Math.max(old.best || 0, streak), last: counts ? today : last };
 }
 
-module.exports = { DAY_ONE, QUESTIONS_PER_DAY, DAYS_PER_FILE, SLOTS, IDEAS, dayNumber, placeOfDay, isRight, shareText, nextRecord };
+module.exports = { DAY_ONE, QUESTIONS_PER_DAY, DAYS_PER_FILE, DAYS_FORGIVEN, SLOTS, IDEAS, dayNumber, dateOfDay, placeOfDay, isRight, shareText, readChallenge, streakOn, nextRecord };

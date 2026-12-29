@@ -9,6 +9,7 @@
 const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
 const { createPlayer, reducedMotion } = require('./playLine');
 const { flip } = require('./flip');
+const { count } = require('./count');
 const { drawPicture } = require('./tierPicture');
 const { TIER_NAMES, emptyList, encodeList, decodeList, countList, tierOf, place, compareLists } = require('../tierMaker');
 
@@ -304,6 +305,7 @@ function start() {
     }
   });
   byId('tm-copy').addEventListener('click', () => {
+    count('tier-maker-share');
     const done = () => say(byId('tm-copy'), 'Link copied');
     const ask = () => window.prompt('Copy this link', link());
     if (navigator.clipboard) navigator.clipboard.writeText(link()).then(done, ask); else ask();

@@ -18,14 +18,9 @@ Opening Explorer data**, and nothing should ever present it as such.
 
 ## Why this exists (WS-1 spec risk R1)
 
-`scripts/buildBandShards.js`'s real crawl runs for 1.5-2 hours against a
-live, donation-funded, rate-limited API and can legitimately stop partway
-through (a sustained 429 outage is a documented real occurrence upstream --
-see that script's own header comment). W1a/W2/W3 need something to build
-and test against regardless of whether that crawl has finished, is
-partial, or hasn't been re-run since a schema change -- this fixture
-directory is that "regardless of crawl outcome" fallback, not a substitute
-for the real dataset a shipped page must actually use.
+A test needs files whose numbers are known by hand and don't change when a
+new month of games replaces `data/rep/`. It's not a substitute for the real
+dataset a shipped page must actually use.
 
 ## Regenerating
 

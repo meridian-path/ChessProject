@@ -299,7 +299,7 @@ function extractUserPlies(game, username) {
   }
 
   const resultForUser = game.winner == null ? 'draw' : (game.winner === color ? 'win' : 'loss');
-  return { ok: true, color, resultForUser, plies };
+  return { ok: true, color, resultForUser, plies, moves: playSoFar };
 }
 
 // -- spec 3.2.3: RANK ---------------------------------------------------------
@@ -336,9 +336,9 @@ function bandBestMoveOf(moves) {
  * `lookupFn` at every one, and stops that game's contribution the first time
  * a position resolves out of band coverage (spec 3.2.2: "Stop at the first
  * position where bandData reports out-of-book") -- both because a leak past
- * that depth would rest on band data the crawl never gathered, and because
- * it bounds the work (the crawl's own ply<=12 reach means deeper positions
- * are essentially always out of book). `gamesInCoverage` (the leak-report/1
+ * that depth would rest on band data that doesn't exist, and because it
+ * bounds the work (the data stops at ply 16, and sooner for most openings).
+ * `gamesInCoverage` (the leak-report/1
  * schema's report-level denominator, spec 3.2.3's costPer100 formula) is
  * counted as "games that contributed at least one in-coverage data point" --
  * the spec states the formula but not this exact denominator definition;
@@ -364,8 +364,10 @@ function bandBestMoveOf(moves) {
  */
 async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, username, band, pool, platform = 'lichess', lookupFn, identifyFn = async () => null, yieldFn = async () => {}, maxLeaks = MAX_LEAKS_RETURNED }) {
   const gamesUsable = usableGames.length;
+  // As src/gameOpenings.js counts them.
+  const games = usableGames.map(({ color, resultForUser, moves }) => ({ color, result: resultForUser, moves }));
   if (gamesUsable < MIN_GAMES_USABLE) {
-    return { ok: false, reason: 'too-few-games', gamesFetched, gamesUsable };
+    return { ok: false, reason: 'too-few-games', gamesFetched, gamesUsable, games };
   }
 
   const byPosKey = new Map(); // posKey -> { bandResult, play, ply, entries: Map(uci -> {...}) }
@@ -503,6 +505,7 @@ async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, usern
 
   return {
     ok: true,
+    games,
     report: validated.report,
     watchList: watchCandidates.sort((a, b) => a.winRate - b.winRate).slice(0, 10),
     gamesFetched,
@@ -643,7 +646,7 @@ function extractUserPliesFromPgn(game, username) {
   }
 
   const resultForUser = game.winner == null ? 'draw' : (game.winner === color ? 'win' : 'loss');
-  return { ok: true, color, resultForUser, plies };
+  return { ok: true, color, resultForUser, plies, moves: playSoFar };
 }
 
 /**

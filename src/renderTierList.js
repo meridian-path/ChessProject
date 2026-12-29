@@ -13,9 +13,10 @@ const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, render
 const { START_BOARD, applyUciMoves } = require('./chessPosition');
 const { diagramPieces, diagramLines, renderLineDiagram } = require('./lineDiagram');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
+const { MATCHUPS, matchupFile } = require('./matchups');
 const { breadcrumbJsonLd, itemListJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml } = require('./site');
-const { BANDS, PRIOR_GAMES, TIERS, tierList, tierFor, sanText, withThe } = require('./winRates');
+const { BANDS, PRIOR_GAMES, TIERS, tierList, bestOpenings, tierFor, sanText, withThe } = require('./winRates');
 const { SWITCH_CSS } = require('./ratingSwitch');
 const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
 const { OPENINGS } = require('./openings');
@@ -149,8 +150,7 @@ function tieredRows(winRates) {
 }
 
 function topOf(winRates, band, side) {
-  const tier = tierList(winRates, band, side).find((t) => t.rows.length > 0);
-  return tier ? tier.rows[0] : null;
+  return bestOpenings(winRates, band, side).best;
 }
 
 /** Short names for a narrow column: "<1200", "1200", ... "2000+". */
@@ -171,11 +171,18 @@ function emptyBoardHtml() {
   return `<svg class="sprite-defs-hidden" aria-hidden="true" focusable="false"><defs><g id="tl-empty">${renderLineDiagram([], {}).match(/<path class="diagram-paper"[^>]*><path class="diagram-dark"[^>]*>/)[0]}</g></defs></svg>`;
 }
 
+/** Who comes out on top at a rating, for the line under the heading. */
+function leadFor(winRates, band) {
+  const [white, black] = SIDES.map((side) => topOf(winRates, band, side));
+  if (!white || !black) return '';
+  return `${atBand(band, true)} ${displayName(withThe(white.name))} does best for White and ${displayName(withThe(black.name))} for Black, out of the ones people play a lot.`;
+}
+
 /** Everything the page's script needs to lay out another rating and fill the panel. */
-function tierData(rows, drillPages) {
+function tierData(rows, drillPages, winRates) {
   return {
     start: HEADER_BAND_DEFAULT,
-    bands: BANDS.map((band) => ({ band, label: bandLabel(band), short: shortBand(band), at: atBand(band) })),
+    bands: BANDS.map((band) => ({ band, label: bandLabel(band), short: shortBand(band), at: atBand(band), lead: leadFor(winRates, band) })),
     openings: rows.map((r) => ({
       slug: r.slug,
       name: r.name,
@@ -231,9 +238,9 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
     if (!w || !b) return '';
     return `<tr><th scope="row">${escapeHtml(bandLabel(band))}</th><td><a href="${escapeHtml(w.href)}">${displayName(w.name)}</a>, ${formatPct(w.bands[band].score)}%</td><td><a href="${escapeHtml(b.href)}">${displayName(b.name)}</a>, ${formatPct(b.bands[band].score)}%</td></tr>`;
   }).filter(Boolean).join('');
-  const [bestWhite, bestBlack] = SIDES.map((side) => topOf(winRates, HEADER_BAND_DEFAULT, side));
-  const answer = bestWhite && bestBlack
-    ? `At ${HEADER_BAND_DEFAULT} ${displayName(withThe(bestWhite.name))} comes out on top for White and ${displayName(withThe(bestBlack.name))} for Black. The tiers are worked out from win rates, so don&rsquo;t blame me for where yours landed.`
+  const lead = leadFor(winRates, HEADER_BAND_DEFAULT);
+  const answer = lead
+    ? `<span id="tl-lead">${lead}</span> The tiers are worked out from win rates, so don&rsquo;t blame me for where yours landed.`
     : 'The tiers are worked out from win rates.';
   const first = listed[0];
   const listHtml = first
@@ -251,7 +258,7 @@ function renderTierListPage({ winRates, nav, legalLinks, dataDate, drillPages = 
       <div id="tl-details"></div>
     </div>
   </dialog>
-  <script type="application/json" id="tl-data">${JSON.stringify(tierData(everyone, drillPages)).replace(/</g, '\\u003c')}</script>`
+  <script type="application/json" id="tl-data">${JSON.stringify(tierData(everyone, drillPages, winRates)).replace(/</g, '\\u003c')}</script>`
     : '';
   const tablesHtml = answers
     ? `<h2>The best opening at each rating</h2>
@@ -294,6 +301,10 @@ ${renderDocumentHead({
     <p>An opening with few games can look great by luck, so small samples get pulled toward the average first. With ${PRIOR_GAMES.toLocaleString('en-US')} games an opening keeps half of its own result, and with 9,000 it keeps nine tenths. Anything under 1,000 games at a rating isn&rsquo;t ranked there.</p>
     <p>Take the rare ones near the top with a grain of salt. They often score well because the opponent has never seen them before, and that wears off at higher ratings. There&rsquo;s more about the counting on the <a href="methodology.html">methodology page</a>.</p>
     <p>The videos belong to the people who made them. Nobody paid for a spot, and they don&rsquo;t affect the tiers.</p>
+    <h2>Two you can&rsquo;t choose between</h2>
+    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="aggressive-vs-positional-openings.html">Aggressive or quiet openings?</a></li></ul>
+    <h2>More lists</h2>
+    <ul class="link-list"><li><a href="chess-gambit-tier-list.html">Gambit tier list</a></li><li><a href="opening-strategy-by-time-control.html">The best openings for bullet, blitz and rapid</a></li></ul>
     <div class="action-row"><a class="action-link action-link--primary" href="${TIER_MAKER_FILE}">Make your own tier list</a><a class="action-link" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}

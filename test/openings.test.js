@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { Chess } = require('chess.js');
 const {
   OPENINGS,
   getOpening,
@@ -74,4 +75,28 @@ test('assertOpeningsWellFormed rejects an entry with missing/too-short strategy 
   } finally {
     OPENINGS[0].strategy = original;
   }
+});
+
+test('the English, the Vienna and the King’s Gambit have full pages, with lines chess.js accepts', () => {
+  const expected = { 'english-opening': ['A10', '1. c4'], 'vienna-game': ['C25', '1. e4 e5 2. Nc3'], 'kings-gambit': ['C30', '1. e4 e5 2. f4'] };
+  for (const [slug, [eco, line]] of Object.entries(expected)) {
+    const o = getOpening(slug);
+    assert.equal(o.side, 'white');
+    assert.equal(o.ecoHint, eco);
+    const chess = new Chess();
+    for (const ply of o.line) assert.equal(chess.move({ from: ply.uci.slice(0, 2), to: ply.uci.slice(2, 4) }).san, ply.san);
+    assert.equal(chess.history().map((san, i) => (i % 2 ? san : `${i / 2 + 1}. ${san}`)).join(' '), line);
+  }
+});
+
+test('a related opening that isn’t in the list stops the build', () => {
+  const o = getOpening('vienna-game');
+  const { related } = o;
+  o.related = ['no-such-opening'];
+  try {
+    assert.throws(() => assertOpeningsWellFormed(), /names "no-such-opening" as related/);
+  } finally {
+    o.related = related;
+  }
+  assert.equal(assertOpeningsWellFormed(), true);
 });

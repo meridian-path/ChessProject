@@ -9,14 +9,8 @@
  * src/buildStatic.js is responsible for writing the returned string to
  * dist/feed.xml.
  *
- * HONEST LIMITATION: every item's <pubDate> currently falls back to the
- * same site-wide BUILD_DATE unless an explicit `date` is supplied per item,
- * because buildContent.js's entries don't track individual page
- * authorship/first-publish dates today. That means a feed reader cannot
- * yet distinguish "written today" from "written months ago, rebuilt
- * today" -- acceptable for now (subscribers still see every current page
- * once), but worth fixing if per-page authored dates are ever added to the
- * content data model.
+ * Only an item with a real `date` gets a <pubDate>. Giving the rest the build
+ * date told every reader that 100 old pages came out today, on each build.
  */
 
 const { absoluteUrl, SITE_TAGLINE, BUILD_DATE } = require('./site');
@@ -49,8 +43,7 @@ function renderRssXml(items) {
     <title>${escapeHtml(item.title)}</title>
     <link>${escapeHtml(link)}</link>
     <guid isPermaLink="true">${escapeHtml(link)}</guid>
-    <description>${escapeHtml(item.description || '')}</description>
-    <pubDate>${rfc822(item.date || BUILD_DATE)}</pubDate>
+    <description>${escapeHtml(item.description || '')}</description>${item.date ? `\n    <pubDate>${rfc822(item.date)}</pubDate>` : ''}
   </item>`;
     })
     .join('\n');

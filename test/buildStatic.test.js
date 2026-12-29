@@ -191,7 +191,7 @@ test('buildStatic writes the collapsed repertoire.html + repertoire.js, all 8 re
     // WS-1 spec 3.4 (task W4): one shared bundle, referenced by every page
     // above plus repertoire.html -- see src/render.js's renderHeader().
     assert.ok(fs.existsSync(path.join(outDir, 'band-header.js')), 'expected band-header.js to exist on disk');
-    for (const page of ['repertoire-builder.html', 'opening-report.html', 'drill.html', 'drill-reference.html', 'repertoire.html']) {
+    for (const page of ['opening-report.html', 'drill.html', 'drill-reference.html', 'repertoire.html']) {
       const html = fs.readFileSync(path.join(outDir, page), 'utf8');
       assert.match(html, /<script src="band-header\.js" defer><\/script>/, `expected ${page} to load band-header.js`);
       assert.match(html, /data-band-header-control/, `expected ${page} to render the band control`);
@@ -229,7 +229,7 @@ test('repertoire.html carries a canonical link, a title ending in the site suffi
     // noindex assertions updated accordingly; see this file's sitemap-count
     // test below for the matching indexed-page-count update.
     const openingReportHtml = fs.readFileSync(path.join(outDir, 'opening-report.html'), 'utf8');
-    assert.match(openingReportHtml, /<title>Your opening leak report \| Repertoire Builder<\/title>/);
+    assert.match(openingReportHtml, /<title>What Openings Do You Play\? Check Your Games \| Repertoire Builder<\/title>/);
     assert.match(openingReportHtml, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/opening-report\.html">/);
     assert.doesNotMatch(openingReportHtml, /<meta name="robots" content="noindex">/, 'opening-report.html is real now, not a placeholder, and must be indexable');
   })
@@ -254,8 +254,8 @@ test('buildStatic also writes one page per configured opening plus the openings 
     const { fetchImpl } = fakeExplorerFetch();
     const { outDir, contentWritten } = await buildStatic({ fetchImpl, useCache: false });
 
-    // openings, ranking, tier list, tier list maker, daily five, head-to-heads, guides, guides hub, FAQ
-    assert.equal(contentWritten.length, OPENINGS.length + 4 + MATCHUPS.length + GUIDES.length + 2);
+    // openings, ranking, tier list, tier list maker, daily five, speeds, head-to-heads, guides, guides hub, FAQ
+    assert.equal(contentWritten.length, OPENINGS.length + 5 + MATCHUPS.length + GUIDES.length + 2);
     for (const { file } of contentWritten) {
       assert.ok(fs.existsSync(path.join(outDir, file)), `expected ${file} to exist on disk`);
     }
@@ -604,7 +604,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // entries + 8 redirect stubs + one page per configured opening + hub + all guides + hub + FAQ
     // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 1 T2
     // browse-index page + (Phase 7e) 1 ECO explorer page + 3 redirect
-    // stubs for the retired pack pages + (site-audit item 11) 1 Compare Openings page.
+    // stubs for the retired pack pages + keep.html (noindex) + (site-audit item 11) 1 Compare Openings page.
     // pageFilenames includes 404.html, the 8 repertoire redirect stubs,
     // player.html/italian-game-drill.html (also now redirect stubs), and
     // the 3 retired pack addresses (for the filename-uniqueness check). The sitemap
@@ -615,7 +615,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // buildSitemapEntries/REDIRECT_STUBS plus src/buildStatic.js's own
     // noindexPlaceholderFiles filter.
     const PACK_STUBS = ['repertoire-packs.html', 'repertoire-packs/white-1400-1600.html', 'repertoire-packs/black-vs-e4-1400-1600.html'];
-    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + PACK_STUBS.length;
+    const expectedPageCount = 15 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + PACK_STUBS.length;
     assert.equal(pageFilenames.length, expectedPageCount);
     assert.ok(pageFilenames.includes('404.html'));
     assert.ok(pageFilenames.includes('eco-explorer.html'));

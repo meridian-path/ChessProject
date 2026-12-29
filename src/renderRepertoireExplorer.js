@@ -70,7 +70,7 @@ function renderRepertoireExplorerPage({ combos, defaultBand, defaultColor, bandP
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical })}
+${renderDocumentHead({ ads: false, title, description, canonical })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'repertoire')}
@@ -118,7 +118,7 @@ ${renderDocumentHead({ title, description, canonical })}
       </div>
     </div>
   </main>
-  ${renderFooter(`Data source: <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer API</a> (explorer.lichess.ovh, keyless, no account required). ${pieceAttributionHtml()}`, legalLinks)}
+  ${renderFooter(`Counted from public <a href="https://database.lichess.org/" rel="noopener noreferrer">Lichess</a> games. ${pieceAttributionHtml()}`, legalLinks)}
   <script type="application/json" id="repertoire-data">${JSON.stringify(payload)}</script>
   <script src="repertoire.js" defer></script>
 </div>

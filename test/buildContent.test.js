@@ -6,11 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { buildContentPages, fetchLineWithValidation, GUIDES } = require('../src/buildContent');
+const { buildContentPages, fetchLineWithValidation, fetchOpeningData, pickRelated, GUIDES } = require('../src/buildContent');
+const { findCommonMistakes } = require('../src/processOpenings');
+const { walkPositions } = require('../src/ingest/positionWalk');
 const { buildOpeningModel, rankOpeningsByScore } = require('../src/processOpenings');
 const { renderOpeningPage, renderGuidesHub, formatGamesAbbrev } = require('../src/renderContent');
-const { MATCHUPS } = require('../src/matchups');
 const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
+const { MATCHUPS } = require('../src/matchups');
 const { OPENINGS } = require('../src/openings');
 const { RATING_BAND_KEYS } = require('../src/ratingBands');
 const { makeSmartExplorerFetch, fakeResponse } = require('./helpers/fakeExplorer');
@@ -47,8 +49,8 @@ test('buildContentPages writes one page per configured opening plus the openings
     const { fetchImpl } = makeSmartExplorerFetch();
     const { written } = await buildContentPages({ fetchImpl, outDir });
 
-    // openings, the ranking, tier list, tier list maker and daily five, the head-to-heads, guides, guides hub, FAQ
-    assert.equal(written.length, OPENINGS.length + 4 + MATCHUPS.length + GUIDES.length + 2);
+    // openings, the ranking, tier list, tier list maker, daily five and speeds, the head-to-heads, guides, guides hub, FAQ
+    assert.equal(written.length, OPENINGS.length + 5 + MATCHUPS.length + GUIDES.length + 2);
 
     const titles = new Set();
     const descriptions = new Set();
@@ -107,7 +109,7 @@ test('the best-openings-by-band guides each carry a real, distinct top-opening f
         /^The (white|black)-side openings this site tracks, ranked by measured score at .+, with the sample size for every number shown\.$/,
         `${page.file}'s description must not be the old fixed template verbatim`
       );
-      assert.match(page.description, /scores best for (White|Black) (at|under) .+: [\d.]+%/, `${page.file} should name a real top opening and score`);
+      assert.match(page.description, /is best for (White|Black) (at|under) .+: it wins [\d.]+% and scores [\d.]+%/, `${page.file} should name a real top opening and score`);
     }
     // All of them must be genuinely distinct from each other (not just distinct
     // from the old template) -- assertPageMetadata's own global uniqueness
@@ -482,7 +484,7 @@ test('buildContentPages: once real aggregate data is present on disk (manifest.j
   })
 );
 
-test('buildContentPages: the FAQ page\'s "are these stats from blitz or classical games" answer is manifest-aware too, not hardcoded -- fixture aggregates dir present means blitz-only wording, and it must not silently omit rapid/bullet from the excluded clause', () =>
+test('buildContentPages: the FAQ page\'s "are these stats from blitz or classical games" answer is manifest-aware too, not hardcoded -- fixture aggregates dir present means blitz wording with its exceptions, and it must not silently omit rapid/bullet from the excluded clause', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl } = makeSmartExplorerFetch();
     const aggregatesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-faq-aggregates-'));
@@ -492,7 +494,8 @@ test('buildContentPages: the FAQ page\'s "are these stats from blitz or classica
     const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir });
     const faqPage = written.find((p) => p.file === 'chess-opening-faq.html');
     assert.ok(faqPage, 'chess-opening-faq.html should be written');
-    assert.match(faqPage.html, /<p>Blitz\. I leave out bullet/, 'manifest present should give the blitz-only FAQ answer');
+    assert.match(faqPage.html, /<p>Blitz, nearly everywhere\. I leave out bullet/, 'manifest present should give the blitz FAQ answer');
+    assert.match(faqPage.html, /traps, gambits and variations are the exceptions/, 'the pages that add up every speed must be named as the exception');
     assert.match(faqPage.html, /I leave out bullet, rapid and classical/, 'the excluded clause must name all three excluded pools, not silently omit one');
     assert.doesNotMatch(faqPage.html, /Blitz and rapid games from the Lichess database/, 'must not claim rapid data this build never drew from');
 
@@ -503,36 +506,17 @@ test('buildContentPages: the FAQ page\'s "are these stats from blitz or classica
   })
 );
 
-test('the time-control strategy guide discloses the real pool this build drew from (manifest-aware, matching the Repertoire Packs product\'s own poolDisclosure wording) and never fabricates a cross-pool comparison', () =>
+test('the bullet, blitz and rapid page keeps its address, is listed with the guides, and claims no numbers without counted games', () =>
   withTempDist(async (outDir) => {
     const { fetchImpl } = makeSmartExplorerFetch();
-    const aggregatesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-timecontrol-aggregates-'));
-    fs.writeFileSync(path.join(aggregatesDir, 'root.json'), JSON.stringify({ positions: {}, pathIndex: {} }), 'utf8');
-    fs.writeFileSync(path.join(aggregatesDir, 'manifest.json'), JSON.stringify({ pipelineVersion: 1, retrievedAt: new Date().toISOString(), dumpMonths: ['2026-07'], gamesUsed: 500000 }), 'utf8');
-
-    const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir });
+    const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir: EMPTY_AGGREGATES_DIR });
     const page = written.find((p) => p.file === 'opening-strategy-by-time-control.html');
     assert.ok(page, 'opening-strategy-by-time-control.html should be written');
-    assert.match(page.html, /blitz games only; bullet, rapid and classical are excluded/, 'with real aggregate data on disk, the disclosure must name the true single-pool figure');
-    assert.doesNotMatch(page.html, /blitz and rapid games only/, 'must not claim the two-pool fallback figure when real aggregate data is actually present');
-
-    const { written: fallbackWritten } = await buildContentPages({ fetchImpl, outDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-content-timecontrol-fallback-')), aggregatesDir: EMPTY_AGGREGATES_DIR });
-    const fallbackPage = fallbackWritten.find((p) => p.file === 'opening-strategy-by-time-control.html');
-    assert.match(fallbackPage.html, /blitz and rapid games only; bullet and classical are excluded/, 'with no aggregates on disk, the disclosure must state the real live-API fallback pool');
-
-    // The sample-size table names real tracked openings, never placeholders.
-    const namedCount = OPENINGS.filter((o) => page.html.includes(o.name)).length;
-    assert.ok(namedCount >= 2, 'the sample-size table should name several real opening names pulled from entries');
-
-    // Degenerate direct render (no entries, ctx missing poolSpeeds/poolDisclosure
-    // entirely): falls back to an honest default rather than crashing.
-    const guide = require('../src/content/opening-strategy-by-time-control');
-    const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
-    const { formatGamesAbbrev } = require('../src/renderContent');
-    const { rankOpeningsByScore } = require('../src/processOpenings');
-    const emptyHtml = guide.render({ entries: [], rankOpeningsByScore, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
-    assert.match(emptyHtml, /empty-note/);
-    assert.doesNotMatch(emptyHtml, /NaN|undefined/);
+    assert.match(page.html, /There are no counted games in this build/);
+    assert.doesNotMatch(page.html, /NaN|undefined|too close to call/);
+    const hub = written.find((p) => p.file === 'guides.html').html;
+    assert.match(hub, /href="opening-strategy-by-time-control\.html"/);
+    assert.doesNotMatch(hub.split('<footer')[0], /chess-gambit-tier-list/, 'no link to a page this build has no numbers for');
   })
 );
 
@@ -585,8 +569,8 @@ test('the upgrade-your-repertoire guide computes its top-by-band and score-range
     // states rather than crashing.
     const guide = require('../src/content/upgrade-your-repertoire-as-you-improve');
     const { escapeHtml, displayName, formatPct, wrapTable } = require('../src/render');
-    const { rankOpeningsByScore, scoreRangeAcrossBands } = require('../src/processOpenings');
-    const emptyHtml = guide.render({ entries: [], rankOpeningsByScore, scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable });
+    const { scoreRangeAcrossBands } = require('../src/processOpenings');
+    const emptyHtml = guide.render({ entries: [], scoreRangeAcrossBands, escapeHtml, displayName, formatPct, wrapTable });
     assert.match(emptyHtml, /not enough data/);
     assert.doesNotMatch(emptyHtml, /NaN|undefined/);
   })
@@ -627,7 +611,7 @@ test('phase 2: the guides hub links to every guide article, and every guide has 
       assert.ok(page, `${file} should be written`);
       const h1Matches = page.html.match(/<h1[ >]/g) || [];
       assert.equal(h1Matches.length, 1, `${file} should have exactly one H1`);
-      assert.match(page.html, /class="prose"/, `${file} should use the shared .prose article wrapper`);
+      assert.match(page.html, /class="prose[ "]/, `${file} should use the shared .prose article wrapper`);
     }
 
     // best-chess-openings-for-beginners ranks openings by real score data --
@@ -646,7 +630,7 @@ test('renderGuidesHub: rating guides go in the by-rating table, the rest in list
     guide('best-chess-openings-for-beginners', 'Beginner openings'),
     guide('a-brand-new-guide', 'Something new'),
   ], { nav: { home: '/', guides: 'guides.html' } });
-  assert.match(html, /<h3>1400-1600<\/h3><p><a href="best-white-openings-1400-1600\.html">/);
+  assert.match(html, /<h2>1400-1600<\/h2><p><a href="best-white-openings-1400-1600\.html">/);
   assert.match(html, /<h2>Choosing an opening<\/h2>[\s\S]*Beginner openings[\s\S]*<h2>Learning it<\/h2>[\s\S]*Something new/);
   assert.equal((html.match(/a-brand-new-guide\.html/g) || []).length, 1);
   assert.doesNotMatch(html, /<h3>1600-1800<\/h3>/, 'a rating with no guides gets no empty column');
@@ -777,54 +761,42 @@ test('buildContentPages: only the opening named in drillPages gets a drill CTA; 
   })
 );
 
-// Regression for the same 2026-08-16 production bug already fixed on
-// openings.html: an opening under-sampled at a given
-// rating band is correctly left out of rankOpeningsByScore()'s `ranked`
-// array, but best-chess-openings-for-beginners.js used to build its table
-// rows exclusively from `ranked`, so the excluded opening silently vanished
-// from the table while the intro paragraph (which counts unfiltered
-// `entries.length`) kept claiming the true total. This calls the content
-// module's render() directly with a hand-built ctx (same pattern as the
-// "degrades gracefully with no data" test above) so it fails if the
-// ranked-vs-entries split ever regresses here too.
-test('best-chess-openings-for-beginners: an opening excluded from `ranked` for insufficient data still gets a real row, never silently dropped', () => {
+test('best-chess-openings-for-beginners: each pick is openings.html\'s, with a board, its moves and practice', () => {
   const guide = require('../src/content/best-chess-openings-for-beginners');
+  const { buildWinRates, bestOpenings, sanText } = require('../src/winRates');
+  const { sampleEntries } = require('./helpers/sampleWinRates');
+  // The sample has no games under 1200, so this one's 1400-1600 row stands in.
+  const entries = sampleEntries({ 'italian-game': [51, 9000], 'scotch-game': [55, 5000], 'ruy-lopez': [54.5, 5000], 'caro-kann-defense': [50, 5000], 'french-defense': [46, 6000] })
+    .map((e) => ({ ...e, model: { ...e.model, bands: [{ ...e.model.bands[0], band: 'u1200' }] } }));
+  const winRates = buildWinRates({ entries, totals: { u1200: { white: 50000, draws: 4000, black: 46000 } } });
+  const ctx = { entries, winRates, drillPages: { 'scotch-game': 'drill.html#opening=scotch-game' }, look: null };
+  const html = guide.render(ctx);
+  const head = guide.renderHead(ctx);
+  for (const side of ['white', 'black']) {
+    const { best } = bestOpenings(winRates, 'u1200', side);
+    assert.match(head, new RegExp(`<strong><a href="${best.href}">`), `${best.name} leads for ${side}`);
+    assert.match(html, new RegExp(`id="board-${best.slug}"[\\s\\S]*?<figcaption><span>${sanText(best.line).replace(/[.]/g, '\\.')}</span>`));
+  }
+  assert.match(html, /id="board-ruy-lopez"/, 'the one close behind gets a board too');
+  assert.match(html, /href="drill\.html#opening=scotch-game&amp;band=u1200">Practice it</);
+  assert.doesNotMatch(html, /NaN|undefined|null/);
+  assert.match(guide.render({ entries: [] }), /not enough games/, 'and it says so with nothing to rank');
+});
 
-  const makeEntry = (slug, name, side, games, enoughGames) => ({
-    openingConfig: { slug, name, side },
-    model: {
-      name,
-      side,
-      bands: [{
-        band: 'u1200',
-        games,
-        scoreForSide: enoughGames ? 54 : null,
-        scoreForSideCI: enoughGames ? 1.1 : null,
-        scoreForSideBalanced: null,
-        scoreForSideBalancedCI: null,
-        enoughData: enoughGames,
-      }],
-    },
-  });
+test('best-chess-openings-for-beginners: the ideas are for openings that exist', () => {
+  const { IDEAS } = require('../src/content/best-chess-openings-for-beginners');
+  const { FAMILY_STRATEGY } = require('../src/ecoFamilyStrategy');
+  for (const slug of Object.keys(IDEAS)) assert.ok(OPENINGS.some((o) => o.slug === slug) || FAMILY_STRATEGY[slug], `${slug} is not an opening on the site`);
+});
 
-  const entries = [
-    makeEntry('popular-opening', 'Popular Opening', 'white', 6000, true),
-    makeEntry('under-sampled-opening', 'Under-Sampled Opening', 'black', 518, false), // real King's Indian count, 2026-08 aggregate dataset
-  ];
-
-  const html = guide.render({ entries, rankOpeningsByScore, escapeHtml, displayName, formatPct, formatGamesAbbrev, wrapTable });
-
-  assert.match(html, /Start with|This is how the main openings score/, 'the page leads with an answer');
-  assert.match(html, /href="under-sampled-opening\.html"/, 'the under-sampled opening must still be a real link in the table');
-  assert.match(html, /href="popular-opening\.html"/);
-
-  const rowMatch = html.match(/<tr><td><\/td><td><a href="under-sampled-opening\.html">[\s\S]*?<\/tr>/);
-  assert.ok(rowMatch, 'expected a full table row for the under-sampled opening, with an empty (not omitted) rank cell so columns still line up with the header');
-  assert.match(rowMatch[0], />518<\/td>/, 'real game count is shown, not hidden');
-  assert.match(rowMatch[0], />n\/a<\/td>/, 'score is honestly "n/a", never a fabricated number');
-
-  const trCount = (html.match(/<tr>/g) || []).length;
-  assert.equal(trCount, 3, 'header row + 2 data rows -- both entries present exactly once');
+test('the FAQ and the beginners\' page name the same best opening for White', () => {
+  const { buildFaqEntries } = require('../src/buildContent');
+  const { buildWinRates } = require('../src/winRates');
+  const { sampleEntries } = require('./helpers/sampleWinRates');
+  const entries = sampleEntries({ 'italian-game': [51, 9000], 'scotch-game': [55, 5000] }).map((e) => ({ ...e, model: { ...e.model, bands: [{ ...e.model.bands[0], band: 'u1200' }] } }));
+  const winRates = buildWinRates({ entries, totals: { u1200: { white: 50000, draws: 4000, black: 46000 } } });
+  const answer = buildFaqEntries(entries, { winRates }).find((f) => /best first move/.test(f.question)).answerHtml;
+  assert.match(answer, /href="scotch-game\.html">the Scotch Game<\/a> does best for White under 1200, and it starts with 1\.e4/);
 });
 
 test('renderOpeningPage: title and description use "win rate" with the plain win percentage, and the variations section appears only when there is a page to link', () => {
@@ -843,7 +815,7 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
   const without = renderOpeningPage(baseOpts);
   assert.match(without, /<title>Italian Game Win Rate by Rating \| Repertoire Builder<\/title>/);
   const description = without.match(/<meta name="description" content="([^"]+)">/)[1];
-  assert.ok(description.includes(`Italian Game win rate for White at 1600-1800: ${band.whitePct.toFixed(1)}%`), description);
+  assert.ok(description.includes(`White wins ${band.whitePct.toFixed(1)}% of Italian Game games at 1600-1800`), description);
   assert.ok(description.length <= 160);
   assert.doesNotMatch(without, /Every named variation/);
 
@@ -852,7 +824,7 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
     variationPages: [{ family: 'Italian Game', href: 'italian-game-variations.html', lineCount: 187, ecoCodes: ['C50', 'C59'] }],
   });
   assert.match(withLink, /<h2>Every named variation<\/h2>\s*<p>The Italian Game has 187 named lines, ECO C50 to C59\./);
-  assert.match(withLink, /<a href="italian-game-variations\.html">All Italian Game variations, with moves &rarr;<\/a>/);
+  assert.match(withLink, /<a href="italian-game-variations\.html">Italian Game variations by win rate &rarr;<\/a>/);
 });
 
 test('guides say when the numbers were retrieved, not when the page was built, and keep their own publish date', () =>
@@ -887,3 +859,47 @@ test('a mistakes guide with no qualifying mistake shows the lowest-scoring popul
   assert.match(html, /no single move at 1600-1800 where I can rule out bad luck/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
+
+test('the King’s Gambit’s mistakes are checked although its games are filed as Accepted and Declined', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-kings-gambit-'));
+  try {
+    const nodes = walkPositions(['e4', 'e5', 'f4']);
+    const [start, afterE4, afterE5, afterF4] = nodes.map((n) => n.posKey);
+    const after = (san) => walkPositions(['e4', 'e5', 'f4', san])[4].posKey;
+    const even = [5000, 0, 5000, 5000, 0, 5000, 0, 0];
+    const bad = [1400, 0, 600, 1400, 0, 600, 0, 0];
+    const only = (uci) => [5000, 0, 5000, 5000, 0, 5000, { [uci]: even }];
+    const positions = { '1600-1800': { blitz: {
+      [start]: only('e2e4'), [afterE4]: only('e7e5'), [afterE5]: only('f2f4'),
+      [afterF4]: [6400, 0, 5600, 6400, 0, 5600, { e5f4: even, d7d6: bad }],
+    } } };
+    fs.mkdirSync(path.join(dir, 'f'));
+    fs.writeFileSync(path.join(dir, 'root.json'), JSON.stringify({ positions }), 'utf8');
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ shards: [{ file: 'root.json' }, { file: 'f/kings-gambit-declined.json' }] }), 'utf8');
+    fs.writeFileSync(path.join(dir, 'f', 'kings-gambit-declined.json'), JSON.stringify({ positions: { '1600-1800': { blitz: { [after('d6')]: [1400, 0, 600, 1400, 0, 600, {}] } } } }), 'utf8');
+
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { bandResponses } = await fetchOpeningData(OPENINGS.find((o) => o.slug === 'kings-gambit'), { fetchImpl, aggregatesDir: dir });
+    assert.deepEqual(findCommonMistakes(bandResponses['1600-1800'], 'black').map((m) => m.san), ['d6']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('related openings are the ones named in openings.js, and three for the same color without them', () => {
+  const entries = OPENINGS.map((openingConfig) => ({ openingConfig }));
+  const related = (slug) => pickRelated(OPENINGS.find((o) => o.slug === slug), entries).map((e) => e.openingConfig.slug);
+  assert.deepEqual(related('vienna-game'), ['kings-gambit', 'italian-game', 'scotch-game']);
+  assert.deepEqual(related('english-opening'), ['queens-gambit', 'sicilian-defense', 'kings-indian-defense']);
+  assert.deepEqual(related('italian-game'), ['ruy-lopez', 'scotch-game', 'queens-gambit']);
+});
+
+test('no page says how many openings there are from memory', () =>
+  withTempDist(async (outDir) => {
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir: EMPTY_AGGREGATES_DIR });
+    const counts = written.flatMap((p) => [...`${p.description} ${p.html}`.matchAll(/\b(\d+) (?:main )?openings\b/g)].map((m) => [p.file, Number(m[1])]));
+    assert.ok(counts.filter(([, n]) => n === OPENINGS.length).length >= 7, 'the guides that give the count still do');
+    assert.deepEqual(counts.filter(([, n]) => n === 12), []);
+  })
+);

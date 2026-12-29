@@ -21,7 +21,7 @@ const BUILD_DATE = new Date().toISOString().slice(0, 10);
 // hand with such a change. Search engines stop trusting a "last changed" date
 // that moves on every build, so sitemap.xml and the guides use this one and the
 // day the games were counted, whichever is later.
-const CONTENT_REVISED = '2026-12-22';
+const CONTENT_REVISED = '2026-12-29';
 
 /** @param {string|null} dataDate ISO day the games were counted */
 function lastChanged(dataDate) {
@@ -34,11 +34,31 @@ function longDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
+// The days the counted games were played on. The build sets it once, from the
+// counted data's manifest; a page rendered without that says when it was counted.
+let playedOn = '';
+
+/** @param {[string, string]|null|undefined} range first and last day, 'YYYY-MM-DD' */
+function setPlayedDates(range) {
+  playedOn = !range ? '' : range[0] === range[1] ? `on ${longDate(range[0])}` : `between ${longDate(range[0])} and ${longDate(range[1])}`;
+}
+
+/** 'on November 1, 2026', or '' when this build has no counted games. */
+function playedText() {
+  return playedOn;
+}
+
+/** "From games played on November 1, 2026", or when they were counted if that's all there is. */
+function gamesFromText(dataDate) {
+  return playedOn ? `From games played ${playedOn}` : `Counted on ${longDate(dataDate)}`;
+}
+
 /**
  * Where the numbers on a page come from. A build with counted games says so
- * and gives the day they were counted; one without asks Lichess live.
+ * and gives the days they were played; one without asks Lichess live.
  */
 function dataSourceHtml(dataDate) {
+  if (dataDate && playedOn) return `Results counted from games played ${playedOn}, in the <a href="https://database.lichess.org" rel="noopener noreferrer">Lichess open database</a>.`;
   return dataDate
     ? `Results counted from the <a href="https://database.lichess.org" rel="noopener noreferrer">Lichess open database</a> on ${longDate(dataDate)}.`
     : `Results from the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a>, retrieved ${longDate(BUILD_DATE)}.`;
@@ -80,7 +100,7 @@ module.exports = {
   CONTENT_REVISED,
   lastChanged,
   longDate,
-  dataSourceHtml,
+  setPlayedDates, playedText, gamesFromText, dataSourceHtml,
   absoluteUrl,
   pageTitle,
 };

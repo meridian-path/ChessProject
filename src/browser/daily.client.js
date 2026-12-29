@@ -4,15 +4,20 @@
  * The daily five, played: five positions, one try at the best move in each.
  * Loads the day's positions (src/dailyPuzzles.js), remembers an unfinished
  * round for the rest of the day, and keeps results and the streak in this
- * browser only.
+ * browser only. A shared link opens the day it was made on, and any day so
+ * far can be played late.
  */
 
 const { boardFromFen } = require('../chessPosition');
-const { IDEAS, dayNumber, placeOfDay, isRight, shareText, nextRecord } = require('../daily');
+const { IDEAS, dayNumber, dateOfDay, placeOfDay, isRight, shareText, readChallenge, streakOn, nextRecord } = require('../daily');
+const { count } = require('./count');
 const { createMoveBoard, wait } = require('./moveBoard');
 const { reducedMotion } = require('./playLine');
 
 const STORE = 'rb.daily.v1';
+// A streak this long is worth a word about keeping it, and again every so often.
+const KEEP_FROM = 3;
+const KEEP_EVERY = 10;
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -51,12 +56,15 @@ function lineText(q) {
   }).join(' ');
 }
 
-function start(root, questions, day) {
+/** `today` is the real day; `day` is the one being played. `vs` is the score a friend's link asks you to beat. `jumped` when you picked the day on this page. */
+function start(root, questions, { day, today, vs, jumped, openDay }) {
+  const late = day !== today;
+  const note = document.getElementById('daily-note');
   const box = document.getElementById('daily-play');
   const marks = document.getElementById('daily-marks');
   const header = document.querySelector('.site-header');
   const saved = load();
-  const open = saved.open && saved.open.day === day && Array.isArray(saved.open.moves) ? saved.open.moves : [];
+  const open = !late && saved.open && saved.open.day === day && Array.isArray(saved.open.moves) ? saved.open.moves : [];
   const picks = open.filter((uci, i) => questions[i] && questions[i].moves[uci]);
   const results = () => picks.map((uci, i) => isRight(questions[i], uci));
 
@@ -66,6 +74,11 @@ function start(root, questions, day) {
       node.classList.toggle(`${prefix}canary`, white);
       node.classList.toggle(`${prefix}pink`, !white);
     });
+  }
+
+  function say(text) {
+    note.textContent = text;
+    note.hidden = !text;
   }
 
   function drawMarks(now) {
@@ -107,7 +120,7 @@ function start(root, questions, day) {
     if (!again) {
       uci = await board.ask(q.moves);
       picks[index] = uci;
-      save({ ...load(), open: { day, moves: picks } });
+      if (!late) save({ ...load(), open: { day, moves: picks } });
       drawMarks(index);
     }
     const right = isRight(q, uci);
@@ -152,12 +165,18 @@ function start(root, questions, day) {
   function finish(moveFocus) {
     const done = results();
     const right = done.filter(Boolean).length;
-    const record = { ...nextRecord(load(), day, done), open: { day, moves: picks } };
+    const before = load();
+    const first = !(before.days && before.days[day]);
+    const record = { ...nextRecord(before, day, done, today), open: late ? before.open : { day, moves: picks } };
     save(record);
+    if (first) count(late ? 'daily-older-done' : 'daily-done');
+    say('');
+    drawDays(today, openDay);
     paint('white');
     drawMarks(-1);
     const share = el('button', { type: 'button', className: 'action-link action-link--primary', onclick: async () => {
       const text = shareText(day, done);
+      count('daily-share');
       try {
         if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) await navigator.share({ text });
         else {
@@ -166,14 +185,21 @@ function start(root, questions, day) {
         }
       } catch (err) { /* closed the share sheet */ }
     } }, 'Share your score');
+    const friend = vs === null ? '' : `Your friend got ${vs}. ${right > vs ? 'You win. ' : (right === vs ? 'It’s a draw. ' : '')}`;
+    const missed = Array.from({ length: today }, (_, i) => today - i).find((d) => !record.days[d]);
+    const go = (text, to) => el('button', { type: 'button', className: 'action-link', onclick: () => openDay(to) }, text);
+    const more = missed === undefined
+      ? el('a', { className: 'action-link', href: '/chess-opening-trap-quiz.html' }, 'Try the trap quiz')
+      : go(missed === today ? 'Play today’s five' : `Play the five from ${dateOfDay(missed)}`, missed);
     const total = el('h2', { className: 'daily-result', tabindex: '-1', 'aria-label': `${right} out of ${done.length}` }, `${right}/${done.length}`);
     const review = questions.map((q, i) => el('li', {},
       el('span', {}, `${done[i] ? 'Right' : 'Missed'}: `, el('b', {}, q.sans[0]), ` in the ${typographic(q.opening)}`),
       el('button', { type: 'button', className: 'daily-again', onclick: () => show(i, { moveFocus: true, again: true }) }, 'Look again', el('span', { className: 'sr-only' }, ` at position ${i + 1}`))));
     box.replaceChildren(
       total,
-      el('p', { className: 'subtitle' }, `${record.streak === 1 ? 'Day one of a new streak.' : `${record.streak} days in a row.`} ${record.best > record.streak ? `Your best is ${record.best}. ` : ''}Five new ones tomorrow.`),
-      el('div', { className: 'action-row' }, share, el('a', { className: 'action-link', href: '/drill.html' }, 'Practice an opening')),
+      el('p', { className: 'subtitle' }, `${friend}${late ? `That was ${dateOfDay(day)}.` : `Your streak is ${record.streak}.${record.best > record.streak ? ` Your best is ${record.best}.` : ''} Five new ones tomorrow.`}`),
+      el('div', { className: 'action-row' }, share, more),
+      ...(!late && record.streak >= KEEP_FROM && record.streak % KEEP_EVERY === KEEP_FROM ? [el('p', {}, 'Your streak only lives in this browser. ', el('a', { href: '/keep.html' }, 'Keep a copy'), ' so you can’t lose it.')] : []),
       el('ul', { className: 'daily-review' }, ...review)
     );
     if (moveFocus) {
@@ -182,18 +208,42 @@ function start(root, questions, day) {
     }
   }
 
-  if (picks.length >= questions.length) finish(false);
-  else show(picks.length);
+  const streak = streakOn(saved, today);
+  if (vs !== null) say(`Your friend got ${vs} out of ${questions.length} on these.`);
+  else if (late) say(`The five from ${dateOfDay(day)}`);
+  else if (streak > 1 && saved.last !== today) say(`Your streak is ${streak}`);
+  else say('');
+  if (picks.length >= questions.length) finish(jumped);
+  else show(picks.length, { moveFocus: jumped });
+}
+
+/** Every day so far, newest first, with your score on the ones you've played. */
+function drawDays(today, openDay) {
+  const played = load().days || {};
+  const days = Array.from({ length: Math.min(today, 90) }, (_, i) => today - i);
+  document.getElementById('daily-days').replaceChildren(...days.map((day) => {
+    const done = played[day];
+    const score = done ? `${done.filter(Boolean).length}/${done.length}` : 'Play';
+    return el('li', {}, el('button', { type: 'button', className: done ? 'is-played' : '', onclick: () => openDay(day) }, el('b', {}, score), day === today ? 'Today' : dateOfDay(day)));
+  }));
+  document.getElementById('daily-older').hidden = false;
 }
 
 const root = document.getElementById('daily');
 if (root) {
-  const day = dayNumber(new Date());
-  const { file, at } = placeOfDay(day, Number(root.dataset.days));
-  fetch(`/${file}`)
-    .then((response) => { if (!response.ok) throw new Error(String(response.status)); return response.json(); })
-    .then((days) => start(root, days[at], day))
-    .catch(() => {
-      document.getElementById('daily-play').append(el('p', { role: 'alert' }, 'Today’s positions didn’t load. Check your connection and refresh the page.'));
-    });
+  const today = dayNumber(new Date());
+  const open = async (day, { vs = null, jumped = true } = {}) => {
+    const { file, at } = placeOfDay(day, Number(root.dataset.days));
+    try {
+      const response = await fetch(`/${file}`);
+      if (!response.ok) throw new Error(String(response.status));
+      const days = await response.json();
+      start(root, days[at], { day, today, vs, jumped, openDay: open });
+    } catch (err) {
+      document.getElementById('daily-play').append(el('p', { role: 'alert' }, 'Those positions didn’t load. Check your connection and refresh the page.'));
+    }
+  };
+  const asked = readChallenge(window.location.hash, today);
+  open(asked.day, { vs: asked.vs, jumped: false });
+  drawDays(today, open);
 }

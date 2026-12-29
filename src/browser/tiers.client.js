@@ -58,7 +58,9 @@ function start() {
     flip(animate ? [...tiles.values()] : [], () => {
       band = nextBand;
       bandButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.band === band)));
-      const { at } = data.bands.find((b) => b.band === band);
+      const { at, lead } = data.bands.find((b) => b.band === band);
+      // Written by the build for every rating (src/renderTierList.js).
+      if (lead) document.getElementById('tl-lead').innerHTML = lead;
       list.querySelectorAll('.tl-at').forEach((span) => { span.textContent = at; });
       data.openings.filter((o) => !o.at[band]).forEach((o) => waiting.append(tiles.get(o.slug)));
       ['white', 'black'].forEach((side) => {
@@ -94,9 +96,9 @@ function start() {
       el('h2', { id: 'tl-name' }, typographic(opening.name)),
       el('p', {}, `${opening.san}. ${at ? `${color} scores ${at[1].toFixed(1)}% over ${at[2].toLocaleString('en-US')} games ${here.at}.` : `There aren’t enough games ${here.at} to rank it.`}`),
       ladder,
+      actions,
       video.content,
-      el('p', {}, typographic(opening.about)),
-      actions
+      el('p', {}, typographic(opening.about))
     );
     playInPlace(details);
     player.set(opening.line, { flip: opening.side === 'black', label: `${opening.name}: ${opening.san}` });

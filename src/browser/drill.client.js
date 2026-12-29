@@ -21,9 +21,11 @@ const { parse: parseLeakReport } = require('../leakModel');
 const { STORAGE_KEY: REPERTOIRES_KEY, parseRepertoireList } = require('../repertoireModel');
 const bandData = require('./bandData.client');
 const bandState = require('./bandState.client');
+const { count: countVisit } = require('./count');
 const { createMoveBoard, wait } = require('./moveBoard');
 
 const REPORT_KEY = 'rb.leakReport.v1';
+const OPENINGS_KEY = 'rb.myOpenings.v1';
 const REVIEW_AT_ONCE = 20;
 const READ_FOR = 1100;
 const NOT_LOADED = 'That didn’t load. Check your connection and try again.';
@@ -132,10 +134,22 @@ function start(root) {
       byId('practice-mine').replaceChildren(el('ul', {}, ...mine.map(({ r, cards }) => el('li', {}, el('a', { href: `#mine=${encodeURIComponent(r.id)}` }, r.name || 'My repertoire'), `, ${count(cards.length, 'position')}`))));
     }
     const report = parseLeakReport(read(REPORT_KEY) || '');
-    if (report.ok && report.report.leaks.length > 0) {
-      byId('practice-report').replaceChildren(el('p', {}, 'Your report found ', el('a', { href: '#seed=leak' }, `${count(report.report.leaks.length, 'move')} to work on`), '.'));
-    }
+    const seen = openingsSeen();
+    const parts = [];
+    if (seen.length > 0) parts.push(el('ul', {}, ...seen.map(({ slug, games }) => el('li', {}, el('a', { href: `#opening=${slug}` }, hub.querySelector(`[data-slug="${slug}"] b`).textContent), `, ${count(games, 'game')}`))));
+    if (report.ok && report.report.leaks.length > 0) parts.push(el('p', {}, 'There are also ', el('a', { href: '#seed=leak' }, `${count(report.report.leaks.length, 'move')} you could change`), '.'));
+    if (parts.length > 0) byId('practice-report').replaceChildren(...parts);
     renderClear();
+  }
+
+  /** The openings that came up most in the visitor's own games, from the report page. */
+  function openingsSeen() {
+    try {
+      const { practice } = JSON.parse(read(OPENINGS_KEY));
+      return practice.filter((p) => Object.hasOwn(sizes, p.slug) && Number.isInteger(p.games)).slice(0, 3);
+    } catch (err) {
+      return [];
+    }
   }
 
   function renderClear() {
@@ -549,6 +563,7 @@ function start(root) {
 
   function finish() {
     turn += 1;
+    countVisit('practice-done');
     const s = session;
     const firstTry = [...s.results.values()].filter((r) => r === 'right').length;
     const missed = s.steps.slice(0, s.total).filter((c) => s.results.get(c.id) === 'missed');
@@ -573,6 +588,7 @@ function start(root) {
       missed.length > 0 ? el('ul', { className: 'practice-missed' }, ...missed.map((c) => el('li', {},
         el('span', {}, c.play.length > 0 ? `${moveText(replay(c.play).sans)}: ` : 'First move: ', el('b', {}, c.answerSan)),
         button('Try it again', () => again([c]), 'practice-link')))) : null,
+      el('p', {}, 'Something different? ', el('a', { href: '/daily.html' }, 'Play the daily five'), ' or ', el('a', { href: '/chess-opening-trap-quiz.html' }, 'see which traps you’d fall for'), '.'),
     ].filter(Boolean));
     total.focus({ preventScroll: true });
     root.scrollIntoView({ block: 'start' });

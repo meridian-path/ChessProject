@@ -19,9 +19,14 @@ function embedFile(slug) {
   return `embed/${slug}.html`;
 }
 
+/**
+ * The credit under the chart uses the site's name and is marked nofollow.
+ * Google's spam rules name keyword links handed out in widgets, so this one
+ * is only there for readers.
+ */
 function embedSnippet(row) {
   const page = absoluteUrl(row.href);
-  return `<iframe src="${absoluteUrl(embedFile(row.slug))}" title="${row.name} win rate by rating" width="100%" height="${EMBED_HEIGHT}" style="border:0;max-width:560px" loading="lazy"></iframe>\n<p><a href="${page}">${row.name} win rate by rating</a>, from Repertoire Builder</p>`;
+  return `<iframe src="${absoluteUrl(embedFile(row.slug))}" title="${row.name} win rate by rating" width="100%" height="${EMBED_HEIGHT}" style="border:0;max-width:560px" loading="lazy"></iframe>\n<p>${row.name} results by rating, from <a href="${page}" rel="nofollow">Repertoire Builder</a></p>`;
 }
 
 function renderEmbedPage(row) {

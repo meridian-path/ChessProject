@@ -26,7 +26,7 @@ test('jsonDataScript escapes "<" so a literal </script sequence cannot break out
 
 test('renderEcoExplorerPage renders a well-formed document with the expected title/canonical/nav-active state', () => {
   const html = renderEcoExplorerPage(baseArgs());
-  assert.match(html, /<title>Interactive ECO Opening Explorer \| Repertoire Builder<\/title>/);
+  assert.match(html, /<title>What Chess Opening Is This\? Name It by Its Moves[^<]*<\/title>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/eco-explorer\.html">/);
   assert.match(html, /aria-current="page"/);
   assert.equal(ECO_EXPLORER_FILE, 'eco-explorer.html');
@@ -65,7 +65,7 @@ test('renderEcoExplorerPage embeds the sprite-defs block exactly once (one board
 test('renderEcoExplorerPage: the board figure carries its own sr-only h2, ahead of where cm-chessboard injects an h3 at runtime', () => {
   const html = renderEcoExplorerPage(baseArgs());
   const figureIndex = html.indexOf('<figure class="board-figure"');
-  const h2Index = html.indexOf('<h2 class="sr-only">Explorer board</h2>');
+  const h2Index = html.indexOf('<h2 class="sr-only">Board</h2>');
   const boardMountIndex = html.indexOf('<div id="explorer-board-mount"');
   assert.ok(figureIndex !== -1, 'expected the board-figure figure to be present');
   assert.ok(h2Index !== -1, 'expected an sr-only <h2> inside the board figure');

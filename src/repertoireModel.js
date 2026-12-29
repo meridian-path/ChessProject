@@ -39,7 +39,7 @@ const { Chess } = require('chess.js');
 // must stay on the browser-safe import path.
 const { applyExplorerUci, pgnFromTree } = require('./buildPackCore');
 const { RATING_BAND_KEYS } = require('./ratingBands');
-const { parsePgnSafe, splitPgnHeaderAndMovetext, findTopLevelParenSpans } = require('./pgnWrapper');
+const { parsePgnSafe, splitPgnHeaderAndMovetext } = require('./pgnWrapper');
 
 const FORMAT_VERSION = 1;
 const VALID_SIDES = new Set(['white', 'black']);
@@ -70,25 +70,20 @@ const MAX_PACK_POSITIONS = 2000;
 const MAX_PACK_JSON_BYTES = 2 * 1024 * 1024; // 2 MB -- same order of magnitude as pgnWrapper's own MAX_PGN_BYTES headroom reasoning; a real pack tops out around a few hundred KB.
 const MAX_PACK_PLY = 60; // matches MAX_TREE_DEPTH's sanity ceiling below
 
-// Caps the number of PGN variation branches one import will attempt to
-// recover (security-standards.md: a hand-written parser over untrusted
-// text needs an explicit size cap, not just a byte cap -- see
-// importPgnTree()'s doc comment for why a variation COUNT cap is the right
-// shape here, distinct from pgnWrapper's own byte/paren-depth caps). A
-// real prepared repertoire has a handful of branch points; 100 is
-// generous headroom over that while bounding the O(variations x document
-// size) re-parse cost this importer's design requires.
-const MAX_IMPORT_VARIATIONS = 100;
+// A PGN is read in one pass, so this only has to stop a file made to fill the
+// browser's storage. A big repertoire is a few thousand moves.
+const MAX_IMPORT_MOVES = 10000;
 
 // Whole-document caps for a (possibly multi-game) PGN import -- checked
 // before splitting into per-game text (MAX_IMPORT_PGN_BYTES) and after
 // (MAX_IMPORT_GAMES), so a many-tiny-games adversarial file can't dodge
-// the byte cap the way a many-tiny-variations file dodges MAX_PGN_BYTES
-// without MAX_IMPORT_VARIATIONS. MAX_IMPORT_GAMES is generous over any
+// the byte cap. MAX_IMPORT_GAMES is generous over any
 // realistic multi-game export this tool itself produces (bounded by
 // MAX_NODE_CHILDREN root branches) while still bounding adversarial input.
 const MAX_IMPORT_PGN_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_IMPORT_GAMES = 60;
+const NO_MOVES = 'There are no moves in that PGN.';
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 function byteLength(str) {
   if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
@@ -243,6 +238,19 @@ function setName(repertoire, name) {
   repertoire.updated = new Date().toISOString();
 }
 
+/**
+ * Whose repertoire a bare tree looks like: you have one move in each position,
+ * and the other side has several.
+ */
+function likelySide(root) {
+  const spare = [0, 0]; // choices beyond the first, on White's turns and on Black's
+  (function walk(node, ply) {
+    spare[ply % 2] += Math.max(0, node.children.length - 1);
+    node.children.forEach((child) => walk(child, ply + 1));
+  }(root, 0));
+  return spare[0] > spare[1] ? 'black' : 'white';
+}
+
 /** Counts real moves (nodes with a non-null uci) -- the root itself never counts, it holds no move. */
 function countNodes(root) {
   let count = 0;
@@ -362,79 +370,21 @@ function toPgn(repertoire, headers = {}) {
 }
 
 /**
- * Imports visitor-supplied PGN text into a fresh Node TREE -- including
- * variations, not just the main line (spec 3.1 IMPORT: "a .pgn file or
- * paste"; this is W1b's stated scope, completing the "KNOWN LIMITATION"
- * W1a's original single-line version of this function documented).
- * Always through pgnWrapper.parsePgnSafe first, on the FULL original text,
- * unconditionally -- the untrusted-PGN discipline security-standards.md
- * and pgnWrapper.js's own header comment require, and the ONLY thing in
- * this whole import path that talks to chess.js's real PGN grammar/move
- * legality. That first call is also what makes everything below safe:
- * `parsePgnSafe`'s own `scanParenDepth` pre-scan already proved the
- * document's parentheses are balanced and within `MAX_PAREN_DEPTH`
- * BEFORE chess.js's real recursive-descent grammar even ran, and a
- * successful `chess.loadPgn()` (which this module verified empirically
- * DOES walk into and legality-check every variation's moves, even though
- * it then discards them from its own public API -- see this file's test
- * suite) proves every token in the document, main line AND every
- * variation, is a legal chess move in its own context.
+ * Reads someone's PGN into a fresh tree, variations and all.
  *
- * WHY THIS ISN'T "a second parser" (the standing instruction this task
- * was given): chess.js exposes no public way to read back the variation
- * structure it just legality-checked (`chess.history()`/`chess.pgn()`
- * both silently drop it -- verified directly against this project's
- * pinned chess.js 1.4.0). Recovering that structure without re-deriving
- * chess rules by hand works like this instead: `findTopLevelParenSpans`
- * (pgnWrapper.js) is a purely STRUCTURAL span-finder -- the exact same
- * single-pass, comment-skipping technique as `scanParenDepth`, extended
- * to also record `(...)` boundaries -- with zero opinion about what a
- * legal move is. For each span found, this function reconstructs a
- * SYNTHETIC PGN fragment (real SAN tokens already proven legal, from the
- * true game start, plus the span's own raw text) and re-parses THAT
- * through `parsePgnSafe` again -- so every actual move-legality decision,
- * for the main line and for every variation at every depth, is still made
- * by chess.js exactly once via `parsePgnSafe`, never by a hand-rolled
- * substitute. `findTopLevelParenSpans` is called recursively on each
- * variation's own inner text to recover nested variations the same way.
+ * parsePgnSafe goes first, on the whole text: it checks the size and the
+ * brackets, and chess.js decides whether it's a real game. chess.js then throws
+ * the variations away, so walkMovetext goes through the same text once more to
+ * place them, and chess.js still judges every move. A variation it can't follow
+ * is counted in `skippedVariations`, and the rest is kept.
  *
- * SECURITY: bounded by `MAX_IMPORT_VARIATIONS` (see that constant's doc
- * comment) -- each variation span triggers up to two re-parses of the
- * text preceding it, an O(variations x document size) cost that isn't
- * itself the classic nested-quantifier ReDoS shape but is still
- * unbounded work if the SPAN COUNT alone isn't capped (e.g. thousands of
- * sibling top-level variations packed near the end of a large document).
- * See test/repertoireModel.test.js's "does not hang" test for the timed
- * assertion this reasoning is checked against, matching the same
- * "refuses or completes in under 2s, assert it, don't hope" discipline
- * the monetization spec's own section 1.7 #1 requires for the PGN import surface.
- *
- * A variation this function cannot cleanly re-attach (a genuinely
- * malformed slice -- should not happen given the whole document already
- * passed `parsePgnSafe` once, but handled defensively rather than
- * assumed) is skipped rather than failing the whole import; the returned
- * `skippedVariations` count makes that honest rather than silent.
- *
- * MULTI-GAME DOCUMENTS: `toPgn`'s own doc comment explains why a `side:
- * 'black'` repertoire with more than one first move prepared against
- * exports as SEVERAL games joined in one file, not one game with a ply-0
- * variation (pgnFromTree's public shape can't express a branch at the
- * very root). Reading that shape back therefore needs to happen one game
- * at a time -- `splitPgnGames` (purely structural, same header-line-vs-
- * movetext-line technique as `splitPgnHeaderAndMovetext`) finds each
- * game's boundaries, `importSingleGamePgn` runs the single-game algorithm
- * above on each one, and the resulting per-game trees are UNION-merged
- * into one combined root (`unionMergeChildren`, the same op `mergeTree`
- * uses) -- which is exactly correct here: each game contributes exactly
- * one distinct root branch (a different first move), so merging them
- * back at the root reconstructs the original multi-branch tree. An
- * ordinary single-game PGN (the overwhelmingly common case -- anything
- * from Lichess Study, ChessBase, or this tool's own `side: 'white'`
- * export) is just `splitPgnGames` returning one game and behaving
- * identically to the pre-multi-game version of this function.
+ * toPgn writes a Black repertoire as one game for each of White's first moves,
+ * so every game in the file goes into the same tree. It also writes the name and
+ * the side into the tags, and those come back too.
  *
  * @param {string} pgnText
- * @returns {{ok:true, root:object, moveCount:number, skippedVariations:number} | {ok:false, message:string}}
+ * @returns {{ok:true, root:object, moveCount:number, skippedVariations:number,
+ *   name:string|null, side:'white'|'black'|null} | {ok:false, message:string}}
  */
 function fromPgn(pgnText) {
   if (typeof pgnText !== 'string' || pgnText.trim().length === 0) {
@@ -453,27 +403,39 @@ function fromPgn(pgnText) {
   }
 
   const root = emptyNode();
-  const counterRef = { count: 0, skipped: 0 };
+  const tally = { moves: 0, skipped: 0 };
   for (const gameText of games) {
-    const single = importSingleGamePgn(gameText, counterRef);
-    if (!single.ok) return single;
-    unionMergeChildren(root, single.root);
+    const { headerBlock, movetext } = splitPgnHeaderAndMovetext(gameText);
+    const fen = pgnTag(headerBlock, 'FEN');
+    if (fen && !START_FEN.startsWith(fen.split(' ').slice(0, 4).join(' '))) {
+      return { ok: false, message: 'That PGN starts from a position someone set up. I can only read games from the normal starting position.' };
+    }
+    // Without its tags: chess.js gives up on a name with a quotation mark in it.
+    const parsed = parsePgnSafe(movetext);
+    if (!parsed.ok) return { ok: false, message: parsed.reason === 'empty' ? NO_MOVES : parsed.message };
+    walkMovetext(root, movetext, tally);
   }
 
-  if (!isValidNode(root)) {
-    return { ok: false, message: 'That PGN produced a repertoire tree too large or deep to import.' };
+  if (tally.moves > MAX_IMPORT_MOVES || !isValidNode(root)) {
+    return { ok: false, message: 'That PGN has too many moves, or lines that are too long, to load here.' };
   }
 
-  return { ok: true, root, moveCount: countNodes(root), skippedVariations: counterRef.skipped };
+  if (tally.moves === 0) return { ok: false, message: NO_MOVES };
+
+  const { headerBlock } = splitPgnHeaderAndMovetext(games[0]);
+  const side = pgnTag(headerBlock, 'White') === 'You' ? 'white' : pgnTag(headerBlock, 'Black') === 'You' ? 'black' : null;
+  return { ok: true, root, moveCount: countNodes(root), skippedVariations: tally.skipped, name: side && pgnTag(headerBlock, 'Event'), side };
+}
+
+/** One tag's value, null without one. */
+function pgnTag(headerBlock, tag) {
+  const found = new RegExp(`^\\s*\\[${tag}\\s+"(.*)"\\s*\\]\\s*$`, 'm').exec(headerBlock);
+  return found ? found[1].replace(/\\(["\\])/g, '$1') : null;
 }
 
 /**
- * Splits a (possibly multi-game) PGN document into one text string per
- * game -- purely structural (a new header block starting after movetext
- * has already been seen means a new game began), never a legality
- * decision; every resulting game string still goes through
- * `parsePgnSafe` individually in `importSingleGamePgn`. Same anchored,
- * no-nested-quantifier line scan as `splitPgnHeaderAndMovetext`.
+ * Finds each game's own text in a file of several, by the first tag line after
+ * some moves. It has no opinion on whether any of it is chess.
  */
 function splitPgnGames(pgnText) {
   const lines = pgnText.split('\n');
@@ -494,84 +456,63 @@ function splitPgnGames(pgnText) {
   return games;
 }
 
-/** The single-game import algorithm fromPgn's doc comment describes, extracted so fromPgn can run it once per game in a multi-game document. `counterRef` is shared across every game in the same import, so MAX_IMPORT_VARIATIONS bounds the WHOLE document's total variation-processing cost, not just one game's. */
-function importSingleGamePgn(pgnText, counterRef) {
-  const topResult = parsePgnSafe(pgnText);
-  if (!topResult.ok) return { ok: false, message: topResult.message };
-
-  const root = emptyNode();
-  let node = root;
-  for (const move of topResult.moves) {
-    if (typeof move.uci !== 'string' || !UCI_RE.test(move.uci)) {
-      return { ok: false, message: 'That PGN contains a move this importer could not read as a standard move.' };
-    }
-    const child = { uci: move.uci, children: [] };
-    node.children.push(child);
-    node = child;
-  }
-
-  const { movetext } = splitPgnHeaderAndMovetext(pgnText);
-  attachVariations(root, movetext, [], counterRef);
-
-  return { ok: true, root };
+/** The moves, brackets and nothing else: no comments, move numbers, glyphs or result. */
+function movetextTokens(movetext) {
+  return movetext
+    .replace(/\{[^}]*\}/g, ' ')
+    .replace(/;[^\n]*/g, ' ')
+    .replace(/([()])/g, ' $1 ')
+    .split(/\s+/)
+    .map((token) => token.replace(/^\d+\.+/, ''))
+    .filter((token) => token && !/^(\$\d+|\.+|\d+|\*|1-0|0-1|1\/2-1\/2|[!?]+)$/.test(token));
 }
 
-/** Builds a parseable synthetic PGN document from real, already-legal SAN tokens plus one raw text tail, for re-parsing through parsePgnSafe (see fromPgn's doc comment). Never called with input that hasn't already passed a full parsePgnSafe check upstream. */
-function reparseFragment(sanTokensSoFar, rawTail) {
-  const movetext = [...sanTokensSoFar, rawTail].join(' ').trim();
-  if (movetext.length === 0) return { ok: false, moves: [] };
-  return parsePgnSafe(`${movetext} *`);
-}
-
-/**
- * Recursively finds and re-attaches every variation in `segmentText` (see
- * fromPgn's doc comment for the full algorithm). `prefixSan` is the real
- * SAN move sequence, from the true game start, needed to replay to the
- * position immediately BEFORE `segmentText` begins. Mutates `root` in
- * place; `counterRef` is a shared { count, skipped } object bounding total
- * work across the whole (recursive) import via MAX_IMPORT_VARIATIONS.
- */
-function attachVariations(root, segmentText, prefixSan, counterRef) {
-  const spans = findTopLevelParenSpans(segmentText);
-  for (const [start, end] of spans) {
-    if (counterRef.count >= MAX_IMPORT_VARIATIONS) {
-      counterRef.skipped += 1;
-      continue;
-    }
-    counterRef.count += 1;
-
-    const beforeResult = reparseFragment(prefixSan, segmentText.slice(0, start));
-    if (!beforeResult.ok || beforeResult.moves.length <= prefixSan.length) {
-      counterRef.skipped += 1;
-      continue;
-    }
-    const branchSan = beforeResult.moves.slice(0, -1).map((m) => m.san);
-    const branchUci = beforeResult.moves.slice(0, -1).map((m) => m.uci);
-
-    const innerText = segmentText.slice(start + 1, end);
-    const innerResult = reparseFragment(branchSan, innerText);
-    if (!innerResult.ok || innerResult.moves.length <= branchSan.length) {
-      counterRef.skipped += 1;
-      continue;
-    }
-    const newUcis = innerResult.moves.slice(branchSan.length).map((m) => m.uci);
-
-    const parent = nodeAtPath(root, branchUci);
-    if (parent) {
-      let cursor = parent;
-      for (const uci of newUcis) {
-        let child = cursor.children.find((c) => c.uci === uci);
-        if (!child) {
-          if (cursor.children.length >= MAX_NODE_CHILDREN) break;
-          child = { uci, children: [] };
-          cursor.children.push(child);
-        }
-        cursor = child;
+/** Adds one game's moves to the tree. A bracket takes back the move before it and plays something else. */
+function walkMovetext(root, movetext, tally) {
+  const chess = new Chess();
+  let line = [root]; // every position from the start to here
+  const open = []; // the lines we stepped out of
+  let lost = false; // in a variation that stopped making sense, until it closes
+  for (const token of movetextTokens(movetext)) {
+    if (token === '(') {
+      open.push({ line, lost, from: line.length - 2 });
+      if (!lost && line.length > 1) {
+        line = line.slice(0, -1);
+        chess.undo();
+      } else {
+        lost = true;
+      }
+    } else if (token === ')') {
+      const was = open.pop();
+      if (!was) return;
+      if (lost && !was.lost) tally.skipped += 1;
+      if (!was.lost && was.from >= 0) {
+        for (let i = line.length - 1; i > was.from; i -= 1) chess.undo();
+        play(chess, was.line[was.line.length - 1].uci);
+      }
+      ({ line, lost } = was);
+    } else if (!lost) {
+      let move = null;
+      try { move = chess.move(token, { strict: false }); } catch (err) { /* not a move from here */ }
+      const parent = line[line.length - 1];
+      let child = move && parent.children.find((c) => c.uci === move.lan);
+      if (move && !child && parent.children.length < MAX_NODE_CHILDREN && tally.moves <= MAX_IMPORT_MOVES) {
+        child = { uci: move.lan, children: [] };
+        parent.children.push(child);
+        tally.moves += 1;
+      }
+      if (child) {
+        line = [...line, child];
+      } else {
+        if (move) chess.undo();
+        lost = true;
       }
     }
-
-    attachVariations(root, innerText, branchSan, counterRef);
   }
+}
+
+function play(chess, uci) {
+  return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 }
 
 /**
@@ -602,7 +543,7 @@ function attachVariations(root, segmentText, prefixSan, counterRef) {
  * format refused, never coerced" extends to "an internally inconsistent
  * one is too", since a corrupt manifest is not a case this importer
  * should try to partially salvage the way a merely-malformed PGN
- * variation is, per this module's own DoS-bounding reasoning above).
+ * variation is).
  *
  * @param {string} rawText
  * @returns {{ok:true, root:object, side:string, band:string|null, title:string, moveCount:number} | {ok:false, message:string}}
@@ -842,11 +783,12 @@ module.exports = {
   PACK_FORMAT,
   MAX_PACK_POSITIONS,
   MAX_PACK_JSON_BYTES,
-  MAX_IMPORT_VARIATIONS,
+  MAX_IMPORT_MOVES,
   createRepertoire,
   emptyNode,
   nodeAtPath,
   isOwnPly,
+  likelySide,
   addMove,
   restoreChildren,
   deleteNode,
