@@ -31,6 +31,7 @@ const { embedSnippet } = require('./renderEmbed');
 const { MATCHUPS, matchupFile, matchupsFor } = require('./matchups');
 const { TRAPS } = require('./openingTraps');
 const { socialImageUrl } = require('./socialImages');
+const { sanText } = require('./winRates');
 
 // Half-width (percentage points) at or above which a confidence interval is
 // wide enough to change the reading, per spec WS-3.3 section 3.2 -- the
@@ -446,6 +447,15 @@ function renderGamesTable(games, caption, { asMaster = false } = {}) {
     </table>`, caption);
 }
 
+// The guides that are about one opening, for its own page.
+const OPENING_GUIDES = {
+  'scandinavian-defense': [['scandinavian-defense-at-club-level.html', 'The Scandinavian at club level']],
+  'london-system': [['how-to-beat-the-london-system.html', 'How to beat the London']],
+  'sicilian-defense': [['sicilian-vs-french-vs-caro-kann.html', 'Sicilian, French or Caro-Kann?']],
+  'french-defense': [['sicilian-vs-french-vs-caro-kann.html', 'Sicilian, French or Caro-Kann?']],
+  'caro-kann-defense': [['sicilian-vs-french-vs-caro-kann.html', 'Sicilian, French or Caro-Kann?']],
+};
+
 /**
  * @param {object} opts
  * @param {object} opts.model output of processOpenings.buildOpeningModel
@@ -548,6 +558,11 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
     ${renderGamesTable(model.recentGames, 'Recent games in this line')}`
     : '';
 
+  const picture = socialImageUrl(openingConfig.slug);
+  const pictureHtml = picture ? `
+      <p>Or take the picture. It&rsquo;s free to use anywhere.</p>
+      <img src="/social/${escapeHtml(openingConfig.slug)}.png" width="1200" height="630" loading="lazy" alt="${escapeHtml(`${model.name} on a chess board, after ${sanText(line)}`)}">` : '';
+  const guides = (OPENING_GUIDES[openingConfig.slug] || []).map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('');
   const matchups = matchupsFor(openingConfig.slug);
   const matchupsHtml = matchups.length > 0
     ? `
@@ -619,16 +634,16 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
     <div class="two-up">${matchupsHtml}
       <section>
         <h2>More on this opening</h2>
-        <ul class="link-list"><li>${repFile ? `<a href="${escapeHtml(repFile)}" data-rated>What else ${sideName(openingConfig.side)} plays <span>${escapeHtml(atBand(model.defaultBand))}</span></a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html#${escapeHtml(openingConfig.slug)}">Its place on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
+        <ul class="link-list">${guides}<li>${repFile ? `<a href="${escapeHtml(repFile)}" data-rated>What else ${sideName(openingConfig.side)} plays <span>${escapeHtml(atBand(model.defaultBand))}</span></a>` : '<a href="openings.html">All openings ranked by win rate</a>'}</li><li><a href="chess-opening-tier-list.html#${escapeHtml(openingConfig.slug)}">Its place on the tier list</a></li><li><a href="${lichessOpeningUrl(model.name)}" rel="noopener noreferrer">${displayName(model.name)} on Lichess</a></li></ul>
       </section>
     </div>${relatedHtml}
 
     <details class="embed">
-      <summary>Put this chart on your own site</summary>
+      <summary>Use this chart or picture on your own site</summary>
       <p>Copy this into your page. The numbers stay up to date by themselves.</p>
       <label class="sr-only" for="embed-code">Code to paste</label>
       <textarea class="embed-code" id="embed-code" readonly>${escapeHtml(embedSnippet({ slug: openingConfig.slug, name: model.name, href: openingFile }))}</textarea>
-      <button type="button" class="action-link" data-copy="embed-code" hidden>Copy the code</button>
+      <button type="button" class="action-link" data-copy="embed-code" hidden>Copy the code</button>${pictureHtml}
     </details>
   </main>
   ${renderFooter(`${dataSourceHtml(manifest && manifest.retrievedAt)} Master games from the Lichess masters database. ${pieceAttributionHtml()}`, CONTENT_LEGAL_LINKS)}

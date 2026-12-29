@@ -132,6 +132,7 @@ function renderTierMakerPage({ winRates, nav, legalLinks, dataDate }) {
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
+    ads: false,
     title: 'Chess Opening Tier List Maker: Rank Them Yourself',
     description: 'Rank chess openings from S to D, save your tier list as a picture or a link, and see how often Lichess win rates at your rating agree with you.',
     canonical: absoluteUrl(TIER_MAKER_FILE),

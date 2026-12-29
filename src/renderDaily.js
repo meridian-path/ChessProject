@@ -49,6 +49,7 @@ function renderDailyPage({ nav, legalLinks, totalDays }) {
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
+    ads: false,
     title: 'Daily Chess Puzzles: Find the Best Move in the Opening',
     description: 'Five chess positions a day from real opening games, easy to hard. Play the best move on the board. Everyone gets the same five, and it’s free.',
     canonical: absoluteUrl(DAILY_FILE),

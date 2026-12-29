@@ -289,7 +289,7 @@ function renderRepertoireBuilderPage({ nav, legalLinks }) {
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'website', jsonLd, extraCss: BUILDER_CSS })}
+${renderDocumentHead({ ads: false, title, description, canonical, ogType: 'website', jsonLd, extraCss: BUILDER_CSS })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'builder', { sheet: 'canary' })}

@@ -274,7 +274,7 @@ function renderOpeningReportPage({ nav, legalLinks = OPENING_REPORT_LEGAL_LINKS,
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_REPORT_CSS, firstScript: HIDE_USERNAME_SCRIPT })}
+${renderDocumentHead({ ads: false, title, description, canonical, jsonLd, extraCss: OPENING_REPORT_CSS, firstScript: HIDE_USERNAME_SCRIPT })}
 <body>
 <div class="page">
   ${renderHeader(nav, 'player', { sheet: 'canary' })}
@@ -331,6 +331,7 @@ ${chancePickerHtml(openings).slice(1)}
       <p>A move you could change is one from a position you&rsquo;ve had at least three times where your usual move scores worse than the best move at your rating, by more than luck would explain. Three games aren&rsquo;t enough to judge a move, so the scores don&rsquo;t come from your own results. They come from everyone else&rsquo;s games at your rating. Take it as a hint. People who pick the better move may know that opening better too.</p>
       <p>For example, say you&rsquo;ve had 1.e4 e5 2.Nf3 Nc6 twenty-five times and always played 3.Bc4. If 3.Bb5 scores a few points better per 100 games at your rating, that shows up in the report with the difference.</p>
       <p>It uses up to 300 of your recent rated blitz and rapid games and looks at the first 12 moves of each. Lichess takes about 15 seconds. Chess.com can take longer because it only gives out games a month at a time. If you play rare openings, some of your games won&rsquo;t count, since there aren&rsquo;t enough other games to compare them with.</p>
+      <p>The ratings here are Lichess ratings. On Chess.com the same player usually has a lower one, so pick a group a step or two higher under &ldquo;Compare me with&rdquo; if your games are from there.</p>
       <p class="report-provenance">Rating history and recent games (below your report) are Lichess-only for now.</p>
     </section>
     </div>

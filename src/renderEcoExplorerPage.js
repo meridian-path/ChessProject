@@ -109,7 +109,7 @@ function renderEcoExplorerPage({ nav, t0CrossLinkMap, lineIndexUrl, reverseLooku
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, jsonLd })}
+${renderDocumentHead({ ads: false, title, description, canonical, jsonLd })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'eco')}

@@ -13,6 +13,7 @@ const {
 const { openingMarkSvg } = require('./openingMark');
 const { renderLineDiagram } = require('./lineDiagram');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
+const { MATCHUPS, matchupFile } = require('./matchups');
 const { breadcrumbJsonLd, itemListJsonLd, datasetJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml, longDate } = require('./site');
 const { BANDS, FIRST_MOVES, rankedRows, bestOpenings, sanText, withThe } = require('./winRates');
@@ -203,10 +204,13 @@ ${renderDocumentHead({
       </table>
     </section>
     <p class="footnote"><span id="rank-note">${footnoteHtml(winRates, ALL)}</span> Counted on ${longDate(dataDate)}.</p>
-    <div class="action-row"><a class="action-link action-link--primary" href="chess-opening-tier-list.html">See it as a tier list</a><a class="action-link" href="drill.html">Practice one</a><a class="action-link" href="chess-opening-trap-quiz.html">Would you fall for these traps?</a><a class="action-link" href="compare-openings.html">Compare two</a></div>
+    <div class="action-row"><a class="action-link action-link--primary" href="chess-opening-tier-list.html">See it as a tier list</a><a class="action-link" href="drill.html">Practice one</a><a class="action-link" href="chess-opening-trap-quiz.html">Would you fall for these traps?</a></div>
 ${questions.map(([q, a]) => `
     <h2>${q}</h2>
     <p>${a}</p>`).join('\n').replace(/<p><\/p>/g, '')}
+
+    <h2>Can&rsquo;t pick between two?</h2>
+    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="compare-openings.html">Any other two</a></li></ul>
 
     <h2>Use the numbers</h2>
     <p>The whole table is free to <a href="/${CSV_FILE}" download>download as a CSV</a>, for anything you like. A link back would be nice.</p>${ecoHtml}

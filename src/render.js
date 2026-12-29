@@ -525,6 +525,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   }
 
   * { box-sizing: border-box; }
+  img { max-width: 100%; height: auto; }
 
   .sr-only {
     position: absolute;
@@ -1929,6 +1930,12 @@ const THEME_TOGGLE_SCRIPT = `<script>
 })();
 </script>`;
 
+// Ads load only where there's something to read. A page made for tapping a
+// board (`ads: false`) invites taps an ad could get by accident, and Google
+// doesn't allow ads on error and contact pages.
+const ADS_SCRIPT = `
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9767914878112531" crossorigin="anonymous"></script>`;
+
 /**
  * @param {string|{title:string, description?:string, canonical?:string,
  *   ogType?:'website'|'article', jsonLd?:string, noindex?:boolean,
@@ -1953,7 +1960,7 @@ const THEME_TOGGLE_SCRIPT = `<script>
  */
 function renderDocumentHead(arg) {
   const opts = typeof arg === 'string' ? { title: arg } : (arg || {});
-  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage, firstScript } = opts;
+  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage, firstScript, ads = !noindex } = opts;
 
   const metaDescription = description
     ? `\n  <meta name="description" content="${escapeHtml(description)}">`
@@ -1994,8 +2001,7 @@ function renderDocumentHead(arg) {
   ${firstScript ? `<script>${firstScript}</script>\n  ` : ''}${THEME_PREPAINT_SCRIPT}
   <link rel="stylesheet" href="/${SITE_CSS_FILE}">${extraStyleBlock}${jsonLdBlock}
   <script data-goatcounter="https://dylangerrrr.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-  <script src="/visit.js" defer></script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9767914878112531" crossorigin="anonymous"></script>
+  <script src="/visit.js" defer></script>${ads ? ADS_SCRIPT : ''}
 </head>`;
 }
 

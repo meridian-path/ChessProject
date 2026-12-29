@@ -70,7 +70,7 @@ function renderRepertoireExplorerPage({ combos, defaultBand, defaultColor, bandP
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical })}
+${renderDocumentHead({ ads: false, title, description, canonical })}
 <body>
 <div class="page page--wide">
   ${renderHeader(nav, 'repertoire')}

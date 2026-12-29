@@ -242,6 +242,7 @@ function renderTrapQuizPage({ traps, nav, legalLinks, dataDate }) {
   return `<!DOCTYPE html>
 <html lang="en">
 ${renderDocumentHead({
+    ads: false,
     title: 'Chess Opening Trap Quiz: Would You Fall for It?',
     description: `${data.length} real opening traps, and it’s your move. See which ones catch you, and how many players at your rating fall for the same thing.`,
     canonical: absoluteUrl(TRAP_QUIZ_FILE),

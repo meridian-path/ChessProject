@@ -39,7 +39,7 @@ function renderPrivacyPage({ nav, legalLinks }) {
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical })}
+${renderDocumentHead({ title, description, canonical, ads: false })}
 <body>
 <div class="page">
   ${renderHeader(nav, null, { sheet: 'canary' })}
@@ -73,7 +73,7 @@ ${renderDocumentHead({ title, description, canonical })}
       <li>the positions you&rsquo;ve practiced and when to see them again</li>
       <li>your answers, scores and streak in the daily five, and your best score in the trap quiz</li>
       <li>the repertoires you build and your own tier list</li>
-      <li>your last opening report</li>
+      <li>your last opening report, with your username and the moves of the games it counted</li>
       <li>the rating and color you last picked, light or dark mode, and the date of your first visit</li>
     </ul>
     <p>None of that is a cookie, and none of it is sent to me. Clearing your browser data deletes it. Safari may delete it by itself if you don&rsquo;t come back for a week or so, so export a repertoire you want to keep.</p>
@@ -168,7 +168,7 @@ function renderContactPage({ nav, legalLinks }) {
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical })}
+${renderDocumentHead({ title, description, canonical, ads: false })}
 <body>
 <div class="page">
   ${renderHeader(nav, null, { sheet: 'canary' })}

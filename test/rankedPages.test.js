@@ -152,7 +152,7 @@ test('head-to-heads compare two different openings for the same color, once each
 test('a head-to-head page only names a better opening when the gap is bigger than chance', () => {
   const file = 'caro-kann-vs-french-defense.html';
   const clear = pages().page(file);
-  assert.match(clear, /<h1[^>]*>Caro-Kann or French\?<\/h1>/);
+  assert.match(clear, /<h1[^>]*>Caro-Kann vs French <span/);
   assert.doesNotMatch(clear, /and so is every other rating/);
   const level = pages(sampleEntries({ 'caro-kann-defense': [49.5, 1500], 'french-defense': [49.9, 1500] })).page(file);
   assert.match(level, /and so is every other rating/);

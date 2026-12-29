@@ -175,6 +175,11 @@ jobs:
         env:
           LICHESS_API_TOKEN: ${{ secrets.LICHESS_API_TOKEN }}
 
+      # Gives each page in the sitemap the day its own words last changed, by
+      # comparing this build with page-dates.json on the live site.
+      - name: Date the pages
+        run: node scripts/pageDates.js dist
+
       - name: Check internal links
         run: node scripts/checkLinks.js dist
 

@@ -21,7 +21,7 @@ const BUILD_DATE = new Date().toISOString().slice(0, 10);
 // hand with such a change. Search engines stop trusting a "last changed" date
 // that moves on every build, so sitemap.xml and the guides use this one and the
 // day the games were counted, whichever is later.
-const CONTENT_REVISED = '2026-12-22';
+const CONTENT_REVISED = '2026-12-29';
 
 /** @param {string|null} dataDate ISO day the games were counted */
 function lastChanged(dataDate) {

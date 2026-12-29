@@ -11,6 +11,7 @@ const { MATCHUPS, matchupFile } = require('./matchups');
 const { socialImageUrl } = require('./socialImages');
 
 const MATCHUP_CSS = `
+.title-note { display: block; margin-top: var(--space-2); font: var(--weight-bold) condensed 1.5rem/1.1 var(--font-display); letter-spacing: 0; }
 .duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 4rem); margin-top: var(--space-6); }
 .duel h2 { margin: 0 0 var(--space-3); font: var(--type-section-lead); }
 .duel p { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
@@ -113,7 +114,7 @@ ${renderDocumentHead({ title, description, canonical: absoluteUrl(file), ogType:
   <main id="main-content">
     <section class="sheet sheet--${sheet}">
       ${renderBreadcrumb(crumbs)}
-      <h1 class="page-title">${escapeHtml(shortA)} or ${escapeHtml(shortB)}?</h1>
+      <h1 class="page-title">${escapeHtml(shortA)} vs ${escapeHtml(shortB)} <span class="title-note">which one scores better?</span></h1>
       <p class="subtitle">${escapeHtml(answerText(a, b, matchup.short, bands))}</p>
       <div class="duel">
         ${half(a)}

@@ -13,6 +13,7 @@ const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, render
 const { START_BOARD, applyUciMoves } = require('./chessPosition');
 const { diagramPieces, diagramLines, renderLineDiagram } = require('./lineDiagram');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
+const { MATCHUPS, matchupFile } = require('./matchups');
 const { breadcrumbJsonLd, itemListJsonLd } = require('./structuredData');
 const { absoluteUrl, dataSourceHtml } = require('./site');
 const { BANDS, PRIOR_GAMES, TIERS, tierList, bestOpenings, tierFor, sanText, withThe } = require('./winRates');
@@ -300,6 +301,8 @@ ${renderDocumentHead({
     <p>An opening with few games can look great by luck, so small samples get pulled toward the average first. With ${PRIOR_GAMES.toLocaleString('en-US')} games an opening keeps half of its own result, and with 9,000 it keeps nine tenths. Anything under 1,000 games at a rating isn&rsquo;t ranked there.</p>
     <p>Take the rare ones near the top with a grain of salt. They often score well because the opponent has never seen them before, and that wears off at higher ratings. There&rsquo;s more about the counting on the <a href="methodology.html">methodology page</a>.</p>
     <p>The videos belong to the people who made them. Nobody paid for a spot, and they don&rsquo;t affect the tiers.</p>
+    <h2>Two you can&rsquo;t choose between</h2>
+    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="aggressive-vs-positional-openings.html">Aggressive or quiet openings?</a></li></ul>
     <div class="action-row"><a class="action-link action-link--primary" href="${TIER_MAKER_FILE}">Make your own tier list</a><a class="action-link" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}
