@@ -739,7 +739,7 @@ ${renderDocumentHead({ title, description: meta.description, canonical, ogType: 
 // The guides hub's two reading lists. A guide in neither still shows up, at
 // the end of the second.
 const CHOOSING_GUIDES = [
-  'best-chess-openings-for-beginners', 'sicilian-vs-french-vs-caro-kann', 'aggressive-vs-positional-openings',
+  'best-chess-openings-for-beginners', 'opening-strategy-by-time-control', 'chess-gambit-tier-list', 'sicilian-vs-french-vs-caro-kann', 'aggressive-vs-positional-openings',
   'how-to-beat-the-london-system', 'scandinavian-defense-at-club-level', 'how-many-chess-openings-should-you-learn',
 ];
 

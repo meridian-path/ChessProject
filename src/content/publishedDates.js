@@ -14,7 +14,6 @@ const PUBLISHED = {
   'how-to-build-your-opening-repertoire': '2026-08-15',
   'most-common-opening-mistakes-1600-1800': '2026-08-11',
   'opening-principles-by-win-rate': '2026-08-15',
-  'opening-strategy-by-time-control': '2026-08-22',
   'rapid-chess-opening-prep': '2026-08-23',
   'scandinavian-defense-at-club-level': '2026-08-11',
   'should-you-study-openings-under-1500': '2026-08-11',

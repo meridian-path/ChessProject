@@ -7,7 +7,7 @@ const { sideName } = require('../render');
  * Editorial guide answering "which opening fits my playing style?" -- the
  * aggressive/tactical vs. solid/positional framing players already use to
  * pick a repertoire. Two kinds of claim are kept strictly separate, same
- * discipline as opening-strategy-by-time-control.js: the STYLE label on
+ * discipline as the other guides here: the STYLE label on
  * each tracked opening is conventional chess reputation (stated as such,
  * cited nowhere on this site as a measurement), while the draw-rate
  * numbers are 100% real, computed from ctx.entries the same as every

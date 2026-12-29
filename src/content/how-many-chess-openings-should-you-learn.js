@@ -11,10 +11,7 @@
  * existing opening as rating rises (not the starting breadth question);
  * should-you-study-openings-under-1500.js covers whether opening study is
  * worth the TIME at all (not how many openings to split that time across).
- * None of the three answers "how many" as its own question -- same "one
- * broad guide touches it lightly, a dedicated guide goes deep" pattern
- * already established by opening-strategy-by-time-control.js vs.
- * rapid-chess-opening-prep.js (see that file's own header comment).
+ * None of the three answers "how many" as its own question.
  *
  * Query-demand evidence (cited by real URL, not just "multiple sites"):
  * chess.com/blog/paulchuxin/crafting-your-ultimate-

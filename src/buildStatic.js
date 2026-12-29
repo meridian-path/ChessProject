@@ -442,6 +442,8 @@ const PAGE_SCRIPTS = {
   'traps.js': 'traps.client.js',
   'trap-quiz.js': 'trapQuiz.client.js',
   'keep.js': 'keep.client.js',
+  'speeds.js': 'speeds.client.js',
+  'gambits.js': 'gambits.client.js',
 };
 
 function buildPageScript(entry) {
