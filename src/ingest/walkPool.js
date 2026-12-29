@@ -2,11 +2,12 @@
 
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
-const { createWalker } = require('./fastWalk');
+const { createJobs } = require('./walkWorker');
 
 /**
- * Walks batches of games on several cores. Nothing starts until the first
- * batch arrives, and `size: 0` does the work right here instead.
+ * Walks batches of games, and later counts the files of visits, on several
+ * cores. Nothing starts until the first job arrives, and `size: 0` does the
+ * work right here instead.
  */
 class WalkPool {
   constructor({ size, maxPlies }) {
@@ -27,10 +28,10 @@ class WalkPool {
   _start() {
     this.workers = Array.from({ length: this.size }, () => {
       const worker = new Worker(path.join(__dirname, 'walkWorker.js'), { workerData: { maxPlies: this.maxPlies } });
-      worker.on('message', ({ id, walked }) => {
+      worker.on('message', ({ id, result }) => {
         const job = this.waiting.get(id);
         this.waiting.delete(id);
-        if (job) job.resolve(walked);
+        if (job) job.resolve(result);
       });
       worker.on('error', (err) => this._fail(err));
       worker.on('exit', (code) => { if (code !== 0 && !this.closed) this._fail(new Error(`a counting worker stopped with code ${code}`)); });
@@ -38,21 +39,26 @@ class WalkPool {
     });
   }
 
-  /** @param {string[][]} games each game's moves. @returns {Promise<string[][]>} */
-  walk(games) {
-    if (this.failure) return Promise.reject(this.failure);
+  async _run(job, input) {
+    if (this.failure) throw this.failure;
     if (this.size === 0) {
-      this.local = this.local || createWalker({ maxPlies: this.maxPlies });
-      return Promise.resolve(games.map(this.local));
+      this.local = this.local || createJobs({ maxPlies: this.maxPlies });
+      return this.local[job](input);
     }
     if (!this.workers) this._start();
     const id = this.nextId;
     this.nextId += 1;
     return new Promise((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
-      this.workers[id % this.size].postMessage({ id, games });
+      this.workers[id % this.size].postMessage({ id, job, input });
     });
   }
+
+  /** @returns {Promise<object>} visitsOfBatch()'s result. */
+  walk(batch) { return this._run('walk', batch); }
+
+  /** @returns {Promise<object>} countVisits()'s result. */
+  count(args) { return this._run('count', args); }
 
   async close() {
     this.closed = true;

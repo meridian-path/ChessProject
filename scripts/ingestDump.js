@@ -2,40 +2,24 @@
 'use strict';
 
 /**
- * CLI entry point for the bounded-prefix streaming ingest pipeline that
- * turns a Lichess database dump prefix into this site's own position/move
- * aggregate dataset.
+ * CLI entry point for the streaming ingest pipeline that turns part of a
+ * Lichess database dump into this site's own position/move aggregate dataset.
  *
  *   node scripts/ingestDump.js --source test/fixtures/ingest/sample.pgn
- *   node scripts/ingestDump.js --month 2026-07 --games 2000000
+ *   node scripts/ingestDump.js --month 2026-11 --games 10000000 --slices 100 --min-games 250
  *
- * MEMORY MODEL, DISCLOSED (2026-08-15 OOM incident): this script's PGN
- * reading (src/ingest/pgnStream.js) and per-game position walk
- * (src/ingest/positionWalk.js) are genuinely bounded -- one game at a time,
- * discarded immediately. What is NOT bounded is src/ingest/aggregate.js's
- * AggregateBuilder: it holds every distinct position/move it has ever seen
- * in memory for the entire run (by design -- family-shard assignment is a
- * plurality vote over the whole run, so it can't be decided early and
- * flushed). A real 2026-07 full-scale run (games=8000000) hit Node's
- * default ~4GB old-space ceiling and crashed with a FATAL ERROR OOM after
- * ~19 minutes of scanning, well short of 8,000,000 games, while a same-month
- * 500,000-game smoke test had completed cleanly. Two changes landed together
- * to address this, neither of which is a claim that memory use is now
- * bounded -- it still is not, it is just no longer silently uninstrumented:
- *   1. AggregateBuilder no longer retains a dead, unused EPD string per
- *      distinct position (see src/ingest/aggregate.js's header comment).
- *   2. This script now logs gamesScanned + process.memoryUsage() every
- *      DEFAULT_PROGRESS_EVERY games (see below), and .github/workflows/
- *      ingest-dump.yml now sets NODE_OPTIONS=--max-old-space-size dynamically
- *      from the runner's own actual free memory instead of relying on
- *      Node's conservative default. A genuine incremental-flush redesign of
- *      AggregateBuilder (so memory stays roughly constant regardless of
- *      games scanned) is the real fix if a future run still OOMs even with
- *      more heap -- deliberately out of scope here: a heap-ceiling increase
- *      plus a reduced, empirically-justified games budget is a smaller,
- *      lower-risk change to verify before trusting another multi-hour run,
- *      and buys time to design the incremental-flush version properly
- *      rather than rushing it.
+ * HOW IT COUNTS: games are read and sorted into band and speed here, and the
+ * workers (src/ingest/walkPool.js) replay their moves. What every game does in
+ * every position goes to 64 files in a work folder (src/ingest/visits.js).
+ * Once all games are read the workers count those files one at a time and
+ * keep the positions that make the cut (src/ingest/countVisits.js). So memory
+ * does not grow with the number of games, only the work folder does: about
+ * 400 bytes per game, checked before anything is downloaded. Nothing is
+ * estimated or left out on the way.
+ *
+ * WHICH GAMES: by default the first --games of the month, which is less than
+ * a day of play. --slices N takes them from N places spread over the month
+ * instead, for the same download (src/ingest/dumpSlices.js).
  *
  * IMPORTANT -- this script CAN reach the network (a `--source` that is an
  * http(s) URL, or a bare `--month` which builds the real
@@ -55,10 +39,11 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
 const { iterateGames } = require('../src/ingest/pgnStream');
+const { iterateSlices, localFile, remoteFile } = require('../src/ingest/dumpSlices');
 const { classifyGame, resultLetter } = require('../src/ingest/gameFilter');
-const { toNodes } = require('../src/ingest/fastWalk');
 const { WalkPool } = require('../src/ingest/walkPool');
-const { AggregateBuilder } = require('../src/ingest/aggregate');
+const { VisitFiles, VISIT_BYTES, MAX_PLIES, gameWords } = require('../src/ingest/visits');
+const { assembleShards } = require('../src/ingest/aggregate');
 const { writeShards } = require('../src/ingest/writeShards');
 const { buildEcoCodeToFamilySlug, familySlugForGame } = require('../src/ingest/familyLookup');
 const { buildEcoDataset } = require('../src/ecoData');
@@ -70,24 +55,18 @@ const DEFAULT_MIN_GAMES = 50;
 const USER_AGENT = 'repertoire-builder-ingest/1 (+https://repertoire-builder.com/contact.html)';
 const RETRY_DELAY_MS = 60_000;
 const MAX_RETRIES = 2;
-// Added 2026-08-15 with the OOM fix (see this file's header comment and
-// src/ingest/aggregate.js's header comment): the run that OOM'd printed
-// nothing between "observed header set" and the fatal crash, so there was
-// no way to tell how many games -- or how much heap -- had been consumed
-// before it died. Every DEFAULT_PROGRESS_EVERY games, run() now logs
-// gamesScanned/gamesUsed plus process.memoryUsage(), so a future run (OOM
-// or not) leaves a real trail instead of a silent jump from "started" to
-// "crashed".
+// How often run() says where it is, in games: a run that dies should leave a
+// trail of how far it came and how much memory it used.
 const DEFAULT_PROGRESS_EVERY = 250_000;
-// Replaying the moves is four fifths of the work, so it is spread over the
-// machine's cores, one of them left for reading and counting.
+// Replaying the moves and counting the visits is spread over the
+// machine's cores, one of them left for reading and sorting the games.
 const DEFAULT_WORKERS = Math.max(0, Math.min(8, os.availableParallelism() - 1));
 const GAMES_PER_BATCH = 1000;
 
 function parseArgs(argv) {
   const args = {
     out: DEFAULT_OUT_DIR, maxPlies: DEFAULT_MAX_PLIES, minGames: DEFAULT_MIN_GAMES, games: Infinity,
-    progressEvery: DEFAULT_PROGRESS_EVERY, workers: DEFAULT_WORKERS,
+    progressEvery: DEFAULT_PROGRESS_EVERY, workers: DEFAULT_WORKERS, slices: 1, workDir: os.tmpdir(),
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -101,17 +80,32 @@ function parseArgs(argv) {
       case '--min-games': args.minGames = Number(next()); break;
       case '--progress-every': args.progressEvery = Number(next()); break;
       case '--workers': args.workers = Number(next()); break;
+      case '--slices': args.slices = Number(next()); break;
+      case '--work-dir': args.workDir = path.resolve(next()); break;
       default:
         throw new Error(`ingestDump: unrecognized argument "${arg}"`);
     }
   }
+  if (!Number.isInteger(args.slices) || args.slices < 1) throw new Error('ingestDump: --slices must be a whole number, 1 or more');
+  if (!(args.games > 0)) throw new Error('ingestDump: --games must be a number above 0');
+  if (!(args.minGames > 0)) throw new Error('ingestDump: --min-games must be a number above 0'); // NaN would keep nothing
+  if (args.slices > 1 && !Number.isFinite(args.games)) throw new Error('ingestDump: --slices needs --games, to know how much to take from each');
+  if (!Number.isInteger(args.maxPlies) || args.maxPlies < 0 || args.maxPlies > MAX_PLIES) throw new Error(`ingestDump: --max-plies must be from 0 to ${MAX_PLIES}`);
   return args;
 }
 
-function formatMemoryUsage() {
-  const m = process.memoryUsage();
-  const mb = (n) => `${(n / (1024 * 1024)).toFixed(0)}MB`;
-  return `rss=${mb(m.rss)} heapUsed=${mb(m.heapUsed)} heapTotal=${mb(m.heapTotal)} external=${mb(m.external)}`;
+/** The most memory this process has used so far, workers included. */
+function peakMemoryMB() {
+  return Math.round(process.resourceUsage().maxRSS / 1024);
+}
+
+/** Stops a count that would fill the disk before it starts downloading. */
+function checkRoomForVisits({ workDir, games, maxPlies }) {
+  if (!Number.isFinite(games)) return;
+  const needed = games * (maxPlies + 1) * VISIT_BYTES;
+  const { bavail, bsize } = fs.statfsSync(workDir);
+  const gb = (n) => `${(n / 1e9).toFixed(1)} GB`;
+  if (needed > bavail * bsize) throw new Error(`ingestDump: ${games} games need up to ${gb(needed)} in ${workDir}, which has ${gb(bavail * bsize)} free. Take fewer games or another --work-dir.`);
 }
 
 function dumpUrlForMonth(month) {
@@ -190,6 +184,18 @@ function stopPipeline(child) {
   child.kill();
 }
 
+/** The games to count, and how to stop the transfer for good. */
+function openGames(args) {
+  if (args.slices > 1) {
+    const from = args.source || dumpUrlForMonth(args.month);
+    const file = /^https?:\/\//i.test(from) ? remoteFile(from, { userAgent: USER_AGENT }) : localFile(from);
+    // Leaving the loop over the games is what ends a slice's transfer.
+    return { games: iterateSlices(file, args), destroy: () => {} };
+  }
+  const { stream, destroy } = openSource(args);
+  return { games: iterateGames(stream, { maxPlies: args.maxPlies }), destroy };
+}
+
 function utcDateHeaderToIso(value) {
   // "2026.07.04" -> "2026-07-04". Tolerant of a missing/malformed value
   // (the real dump's header format has not been verified against a live
@@ -203,53 +209,61 @@ function utcDateHeaderToIso(value) {
 
 async function run(argv) {
   const args = parseArgs(argv);
+  checkRoomForVisits(args);
+  const visitDir = fs.mkdtempSync(path.join(args.workDir, 'ingest-visits-'));
+  const pool = new WalkPool({ size: args.workers, maxPlies: args.maxPlies });
+  try {
+    return await countInto({ args, pool, visitDir });
+  } finally {
+    await pool.close();
+    fs.rmSync(visitDir, { recursive: true, force: true });
+  }
+}
 
-  const { stream: source, destroy } = openSource(args);
+async function countInto({ args, pool, visitDir }) {
+  const { games: source, destroy } = openGames(args);
 
   const ecoDataset = buildEcoDataset();
   const ecoCodeToFamilySlug = buildEcoCodeToFamilySlug({ dataDir: undefined, readFileImpl: undefined });
   const familyDisplayNames = new Map(buildFamilyIndex(ecoDataset.lines).map((f) => [f.slug, f.family]));
 
-  const builder = new AggregateBuilder();
-  const pool = new WalkPool({ size: args.workers, maxPlies: args.maxPlies });
+  const visits = new VisitFiles(visitDir);
+  const pathIndex = new Map();
+  const cells = new Map(); // band -> its pools, both in the order they first came up
+  const familySlugs = [null]; // a family's number is its place here
+  const familyIds = new Map([[null, 0]]);
   const inFlight = [];
-  let batch = [];
+  let batch = { firstGame: 0, moves: [], facts: [] };
 
-  // Batches are counted in the order they were read, whichever core finishes
+  // Batches are stored in the order they were read, whichever core finishes
   // first, so the output does not depend on how many workers there are.
-  async function countOldestBatch() {
-    const { games, walked } = inFlight.shift();
-    (await walked).forEach((flat, i) => {
-      builder.addGame({ ...games[i].facts, nodes: toNodes(flat) });
-    });
+  async function storeOldestBatch() {
+    const walked = await inFlight.shift();
+    visits.add(walked);
+    for (const [line, posKey] of walked.paths) if (!pathIndex.has(line)) pathIndex.set(line, posKey);
   }
   function sendBatch() {
-    if (batch.length === 0) return;
-    const games = batch;
-    batch = [];
-    const walked = pool.walk(games.map((g) => g.moves));
-    walked.catch(() => {}); // reported when the batch is counted
-    inFlight.push({ games, walked });
+    if (batch.moves.length === 0) return;
+    const walked = pool.walk({ ...batch, facts: Uint32Array.from(batch.facts) });
+    walked.catch(() => {}); // reported when the batch is stored
+    inFlight.push(walked);
+    batch = { firstGame: batch.firstGame + batch.moves.length, moves: [], facts: [] };
   }
 
   let gamesScanned = 0;
   let gamesUsed = 0;
   const gamesExcluded = Object.create(null);
   let speedClassificationDisagreements = 0;
-  let observedHeaderKeys = null;
-  let minDate = null;
-  let maxDate = null;
-  let peakHeapUsedBytes = 0;
+  const daysSeen = new Set();
 
-  for await (const game of iterateGames(source, { maxPlies: args.maxPlies })) {
+  for await (const game of source) {
     if (gamesScanned === 0) {
-      observedHeaderKeys = Object.keys(game.headers);
       // Print the observed header set the FIRST time this ever runs
       // against a new source, so a header-set mismatch against what
       // src/ingest/gameFilter.js assumes is visible immediately rather
       // than silently mis-parsed.
       // eslint-disable-next-line no-console
-      console.log(`ingestDump: observed header set (first game): ${observedHeaderKeys.join(', ')}`);
+      console.log(`ingestDump: observed header set (first game): ${Object.keys(game.headers).join(', ')}`);
     }
     gamesScanned += 1;
 
@@ -261,38 +275,40 @@ async function run(argv) {
       if (classification.speedDisagreement) speedClassificationDisagreements += 1;
 
       const iso = utcDateHeaderToIso(game.headers.UTCDate);
-      if (iso) {
-        if (!minDate || iso < minDate) minDate = iso;
-        if (!maxDate || iso > maxDate) maxDate = iso;
-      }
+      if (iso) daysSeen.add(iso);
+
+      const { band, pool: speed } = classification;
+      if (!cells.has(band)) cells.set(band, new Set());
+      cells.get(band).add(speed);
 
       const familySlug = familySlugForGame({
         ecoCodeToFamilySlug,
         ecoHeader: game.headers.ECO,
         openingHeader: game.headers.Opening,
       });
-      batch.push({
-        moves: game.movetextPrefix,
-        facts: {
-          band: classification.band,
-          pool: classification.pool,
-          balanced: classification.balanced,
-          avgElo: classification.avgElo,
-          resultLetter: resultLetter(game.headers.Result),
-          familySlug,
-        },
-      });
-      if (batch.length >= GAMES_PER_BATCH) {
+      if (!familyIds.has(familySlug)) {
+        familyIds.set(familySlug, familySlugs.length);
+        familySlugs.push(familySlug);
+      }
+
+      batch.moves.push(game.movetextPrefix.join(' '));
+      batch.facts.push(...gameWords({
+        band,
+        pool: speed,
+        resultLetter: resultLetter(game.headers.Result),
+        balanced: classification.balanced,
+        familyId: familyIds.get(familySlug),
+        avgElo: classification.avgElo,
+      }));
+      if (batch.moves.length >= GAMES_PER_BATCH) {
         sendBatch();
-        if (inFlight.length > args.workers * 2) await countOldestBatch();
+        if (inFlight.length > args.workers * 2) await storeOldestBatch();
       }
     }
 
     if (args.progressEvery > 0 && gamesScanned % args.progressEvery === 0) {
-      const heapUsed = process.memoryUsage().heapUsed;
-      if (heapUsed > peakHeapUsedBytes) peakHeapUsedBytes = heapUsed;
       // eslint-disable-next-line no-console
-      console.log(`ingestDump: progress gamesScanned=${gamesScanned} gamesUsed=${gamesUsed} ${formatMemoryUsage()}`);
+      console.log(`ingestDump: progress gamesScanned=${gamesScanned} gamesUsed=${gamesUsed} days=${daysSeen.size} peakMemory=${peakMemoryMB()}MB seconds=${Math.round(process.uptime())}`);
     }
 
     if (gamesScanned >= args.games) {
@@ -301,20 +317,29 @@ async function run(argv) {
     }
   }
   sendBatch();
-  while (inFlight.length > 0) await countOldestBatch();
-  await pool.close();
-  {
-    const heapUsed = process.memoryUsage().heapUsed;
-    if (heapUsed > peakHeapUsedBytes) peakHeapUsedBytes = heapUsed;
-  }
+  while (inFlight.length > 0) await storeOldestBatch();
+  const files = visits.close();
+  // eslint-disable-next-line no-console
+  console.log(`ingestDump: all games read, ${(visits.bytes / 1e9).toFixed(2)} GB of visits to count, seconds=${Math.round(process.uptime())}`);
 
-  const finalized = builder.finalize({ minGames: args.minGames });
+  const counted = await Promise.all(files.map((file) => pool.count({ file, minGames: args.minGames, familySlugs })));
+  const filteredCount = counted.reduce((sum, part) => sum + part.filteredCount, 0);
+  const finalized = assembleShards({
+    kept: counted.flatMap((part) => part.kept),
+    cells: [...cells].flatMap(([band, speeds]) => [...speeds].map((speed) => ({ band, pool: speed }))),
+    pathIndex,
+  });
 
+  const days = [...daysSeen].sort();
   const manifestFields = {
     pipelineVersion: 1,
     dumpMonths: args.month ? [args.month] : [],
     retrievedAt: new Date().toISOString(),
-    observedGameDateRange: [minDate, maxDate],
+    observedGameDateRange: [days[0] || null, days[days.length - 1] || null],
+    // A sample in slices has days from the first to the last of the month, but
+    // the range alone cannot tell it from one that ran on past midnight.
+    observedDays: days.length,
+    slices: args.slices,
     gamesScanned,
     gamesUsed,
     gamesExcluded,
@@ -324,13 +349,10 @@ async function run(argv) {
     bands: ['u1200', '1200-1400', '1400-1600', '1600-1800', '1800-2000', '2000+'],
     pools: ['bullet', 'blitz', 'rapid_classical'],
     balancedEloWindow: 50,
-    // Added with the 2026-08-15 OOM fix -- the highest process.memoryUsage()
-    // .heapUsed observed at any progress checkpoint (see DEFAULT_PROGRESS_EVERY
-    // above) during this run, in MB. Informational only (nothing downstream
-    // reads it), kept on the manifest so a run's actual peak memory is on
-    // permanent record next to its gamesScanned/games budget, not just in a
-    // GitHub Actions log that eventually ages out.
-    peakHeapUsedMB: Math.round(peakHeapUsedBytes / (1024 * 1024)),
+    // The whole process at its largest. Nothing downstream reads it; it is
+    // here so a run's memory stays on record next to its number of games when
+    // the GitHub Actions log is gone.
+    peakMemoryMB: peakMemoryMB(),
   };
 
   const { manifest, shardFiles } = writeShards({
@@ -341,16 +363,16 @@ async function run(argv) {
   });
 
   // eslint-disable-next-line no-console
-  console.log(`ingestDump: gamesScanned=${gamesScanned} gamesUsed=${gamesUsed} positions=${finalized.positionCount} filteredBelowMinGames=${finalized.filteredCount}`);
+  console.log(`ingestDump: gamesScanned=${gamesScanned} gamesUsed=${gamesUsed} positions=${finalized.positionCount} filteredBelowMinGames=${filteredCount}`);
   // eslint-disable-next-line no-console
-  console.log(`ingestDump: peak heapUsed during scan = ${manifestFields.peakHeapUsedMB}MB (final: ${formatMemoryUsage()})`);
+  console.log(`ingestDump: peak memory ${peakMemoryMB()}MB, seconds=${Math.round(process.uptime())}`);
   for (const shard of shardFiles) {
     // eslint-disable-next-line no-console
     console.log(`ingestDump: shard ${shard.file} -- ${shard.bytes} bytes, ${shard.positions} positions`);
   }
-  if (minDate && maxDate) {
+  if (days.length > 0) {
     // eslint-disable-next-line no-console
-    console.log(`ingestDump: observed game date range ${minDate} .. ${maxDate}`);
+    console.log(`ingestDump: observed game date range ${days[0]} .. ${days[days.length - 1]}, ${days.length} day(s) with games`);
   }
 
   return { manifest, shardFiles, gamesScanned, gamesUsed };

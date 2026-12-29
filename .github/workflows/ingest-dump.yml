@@ -13,10 +13,20 @@ on:
         required: true
         type: string
       games:
-        description: 'Game budget for this run -- the connection is destroyed the moment this many games have been scanned. Use 500000 for the first run against any never-before-ingested month (a cheap smoke test of the real header format and throughput). A 2026-08-15 games=8000000 run OOM''d (aggregate memory use is NOT bounded by games scanned -- see scripts/ingestDump.js''s header comment); until a real fix for that lands, step up gradually from a verified-good run rather than jumping straight to a large number, and watch the run''s own progress/heap log lines.'
+        description: 'How many games to count. The download stops once they have been read: about 325 bytes each plus a few MB per slice, so 500000 is about 200 MB and 10000000 about 3.7 GB. Use 500000 for the first run against any never-before-ingested month (a cheap smoke test of the real header format and throughput). The work folder needs 0.4 GB per million.'
         required: true
         type: string
         default: '500000'
+      slices:
+        description: 'Take the games from this many places spread over the whole month, one request each. 7 for a smoke test, 100 for 10 million games. 1 reads from the first day on, which is under a day of play for anything below 3 million games. Avoid 10, 15 and 30: in a month of 30 days all their slices start near midnight.'
+        required: true
+        type: string
+        default: '7'
+      min_games:
+        description: 'Leave out positions with fewer games than this in their rating band and speed. It sets the size of the data, so raise it with games: 25 per million keeps the 12 MB of today, 10 per million gives about 31 MB. A single file over 5 MB fails the run after the counting.'
+        required: true
+        type: string
+        default: '50'
       smoke_test:
         description: 'Smoke test (default true): tags the release "-smoke" and does NOT commit manifest.json back to master, so the live site keeps its current data source. Set to false only for a full-scale run that should become the site''s live data source, and only after a prior smoke-test run for the same month has been verified good.'
         required: true
@@ -35,7 +45,8 @@ permissions:
 
 # Never run two ingests at once -- both hit the same upstream file, and
 # Non-Negotiable 3 (bandwidth courtesy) already requires exactly one
-# sequential GET per run.
+# connection at a time. With slices a run makes one request per slice, one
+# after the other, and hangs up as soon as it has that slice's games.
 concurrency:
   group: ingest-dump
   cancel-in-progress: false
@@ -53,7 +64,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       # Fails in 5 seconds, not 40 minutes into a download, if the runner
@@ -65,34 +76,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      # Added after the 2026-08-15 OOM (see scripts/ingestDump.js's header
-      # comment): Node's own default old-space ceiling is conservative
-      # (observed ~4128MB on this runner regardless of actual free memory),
-      # not a real reflection of what's available. Rather than hardcode a
-      # number that silently goes stale if GitHub changes the standard
-      # runner's spec, size the heap from what this run's own runner
-      # actually reports at the time -- 80% of total, leaving headroom for
-      # the OS plus the curl/zstd/git/tar subprocesses this workflow also
-      # runs, which don't count against Node's own heap flag but do share
-      # the same physical memory.
-      # NOTE (2026-08-15, second attempt): the first version of this step set
-      # NODE_OPTIONS via `$GITHUB_ENV`, which GitHub Actions silently refuses
-      # for a short list of security-sensitive variable names (NODE_OPTIONS
-      # among them -- ##[error]Can't store NODE_OPTIONS output parameter
-      # using '$GITHUB_ENV' command., confirmed against a real run). That
-      # meant the "raised ceiling" was never actually applied and the next
-      # step OOM'd again on Node's untouched ~4128MB default. Fixed by
-      # computing the value as a step OUTPUT (`$GITHUB_OUTPUT`, which has no
-      # such restriction) and passing it directly on node's own command
-      # line as a V8 flag in the next step, never through the environment.
-      - name: Configure Node heap ceiling from this runner's actual memory
-        id: heap
-        run: |
-          TOTAL_MB=$(free -m | awk '/^Mem:/{print $2}')
-          HEAP_MB=$(( TOTAL_MB * 80 / 100 ))
-          echo "heap_mb=${HEAP_MB}" >> "$GITHUB_OUTPUT"
-          echo "runner total memory: ${TOTAL_MB}MB -> Node old-space ceiling: ${HEAP_MB}MB" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # ROOT-CAUSE NOTE (2026-08-16, root-caused after 4 consecutive failed
       # runs): two of those four failures (2026-08-15 08:50 UTC and 10:50
@@ -112,12 +95,16 @@ jobs:
       # misleading failure shows up two steps later. `set -o pipefail`
       # makes the pipeline's exit status the worst of its parts, so a node
       # crash now fails this step immediately and visibly.
-      - name: Ingest dump prefix
+      - name: Ingest games
         run: |
           set -euo pipefail
-          node --max-old-space-size="${{ steps.heap.outputs.heap_mb }}" scripts/ingestDump.js \
+          df -h "$RUNNER_TEMP"
+          node scripts/ingestDump.js \
             --month "${{ inputs.month }}" \
             --games "${{ inputs.games }}" \
+            --slices "${{ inputs.slices }}" \
+            --min-games "${{ inputs.min_games }}" \
+            --work-dir "$RUNNER_TEMP" \
             --out data/aggregates \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -210,7 +197,7 @@ jobs:
           gh release create "$TAG" \
             "${{ steps.package.outputs.asset }}" \
             --title "Aggregate data ${{ inputs.month }}${{ inputs.smoke_test == true && ' (smoke test)' || '' }}" \
-            --notes "Ingested from database.lichess.org, month ${{ inputs.month }}, game budget ${{ inputs.games }}. See the attached manifest.json for the exact gamesScanned/gamesUsed/observedGameDateRange figures for this run."
+            --notes "Ingested from database.lichess.org, month ${{ inputs.month }}, ${{ inputs.games }} games from ${{ inputs.slices }} place(s) in the month. See the attached manifest.json for the exact gamesScanned/gamesUsed/observedGameDateRange figures for this run."
 
       - name: Commit manifest back to master
         if: ${{ inputs.smoke_test == false }}
