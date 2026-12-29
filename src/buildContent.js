@@ -76,7 +76,6 @@ const GUIDES = [
   require('./content/scandinavian-defense-at-club-level'),
   require('./content/how-to-build-your-opening-repertoire'),
   require('./content/opening-principles-by-win-rate'),
-  require('./content/opening-strategy-by-time-control'),
   require('./content/aggressive-vs-positional-openings'),
   require('./content/upgrade-your-repertoire-as-you-improve'),
   require('./content/rapid-chess-opening-prep'),
@@ -418,7 +417,7 @@ async function buildContentPages({
   // The ranking, the tier list, the daily five and the head-to-heads, all
   // from one table of results (src/rankedPages.js).
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
-  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages, traps: aggregates ? countTraps(aggregates) : [], freePieces: aggregates ? countMissed(aggregates) : [] });
+  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages, traps: aggregates ? countTraps(aggregates) : [], freePieces: aggregates ? countMissed(aggregates) : [], aggregates });
   for (const { file, html, slug } of ranked.pages) {
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug, title: extractTitle(html), description: extractDescription(html) });
@@ -436,7 +435,7 @@ async function buildContentPages({
   const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir });
   written.push(...guideWritten);
 
-  const guidesHubEntry = buildGuidesHubPage(guideSummaries, { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
+  const guidesHubEntry = buildGuidesHubPage([...guideSummaries, ...ranked.guides], { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
   written.push(guidesHubEntry);
 
   const faqEntry = buildFaqPageFile(entries, { nav, outDir, manifest });
@@ -595,7 +594,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'Are these stats from blitz or classical games?',
       answerHtml: manifest
-        ? `<p>Blitz. I leave out bullet, rapid and classical so that all the pages can be compared with each other. The <a href="methodology.html">methodology page</a> has the details.</p>`
+        ? `<p>Blitz. I leave out bullet, rapid and classical so that all the pages can be compared with each other. The pages about <a href="opening-strategy-by-time-control.html">speeds</a>, traps and gambits are the exceptions, and they say so. The <a href="methodology.html">methodology page</a> has the details.</p>`
         : `<p>Blitz and rapid games from the Lichess database. Classical and bullet games are not included, because most ratings have too few of them to give a reliable percentage.</p>`,
     },
     {

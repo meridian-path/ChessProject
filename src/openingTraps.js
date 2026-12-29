@@ -12,11 +12,10 @@
  */
 
 const { Chess } = require('chess.js');
-const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
+const { uciOf, playLine, posKeyOf, shardsOf, positionAt } = require('./positionCounts');
 const { RATING_BAND_KEYS } = require('./ratingBands');
 const { scoreInterval, wilsonInterval } = require('./stats');
 
-const POOLS = ['bullet', 'blitz', 'rapid_classical'];
 // Under this many games in the position, no percentage: the margin would be over 10 points.
 const MIN_GAMES = 100;
 
@@ -101,20 +100,6 @@ const FREE_PIECES = [
   { slug: 'free-bishop-g4', line: 'e4 d5 exd5 Bg4', take: 'Qxg4', side: 'white', what: 'Black puts a bishop on g4 with nothing guarding it. The queen can take it.' },
 ];
 
-function uciOf(move) {
-  return move.from + move.to + (move.promotion || '');
-}
-
-/** Plays a line of written moves. Throws on an illegal one, so a typo stops the build. */
-function playLine(line, from) {
-  const game = from ? new Chess(from) : new Chess();
-  const moves = line.split(' ').map((san) => {
-    const move = game.move(san);
-    return { san: move.san, uci: uciOf(move) };
-  });
-  return { game, moves };
-}
-
 /** The ucis that count as falling for it. */
 function fallingMoves(trap, game) {
   return new Set(game.moves({ verbose: true }).filter((move) => {
@@ -123,27 +108,6 @@ function fallingMoves(trap, game) {
     next.move(move);
     return next.moves().includes(trap.falls.mate);
   }).map(uciOf));
-}
-
-/** One position's results at one rating, every speed together. A position is stored in one shard only. */
-function positionAt(shards, band, posKey) {
-  const sum = { games: 0, moves: {} };
-  POOLS.forEach((pool) => {
-    const shard = shards.find((s) => s.positions && s.positions[band] && s.positions[band][pool] && s.positions[band][pool][posKey]);
-    if (!shard) return;
-    const [w, d, l, , , , moves] = shard.positions[band][pool][posKey];
-    sum.games += w + d + l;
-    Object.entries(moves || {}).forEach(([uci, m]) => {
-      const at = sum.moves[uci] || (sum.moves[uci] = { white: 0, draws: 0, black: 0 });
-      at.white += m[0]; at.draws += m[1]; at.black += m[2];
-    });
-  });
-  return sum;
-}
-
-function shardsOf(aggregates) {
-  const families = (aggregates.manifest.shards || []).map((s) => /^f\/(.+)\.json$/.exec(s.file)).filter(Boolean);
-  return [aggregates.root, ...families.map((m) => aggregates.family(m[1])).filter(Boolean)];
 }
 
 function total(r) { return r.white + r.draws + r.black; }
@@ -158,7 +122,7 @@ function share(count, games) {
  * all of them, and what `setter` scores in the games where they do.
  */
 function countChoice(shards, fen, ucis, setter) {
-  const posKey = posKeyFromEpd(fenToEpd(fen));
+  const posKey = posKeyOf(fen);
   const all = { white: 0, draws: 0, black: 0 };
   let games = 0;
   const bands = {};

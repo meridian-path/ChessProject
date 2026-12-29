@@ -73,10 +73,14 @@ function allRatings(bands) {
 // and pages say so, but 1,300 lucky games don't get the headline.
 const POPULAR_GAMES = 3000;
 
-/** Every page that names a best opening gets it here, so no two of them can disagree. */
-function bestOpenings(winRates, view, side) {
+/**
+ * Every page that names a best opening gets it here, so no two of them can
+ * disagree. `popularGames` is for a table counted from more or fewer games
+ * than the site's blitz ones.
+ */
+function bestOpenings(winRates, view, side, popularGames = POPULAR_GAMES) {
   const rows = rankedRows(winRates, view, side).filter((r) => !FIRST_MOVES[r.name]);
-  const popular = rows.filter((r) => r.bands[view].games >= POPULAR_GAMES);
+  const popular = rows.filter((r) => r.bands[view].games >= popularGames);
   const best = popular.length > 0 ? popular : rows;
   return { best: best[0] || null, close: levelWithFirst(best, view), rarer: rows.slice(0, rows.indexOf(best[0])) };
 }

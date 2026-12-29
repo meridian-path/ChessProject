@@ -254,8 +254,8 @@ test('buildStatic also writes one page per configured opening plus the openings 
     const { fetchImpl } = fakeExplorerFetch();
     const { outDir, contentWritten } = await buildStatic({ fetchImpl, useCache: false });
 
-    // openings, ranking, tier list, tier list maker, daily five, head-to-heads, guides, guides hub, FAQ
-    assert.equal(contentWritten.length, OPENINGS.length + 4 + MATCHUPS.length + GUIDES.length + 2);
+    // openings, ranking, tier list, tier list maker, daily five, speeds, head-to-heads, guides, guides hub, FAQ
+    assert.equal(contentWritten.length, OPENINGS.length + 5 + MATCHUPS.length + GUIDES.length + 2);
     for (const { file } of contentWritten) {
       assert.ok(fs.existsSync(path.join(outDir, file)), `expected ${file} to exist on disk`);
     }
