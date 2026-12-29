@@ -6,9 +6,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { buildEcoPages, findT0CrossLink, findDrillCrossLink, pickRelatedFamilies, buildVolumeCodeRows, dominantVariation } = require('../src/buildEcoPages');
+const { buildEcoPages, findT0CrossLink, findParentLink, findDrillCrossLink, pickRelatedFamilies, buildVolumeCodeRows, dominantVariation } = require('../src/buildEcoPages');
 const { buildEcoDataset } = require('../src/ecoData');
-const { buildFamilyIndex, t1Families, familyHubFilename } = require('../src/ecoFamilies');
+const { buildFamilyIndex, t1Families, familyHubFilename, variationPagesForOpening } = require('../src/ecoFamilies');
 const { ecoVolumeFilename, ecoIndexPageFilename, VOLUME_LABELS } = require('../src/renderEcoPages');
 const { OPENINGS } = require('../src/openings');
 const { RATING_BAND_KEYS } = require('../src/ratingBands');
@@ -292,4 +292,27 @@ test('buildVolumeCodeRows: real data -- the 80 B20-B99 Sicilian rows are no long
     sicilianRows.map((r) => r.names.find((n) => n.name === 'Sicilian Defense').variation).filter(Boolean),
   );
   assert.ok(distinctVariations.size >= 10, `expected many distinct dominant variations across 80 codes, got ${distinctVariations.size}`);
+});
+
+test('every variations page an opening links down to links back up to it', () =>
+  withTempDist(async (outDir) => {
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { written } = await buildEcoPages({ fetchImpl, outDir, nav: NAV });
+    const familyIndex = buildFamilyIndex(buildEcoDataset().lines);
+    const pairs = OPENINGS.flatMap((o) => variationPagesForOpening(o.name, familyIndex).map((v) => [o.slug, v.href]));
+    for (const pair of [['english-opening', 'english-opening-variations.html'], ['vienna-game', 'vienna-game-variations.html'], ['kings-gambit', 'kings-gambit-accepted-variations.html'], ['kings-gambit', 'kings-gambit-declined-variations.html']]) {
+      assert.ok(pairs.some(([slug, href]) => slug === pair[0] && href === pair[1]), pair.join(' to '));
+    }
+    for (const [slug, file] of pairs) {
+      assert.ok(written.find((w) => w.file === file).html.includes(`href="${slug}.html"`), `${file} should link to ${slug}.html`);
+    }
+  })
+);
+
+test('one branch of an opening keeps its own page as it was and gains a link, never the "same opening" treatment', () => {
+  const familyIndex = buildFamilyIndex(buildEcoDataset().lines);
+  const accepted = familyIndex.find((f) => f.family === "King's Gambit Accepted");
+  assert.equal(findT0CrossLink(accepted), null);
+  assert.equal(findParentLink(accepted).href, 'kings-gambit.html');
+  assert.equal(findParentLink(familyIndex.find((f) => f.family === 'Vienna Game')), null);
 });

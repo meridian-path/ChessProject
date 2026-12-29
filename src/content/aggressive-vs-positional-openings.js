@@ -45,6 +45,9 @@ const STYLE = {
   'kings-indian-defense': { label: 'aggressive', blurb: 'Black gives White the center and then goes for the king' },
   'nimzo-indian-defense': { label: 'positional', blurb: 'Black damages White’s pawns and then plays against them' },
   'slav-defense': { label: 'positional', blurb: 'sturdy, and the bishop on c8 isn’t shut in. There are wild lines, but you can skip them' },
+  'english-opening': { label: 'positional', blurb: 'White holds back in the center and plays on the queenside' },
+  'vienna-game': { label: 'aggressive', blurb: 'f4 is coming sooner or later, though you can play it like a slow Italian if you want' },
+  'kings-gambit': { label: 'aggressive', blurb: 'White gives up a pawn on move two and goes for the king' },
 };
 
 const STYLE_LABELS = { aggressive: 'Aggressive', positional: 'Positional', flexible: 'Flexible' };

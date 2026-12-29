@@ -147,3 +147,17 @@ test('resultingPositionBalanced: returns null (not zero) when the resulting posi
   const result = resultingPositionBalanced({ aggregates, play: [], uci: 'g1f3', band: '1600-1800', pool: 'blitz' });
   assert.equal(result, null);
 });
+
+test('anyFamily finds a position filed under another family, and only when asked', () => {
+  const dir = tmpDir();
+  writeFixtureAggregates(dir);
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ shards: [{ file: 'root.json' }, { file: 'f/kings-gambit-accepted.json' }, { file: 'f/kings-gambit-declined.json' }] }), 'utf8');
+  const nodes = walkPositions(['e4', 'e5', 'f4', 'exf4']);
+  fs.mkdirSync(path.join(dir, 'f'), { recursive: true });
+  const shard = (positions) => JSON.stringify({ positions: { '1600-1800': { blitz: positions } } });
+  fs.writeFileSync(path.join(dir, 'f', 'kings-gambit-declined.json'), shard({}), 'utf8');
+  fs.writeFileSync(path.join(dir, 'f', 'kings-gambit-accepted.json'), shard({ [nodes[4].posKey]: [60, 5, 40, 30, 2, 20, {}] }), 'utf8');
+  const args = { aggregates: loadAggregates({ dir }), play: ['e2e4', 'e7e5', 'f2f4'], uci: 'e5f4', band: '1600-1800', pool: 'blitz', familySlug: 'kings-gambit' };
+  assert.equal(resultingPositionBalanced(args), null);
+  assert.deepEqual(resultingPositionBalanced({ ...args, anyFamily: true }), { white: 30, draws: 2, black: 20 });
+});

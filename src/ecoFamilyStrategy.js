@@ -4,7 +4,7 @@
  * Real, hand-written strategic commentary for the T1 ECO family hub pages
  * and T2 ECO volume index pages (src/renderEcoPages.js) -- the AdSense
  * content-depth fix's part 2 (part 1: src/openings.js's `strategy` field on
- * the 12 T0 opening pages).
+ * the full opening pages).
  *
  * A T1 family hub covers an entire family's variation tree (up to 391 named
  * lines for the Sicilian Defense), not one specific line the way a T0

@@ -6,7 +6,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { buildContentPages, fetchLineWithValidation, GUIDES } = require('../src/buildContent');
+const { buildContentPages, fetchLineWithValidation, fetchOpeningData, pickRelated, GUIDES } = require('../src/buildContent');
+const { findCommonMistakes } = require('../src/processOpenings');
+const { walkPositions } = require('../src/ingest/positionWalk');
 const { buildOpeningModel, rankOpeningsByScore } = require('../src/processOpenings');
 const { renderOpeningPage, renderGuidesHub, formatGamesAbbrev } = require('../src/renderContent');
 const { MATCHUPS } = require('../src/matchups');
@@ -887,3 +889,47 @@ test('a mistakes guide with no qualifying mistake shows the lowest-scoring popul
   assert.match(html, /no single move at 1600-1800 where I can rule out bad luck/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
+
+test('the King’s Gambit’s mistakes are checked although its games are filed as Accepted and Declined', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lichess-kings-gambit-'));
+  try {
+    const nodes = walkPositions(['e4', 'e5', 'f4']);
+    const [start, afterE4, afterE5, afterF4] = nodes.map((n) => n.posKey);
+    const after = (san) => walkPositions(['e4', 'e5', 'f4', san])[4].posKey;
+    const even = [5000, 0, 5000, 5000, 0, 5000, 0, 0];
+    const bad = [1400, 0, 600, 1400, 0, 600, 0, 0];
+    const only = (uci) => [5000, 0, 5000, 5000, 0, 5000, { [uci]: even }];
+    const positions = { '1600-1800': { blitz: {
+      [start]: only('e2e4'), [afterE4]: only('e7e5'), [afterE5]: only('f2f4'),
+      [afterF4]: [6400, 0, 5600, 6400, 0, 5600, { e5f4: even, d7d6: bad }],
+    } } };
+    fs.mkdirSync(path.join(dir, 'f'));
+    fs.writeFileSync(path.join(dir, 'root.json'), JSON.stringify({ positions }), 'utf8');
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ shards: [{ file: 'root.json' }, { file: 'f/kings-gambit-declined.json' }] }), 'utf8');
+    fs.writeFileSync(path.join(dir, 'f', 'kings-gambit-declined.json'), JSON.stringify({ positions: { '1600-1800': { blitz: { [after('d6')]: [1400, 0, 600, 1400, 0, 600, {}] } } } }), 'utf8');
+
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { bandResponses } = await fetchOpeningData(OPENINGS.find((o) => o.slug === 'kings-gambit'), { fetchImpl, aggregatesDir: dir });
+    assert.deepEqual(findCommonMistakes(bandResponses['1600-1800'], 'black').map((m) => m.san), ['d6']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('related openings are the ones named in openings.js, and three for the same color without them', () => {
+  const entries = OPENINGS.map((openingConfig) => ({ openingConfig }));
+  const related = (slug) => pickRelated(OPENINGS.find((o) => o.slug === slug), entries).map((e) => e.openingConfig.slug);
+  assert.deepEqual(related('vienna-game'), ['kings-gambit', 'italian-game', 'scotch-game']);
+  assert.deepEqual(related('english-opening'), ['queens-gambit', 'sicilian-defense', 'kings-indian-defense']);
+  assert.deepEqual(related('italian-game'), ['ruy-lopez', 'scotch-game', 'queens-gambit']);
+});
+
+test('no page says how many openings there are from memory', () =>
+  withTempDist(async (outDir) => {
+    const { fetchImpl } = makeSmartExplorerFetch();
+    const { written } = await buildContentPages({ fetchImpl, outDir, aggregatesDir: EMPTY_AGGREGATES_DIR });
+    const counts = written.flatMap((p) => [...`${p.description} ${p.html}`.matchAll(/\b(\d+) (?:main )?openings\b/g)].map((m) => [p.file, Number(m[1])]));
+    assert.ok(counts.filter(([, n]) => n === OPENINGS.length).length >= 7, 'the guides that give the count still do');
+    assert.deepEqual(counts.filter(([, n]) => n === 12), []);
+  })
+);

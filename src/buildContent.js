@@ -130,10 +130,10 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
   let response = null;
   for (let i = 0; i < line.length; i += 1) {
     const playSoFar = line.slice(0, i).map((p) => p.uci);
-    response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: movesPerRequest, familySlug, fetchImpl, dir: aggregatesDir });
+    response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: movesPerRequest, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir });
     let found = (response.moves || []).some((m) => m.uci === line[i].uci);
     if (!found) {
-      response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: 15, familySlug, fetchImpl, dir: aggregatesDir });
+      response = await fetchMoves({ play: playSoFar, band, ratings, speeds, moves: 15, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir });
       found = (response.moves || []).some((m) => m.uci === line[i].uci);
     }
     if (!found) {
@@ -180,7 +180,7 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
   // change once WS-3 B2's live ingest lands, not a bug in this migration.
   const fullPlay = line.map((p) => p.uci);
   response = await fetchMoves({
-    play: fullPlay, band, ratings, speeds, moves: movesPerRequest, recentGames: 4, familySlug, fetchImpl, dir: aggregatesDir,
+    play: fullPlay, band, ratings, speeds, moves: movesPerRequest, recentGames: 4, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir,
   });
   return response;
 }
@@ -194,14 +194,12 @@ async function fetchLineWithValidation({ slug, line, ratings, speeds, fetchImpl,
 async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGREGATES_DIR }) {
   const defaultRatings = RATING_BANDS[DEFAULT_BAND];
   const bandResponses = {};
-  // Every one of the 10 configured openings is <= 5 plies (verified against
-  // src/openings.js), plus at most 1 more for the mistake-follow-up call
-  // below -- ply <= 6, always within root.json's own coverage. familySlug
-  // is still threaded through defensively (cheap, and correct if a future
-  // opening's line ever grows past ply 6), derived the SAME way
-  // src/ingest/familyLookup.js derives it at ingest time (slugifyFamilyName
-  // of the family name), so a lookup here can never disagree with which
-  // shard an ingest run actually filed a deeper position under.
+  // root.json only goes to ply 3, so longer lines, and the positions after
+  // each reply that the mistake check needs, come from a family shard. The
+  // name gives the likeliest one, derived the SAME way
+  // src/ingest/familyLookup.js derives it at ingest time. Some openings have
+  // no shard under their own name (the King's Gambit is filed as Accepted
+  // and Declined), so every call below also passes anyFamily.
   const familySlug = slugifyFamilyName(openingConfig.name);
 
   bandResponses[DEFAULT_BAND] = await fetchLineWithValidation({
@@ -234,7 +232,7 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
   for (const band of Object.keys(RATING_BANDS)) {
     if (band === DEFAULT_BAND) continue;
     bandResponses[band] = await fetchMoves({
-      play: fullPlay, band, ratings: RATING_BANDS[band], speeds: DEFAULT_SPEEDS, moves: 12, familySlug, fetchImpl, dir: aggregatesDir,
+      play: fullPlay, band, ratings: RATING_BANDS[band], speeds: DEFAULT_SPEEDS, moves: 12, familySlug, anyFamily: true, fetchImpl, dir: aggregatesDir,
     });
   }
 
@@ -258,6 +256,7 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
       speeds: DEFAULT_SPEEDS,
       moves: 8,
       familySlug,
+      anyFamily: true,
       fetchImpl,
       dir: aggregatesDir,
     });
@@ -266,12 +265,13 @@ async function fetchOpeningData(openingConfig, { fetchImpl, aggregatesDir = AGGR
   return { bandResponses, mastersResponse, mistakeFollowUpResponse };
 }
 
-/** 3 sibling openings: same side first, then any others -- never padded with irrelevant pages (spec 1.8). */
+/** 3 sibling openings: the ones openings.js names, else same side first, then any others -- never padded with irrelevant pages (spec 1.8). */
 function pickRelated(openingConfig, allEntries) {
   const others = allEntries.filter((e) => e.openingConfig.slug !== openingConfig.slug);
+  const named = (openingConfig.related || []).map((slug) => others.find((e) => e.openingConfig.slug === slug)).filter(Boolean);
   const sameSide = others.filter((e) => e.openingConfig.side === openingConfig.side);
   const rest = others.filter((e) => e.openingConfig.side !== openingConfig.side);
-  return [...sameSide, ...rest].slice(0, 3);
+  return [...new Set([...named, ...sameSide, ...rest])].slice(0, 3);
 }
 
 function extractTitle(html) {

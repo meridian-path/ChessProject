@@ -176,3 +176,10 @@ test('withThe leaves the article off a person\'s name and keeps it for a piece',
 test('sanText numbers the moves the way a score sheet does', () => {
   assert.equal(sanText([{ san: 'e4' }, { san: 'e5' }, { san: 'Nf3' }]), '1. e4 e5 2. Nf3');
 });
+
+test('an opening with a full page takes its family’s row, and the King’s Gambit doesn’t take the Accepted one’s', () => {
+  const entries = sampleEntries({ 'english-opening': [52, 5000], 'vienna-game': [53, 3000], 'kings-gambit': [54, 3300] });
+  const family = (name, side) => ({ slug: name.toLowerCase().replace(/'/g, '').replace(/\W+/g, '-'), family: name, side, eco: 'A00', line: [{ uci: 'e2e4', san: 'e4' }], href: 'family.html', bands: entries[0].model.bands });
+  const wr = buildWinRates({ entries, families: [family('English Opening', 'white'), family('Vienna Game', 'white'), family("King's Gambit Accepted", 'black')], totals: TOTALS });
+  assert.deepEqual(wr.rows.map((r) => [r.slug, r.href]), [['english-opening', 'english-opening.html'], ['vienna-game', 'vienna-game.html'], ['kings-gambit', 'kings-gambit.html'], ['kings-gambit-accepted', 'family.html']]);
+});

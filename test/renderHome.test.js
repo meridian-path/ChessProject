@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { indexPage } = require('../src/buildStatic');
+const { HOME_CSS } = require('../src/renderHome');
+const { OPENINGS } = require('../src/openings');
+const { bestOpenings, buildWinRates } = require('../src/winRates');
 const { sampleEntries } = require('./helpers/sampleWinRates');
 
 test('the homepage leads with what it does, and its title with the words people search', () => {
@@ -53,4 +56,26 @@ test('the homepage survives a build with no openings, or none scored', () => {
     assert.match(html, /<h1 class="page-title hero-title">/);
     assert.doesNotMatch(html, /undefined|NaN/);
   }
+});
+
+test('the best opening at each rating is the one every other page names', () => {
+  const entries = sampleEntries();
+  const winRates = buildWinRates({ entries });
+  const { best } = bestOpenings(winRates, '1600-1800', 'white');
+  assert.equal(best.name, 'Italian Game', 'the Scotch scores higher in the sample, from too few games to be called best');
+  for (const html of [indexPage(entries), indexPage(entries, null, winRates)]) {
+    const cell = html.match(/<h3>1600-1800<\/h3>[\s\S]*?<\/div>/)[0];
+    assert.match(cell, /<b>Best for White<\/b><a href="italian-game\.html">Italian Game<\/a>, 51\.0%/);
+  }
+});
+
+test('the drawings are counted, each opening has one, and the last row is full at every width', () => {
+  const all = sampleEntries(Object.fromEntries(OPENINGS.map((o) => [o.slug, [50, 4000]])));
+  const html = indexPage(all);
+  assert.ok(html.includes(`<h2>The ${OPENINGS.length} main openings</h2>`));
+  const poster = html.match(/<div class="poster">([\s\S]*?)<\/div>/)[1];
+  assert.equal((poster.match(/<a[ >]/g) || []).length, OPENINGS.length);
+  const columns = [...HOME_CSS.matchAll(/\.poster \{[^}]*grid-template-columns: repeat\((\d+),/g)].map((m) => Number(m[1]));
+  assert.deepEqual(columns, [3, 5]);
+  for (const n of columns) assert.equal(OPENINGS.length % n, 0, `${OPENINGS.length} openings leave a gap in rows of ${n}`);
 });

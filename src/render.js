@@ -2333,7 +2333,8 @@ function renderDisclosure() {
  */
 const FOOTER_OPENINGS = [
   ['italian-game', 'Italian Game'], ['ruy-lopez', 'Ruy Lopez'], ['scotch-game', 'Scotch Game'],
-  ['queens-gambit', "Queen's Gambit"], ['london-system', 'London System'], ['sicilian-defense', 'Sicilian Defense'],
+  ['queens-gambit', "Queen's Gambit"], ['london-system', 'London System'], ['english-opening', 'English Opening'],
+  ['vienna-game', 'Vienna Game'], ['kings-gambit', "King's Gambit"], ['sicilian-defense', 'Sicilian Defense'],
   ['french-defense', 'French Defense'], ['caro-kann-defense', 'Caro-Kann Defense'], ['scandinavian-defense', 'Scandinavian Defense'],
   ['kings-indian-defense', "King's Indian Defense"], ['nimzo-indian-defense', 'Nimzo-Indian Defense'], ['slav-defense', 'Slav Defense'],
 ];

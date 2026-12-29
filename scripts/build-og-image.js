@@ -98,8 +98,9 @@ function matchupHtml(matchup) {
   return page(`<div class="two">${half(matchup.a, matchup.short[0])}${half(matchup.b, matchup.short[1])}</div><div class="foot"><span style="font:bold condensed 46px/1 var(--font-display)">Win rates at every rating, compared</span>${brand}</div>`, black ? 'pink' : '');
 }
 
+// Two rows of six. The openings added to the list later aren't in this picture.
 function allMarksHtml(headline) {
-  const cells = OPENINGS.map((o) => `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`).join('');
+  const cells = OPENINGS.slice(0, 12).map((o) => `<div${o.side === 'black' ? ' class="pink"' : ''}>${openingMarkSvg(o.line, { flip: o.side === 'black' })}</div>`).join('');
   return page(`<div class="grid">${cells}</div><div class="foot" style="height:230px"><h1 style="font-size:76px;max-width:760px">${headline}</h1>${brand}</div>`);
 }
 

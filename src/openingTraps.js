@@ -52,7 +52,7 @@ const TRAPS = [
     fix: 'Trade the knights. Black has moved the same piece twice and you’re ahead.',
   },
   {
-    slug: 'vienna-gambit', name: 'Vienna Gambit accepted', by: 'white', opening: 'Vienna Game', href: 'vienna-game-variations.html',
+    slug: 'vienna-gambit', name: 'Vienna Gambit accepted', by: 'white', opening: 'Vienna Game', href: 'vienna-game.html',
     line: 'e4 e5 Nc3 Nf6 f4', falls: { move: 'exf4' }, punish: 'exf4 e5 Ng8', instead: 'd5', after: 'd5',
     why: 'It’s a free pawn, but it lets White’s e-pawn run at your knight, and the best square left for it is back where it started.',
     fix: 'Hit back in the center with the d-pawn.',

@@ -85,20 +85,55 @@ function positionRecordFrom(positionsByBand, band, pool, posKey) {
     : null;
 }
 
+function familySlugs(aggregates) {
+  return (aggregates.manifest.shards || [])
+    .map((s) => /^f\/(.+)\.json$/.exec(s.file))
+    .filter(Boolean)
+    .map((m) => m[1]);
+}
+
+/**
+ * Positions past the first few plies are filed under whichever opening
+ * family the games belong to (1.d4 d5 2.c4 e6 sits under the Queen's Gambit
+ * Declined, not "queens-gambit"), so the family has to be searched for. When
+ * more than one holds the position, the one with the most games wins.
+ */
+function familyHolding({ aggregates, families = familySlugs(aggregates), band, pool, posKey }) {
+  let best = null;
+  let bestGames = 0;
+  for (const slug of families) {
+    const data = aggregates.family(slug);
+    const record = data && positionRecordFrom(data.positions, band, pool, posKey);
+    if (!record) continue;
+    const games = record[0] + record[1] + record[2];
+    if (games > bestGames) {
+      best = slug;
+      bestGames = games;
+    }
+  }
+  return best;
+}
+
 /**
  * Resolves one (band, pool, posKey) position record, checking root.json
  * first, then the given family shard. A position at ply <= ROOT_MAX_PLY
  * (src/ingest/aggregate.js, 3 as of the 2026-08-15 shard-size fix) always
  * lives in root.json (src/ingest/aggregate.js's shard-assignment rule); a
- * `familySlug` is only needed for deeper positions.
+ * `familySlug` is only needed for deeper positions. `anyFamily` goes on to
+ * the other shards when that one doesn't have it, for openings like the
+ * King's Gambit whose games are filed under Accepted and Declined.
  */
-function findPositionRecord({ aggregates, band, pool, posKey, familySlug }) {
+function findPositionRecord({ aggregates, band, pool, posKey, familySlug, anyFamily = false }) {
   const fromRoot = positionRecordFrom(aggregates.root.positions, band, pool, posKey);
   if (fromRoot) return fromRoot;
   if (familySlug) {
     const familyData = aggregates.family(familySlug);
     const fromFamily = familyData ? positionRecordFrom(familyData.positions, band, pool, posKey) : null;
     if (fromFamily) return fromFamily;
+  }
+  if (anyFamily) {
+    const holder = familyHolding({ aggregates, band, pool, posKey });
+    if (holder) return positionRecordFrom(aggregates.family(holder).positions, band, pool, posKey);
   }
   return null;
 }
@@ -162,12 +197,12 @@ function resolvePosition(play) {
  *   opening: null, balanced: {white:number, draws:number, black:number},
  *   posKey: string}}
  */
-function explorerShapedResponse({ aggregates, play = [], band, pool, familySlug }) {
+function explorerShapedResponse({ aggregates, play = [], band, pool, familySlug, anyFamily }) {
   if (!band || !pool) {
     throw new Error('aggregateSource.explorerShapedResponse: band and pool are required');
   }
   const { fen, posKey } = resolvePosition(play);
-  const record = findPositionRecord({ aggregates, band, pool, posKey, familySlug });
+  const record = findPositionRecord({ aggregates, band, pool, posKey, familySlug, anyFamily });
 
   if (!record) {
     return {
@@ -229,10 +264,10 @@ function explorerShapedResponse({ aggregates, play = [], band, pool, familySlug 
  *   never as a zero, the same "don't invent a number" rule as the rest of
  *   this module.
  */
-function resultingPositionBalanced({ aggregates, play = [], uci, band, pool, familySlug }) {
+function resultingPositionBalanced({ aggregates, play = [], uci, band, pool, familySlug, anyFamily }) {
   if (!uci) return null;
   const { posKey } = resolvePosition([...play, uci]);
-  const record = findPositionRecord({ aggregates, band, pool, posKey, familySlug });
+  const record = findPositionRecord({ aggregates, band, pool, posKey, familySlug, anyFamily });
   if (!record) return null;
   const [, , , bw, bd, bl] = record;
   return { white: bw, draws: bd, black: bl };
@@ -240,6 +275,8 @@ function resultingPositionBalanced({ aggregates, play = [], uci, band, pool, fam
 
 module.exports = {
   loadAggregates,
+  familySlugs,
+  familyHolding,
   findPositionRecord,
   resolvePosition,
   explorerShapedResponse,
