@@ -71,11 +71,11 @@ function readManifestSummary() {
  * RATING_BANDS' own keys, in that module's own order, so this page and the
  * repertoire explorer (src/buildStatic.js's bandPickerHtml) never drift
  * into offering a different band set. Pool is fixed to 'blitz' here (not
- * offered as a choice): the committed shard crawl (data/rep/manifest.json)
- * only covers the blitz pool today -- offering bullet/rapid_classical
+ * offered as a choice): the committed shards (data/rep/manifest.json)
+ * only cover the blitz pool today -- offering bullet/rapid_classical
  * picker options with no data behind them would be exactly the "locked
  * content that pretends to exist" Non-Negotiable 4 forbids. Widening the
- * picker is a data-availability change (a future crawl), not a UI change.
+ * picker means building shards for the other pools first.
  */
 const BAND_CHOICES = Object.keys(RATING_BANDS);
 const FIXED_POOL = 'blitz';
@@ -191,7 +191,8 @@ const BUILDER_CSS = `
   @media (max-width: 600px) {
     table.rb-band-table { min-width: 0; }
     table.rb-band-table :is(th, td) { padding-inline: var(--space-1); }
-    table.rb-band-table :is(.ci, .rb-wide, .rb-games) { display: none; }
+    table.rb-band-table .rb-wide { display: none; }
+    table.rb-band-table .ci { display: block; }
   }
   .rb-rating { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; margin: 0 0 var(--space-3); }
   .rb-start-from { font-weight: var(--weight-bold); }
@@ -200,7 +201,7 @@ const BUILDER_CSS = `
   .rb-out-of-book h4 { margin-top: 0; }
 
   ul.rb-tree, ul.rb-tree ul { list-style: none; margin: 0; padding-left: var(--space-5); border-left: 2px solid var(--color-border); }
-  ul.rb-tree { padding-left: 0; border-left: none; }
+  ul.rb-tree, ul.rb-tree ul.rb-tree--straight { padding-left: 0; border-left: none; }
   ul.rb-tree li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
   ul.rb-tree li > ul.rb-tree { flex-basis: 100%; margin-top: var(--space-2); }
   .rb-tree-node-row {

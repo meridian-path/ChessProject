@@ -4,7 +4,7 @@
  * Pure position-key and wire-format helpers for the WS-1 band-meta shard
  * pipeline (the WS-1 spec section 2.1 -- "Contract
  * A: band meta, keyed by position"). Node + browser safe: no fs, no fetch,
- * no DOM. The crawler (scripts/buildBandShards.js) and the runtime reader
+ * no DOM. The builder (scripts/buildBandShards.js) and the runtime reader
  * (src/browser/bandData.client.js) both go through this module so the
  * encode/decode shape is defined exactly once, in exactly one place.
  */
@@ -21,6 +21,7 @@ const { applyExplorerUci } = require('./buildPackCore');
 const SCHEMA_VERSION = 1;
 const SOURCE_EXPLORER = 'lichess-opening-explorer';
 const SOURCE_DUMP = 'lichess-db-dump';
+const ROOT_SHARD = 'root';
 
 /**
  * Replays a UCI move list from the standard starting position and returns
@@ -37,8 +38,7 @@ const SOURCE_DUMP = 'lichess-db-dump';
  * castling as king-captures-own-rook UCI -- see that function's own header
  * comment for the full explanation and the "verified today" discipline it
  * documents. Throws if `play` contains an illegal move -- every caller in
- * this codebase builds `play` either from the crawler's own frontier
- * (itself built from Explorer responses) or from a real chess.js board a
+ * this codebase builds `play` from a real chess.js board a
  * visitor has actually played legal moves on (src/bandData.client.js's
  * callers), never from unvalidated free text; an illegal `play` array here
  * is a real bug in the caller, not untrusted visitor input.
@@ -67,8 +67,24 @@ function posKeyFor(play = []) {
  * @returns {string} `"root"` or `"<uci1>-<uci2>"`
  */
 function shardKeyFor(play = []) {
-  if (play.length <= 2) return 'root';
+  if (play.length <= 2) return ROOT_SHARD;
   return `${play[0]}-${play[1]}`;
+}
+
+/** How a shard writes down a position another one holds: enough of its key to tell a few thousand apart. */
+function shortPosKey(posKey) {
+  return posKey.slice(0, 10);
+}
+
+/**
+ * A position is stored once, under its most played move order. This is the
+ * shard to look in when `shard` was opened from another order and only says
+ * where the position is.
+ * @returns {string|null} null when the position isn't in the data.
+ */
+function shardHolding(shard, posKey) {
+  const found = Object.entries(shard.elsewhere || {}).find(([, keys]) => keys.includes(shortPosKey(posKey)));
+  return found ? found[0] : null;
 }
 
 /**
@@ -100,7 +116,7 @@ function positionRecordFrom(response) {
 /**
  * Inverse of positionRecordFrom -- expands a compact wire-format
  * PositionRecord back into named fields, for a consumer that wants to read
- * one rather than pass it straight through. Not required on the crawler's
+ * one rather than pass it straight through. Not required on the builder's
  * write path (shards are written exactly as positionRecordFrom produces
  * them) but used by bandData.client.js's lookup() and by this module's own
  * tests.
@@ -121,12 +137,15 @@ function decodePositionRecord(record) {
 
 /**
  * @param {{band:string, pool:string, retrieved:string, source?:string,
- *   minGames:number, positions: Object<string, PositionRecord>}} args
+ *   minGames:number, maxPly?:number, positions: Object<string, PositionRecord>,
+ *   elsewhere?: Object<string, string[]>}} args `maxPly` is how many moves of
+ *   each game were counted, both sides together. `elsewhere` lists positions
+ *   these moves can also reach, under the shard that holds them.
  * @returns {object} a Shard object, spec 2.1's exact shape, `v` always the
  *   current SCHEMA_VERSION.
  */
-function buildShard({ band, pool, retrieved, source = SOURCE_EXPLORER, minGames, positions }) {
-  return { v: SCHEMA_VERSION, band, pool, retrieved, source, minGames, positions };
+function buildShard({ band, pool, retrieved, source = SOURCE_EXPLORER, minGames, maxPly, positions, elsewhere = {} }) {
+  return { v: SCHEMA_VERSION, band, pool, retrieved, source, minGames, maxPly, positions, ...(Object.keys(elsewhere).length > 0 ? { elsewhere } : {}) };
 }
 
 /**
@@ -153,8 +172,11 @@ module.exports = {
   SCHEMA_VERSION,
   SOURCE_EXPLORER,
   SOURCE_DUMP,
+  ROOT_SHARD,
   posKeyFor,
   shardKeyFor,
+  shortPosKey,
+  shardHolding,
   positionRecordFrom,
   decodePositionRecord,
   buildShard,

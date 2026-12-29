@@ -3,7 +3,8 @@
 /**
  * Data-sanity gate for the WS-1 band-shard dataset (WS-1 spec section 2.1: "Add a CI data-sanity assertion:
  * manifest exists, W+D+L sums are internally consistent, no shard has an
- * empty positions map"). Same hand-rolled, no-dependency shape as the
+ * empty positions map"), plus the size budget and that a position a shard
+ * says is held elsewhere really is there. Same hand-rolled, no-dependency shape as the
  * existing scripts/verifyAggregates.js (a different dataset -- the
  * database-dump pipeline's data/aggregates/, not this one) and
  * scripts/checkLinks.js.
@@ -25,7 +26,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isValidShard, decodePositionRecord } = require('../src/bandShards');
+const { isValidShard, decodePositionRecord, shortPosKey } = require('../src/bandShards');
+const { MAX_SHARD_BYTES, MAX_BAND_DIR_BYTES } = require('./buildBandShards');
 
 function listShardFiles(dir, manifest) {
   const files = [];
@@ -89,7 +91,7 @@ function checkShardFile(filePath) {
     return [`${filePath}: fails isValidShard() (wrong/missing v, band, pool, or positions)`];
   }
   const posKeys = Object.keys(shard.positions);
-  if (posKeys.length === 0) {
+  if (posKeys.length === 0 && !shard.elsewhere) {
     problems.push(`${filePath}: empty positions map`);
   }
   for (const posKey of posKeys) {
@@ -101,6 +103,30 @@ function checkShardFile(filePath) {
     problems.push(...checkPositionConsistency(record, `${filePath} position ${posKey}`));
   }
   return problems;
+}
+
+/** Every position a shard says is held elsewhere has to be there, or a visitor who gets to it by that move order is told there are no games. */
+function checkElsewhere(dir, band) {
+  const read = (band.shards || []).map(({ file }) => path.join(dir, file)).filter((file) => fs.existsSync(file)).map((file) => {
+    try {
+      return { file, name: path.basename(file, '.json'), shard: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    } catch (err) {
+      return { file, name: '', shard: {} }; // checkShardFile() already reports it
+    }
+  });
+  const held = new Map(read.map(({ name, shard }) => [name, new Set(Object.keys(shard.positions || {}).map(shortPosKey))]));
+  return read.flatMap(({ file, shard }) => Object.entries(shard.elsewhere || {}).flatMap(([name, keys]) => keys
+    .filter((key) => !held.has(name) || !held.get(name).has(key))
+    .map((key) => `${file}: says ${key} is in ${name}.json, and it isn't`)));
+}
+
+function checkSizes(dir, band) {
+  const sizes = (band.shards || []).map(({ file }) => path.join(dir, file)).filter((file) => fs.existsSync(file)).map((file) => [file, fs.statSync(file).size]);
+  const total = sizes.reduce((sum, [, bytes]) => sum + bytes, 0);
+  return [
+    ...sizes.filter(([, bytes]) => bytes > MAX_SHARD_BYTES).map(([file, bytes]) => `${file}: ${bytes} bytes, over the ${MAX_SHARD_BYTES} a file may have`),
+    ...(total > MAX_BAND_DIR_BYTES ? [`${band.band}: ${total} bytes, over the ${MAX_BAND_DIR_BYTES} a rating may have`] : []),
+  ];
 }
 
 /**
@@ -127,6 +153,8 @@ function runAll(dir) {
   const consistencyProblems = shardProblems.filter((p) => !p.includes('empty positions map'));
   results.push({ name: 'no shard has an empty positions map', problems: emptyProblems });
   results.push({ name: 'W+D+L sums are internally consistent', problems: consistencyProblems });
+  results.push({ name: 'positions held in another file are there', problems: (manifest.bands || []).flatMap((band) => checkElsewhere(dir, band)) });
+  results.push({ name: 'files are within the size budget', problems: (manifest.bands || []).flatMap((band) => checkSizes(dir, band)) });
   return { results };
 }
 
