@@ -74,13 +74,14 @@ function mountFreeBoard(container, { fen, orientation = COLOR.white, onMove } = 
   return {
     board,
     chess,
-    reset(newFen) {
+    /** `animate` slides the pieces there, so a move picked from a list can be seen. */
+    reset(newFen, animate = false) {
       if (!newFen || newFen === 'start') {
         chess.reset();
       } else {
         chess.load(newFen);
       }
-      board.setPosition(chess.fen(), false);
+      board.setPosition(chess.fen(), animate);
     },
     destroy() { board.destroy(); },
   };

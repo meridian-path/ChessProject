@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Interactive-state screenshot helper: drill.html's board and
- * repertoire-builder.html's #rb-workspace board are hidden until something
- * is opened, so the ordinary scripts/visual-qa.js (which
+ * Interactive-state screenshot helper: drill.html's board is hidden until a
+ * deck is opened, and repertoire-builder.html changes with the first move, so
+ * the ordinary scripts/visual-qa.js (which
  * screenshots a URL as-loaded, no interaction) cannot see them. Not a
  * permanent addition to package.json; run directly with
  * `node scripts/visual-qa-interactive.js`.
@@ -58,14 +58,8 @@ async function shootRepertoireBuilderWorkspace(browser, port) {
   for (const vp of VIEWPORTS) {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
     await page.goto(`http://127.0.0.1:${port}/repertoire-builder.html`);
-    // src/renderRepertoireBuilder.js: #rb-create-form's submit button
-    // ("Create repertoire") needs no filled name -- handleCreateSubmit
-    // (repertoireBuilder.client.js) falls back to the pressed band choice /
-    // checked side radio and an empty name, then calls openRepertoire()
-    // which reveals #rb-workspace.
-    await page.locator('#rb-create-form button[type="submit"]').click();
-    await page.locator('#rb-workspace').waitFor({ state: 'visible', timeout: 5000 });
-    await page.locator('#rb-board svg.cm-chessboard').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('.rb-moves .rb-pick').first().click();
+    await page.locator('#rb-line button').first().waitFor({ state: 'visible', timeout: 5000 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, `repertoire-builder-workspace-${vp.name}.png`) });
     await page.close();

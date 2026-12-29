@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * The builder, the comparison and the report in a real browser: undo, keeping
- * your place, and starting from a link. Real pages and bundles, small data.
+ * The comparison and the report in a real browser: keeping your place, and
+ * stopping halfway. Real pages and bundles, small data. The builder has its own
+ * file (builderInBrowser.test.js).
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { chromium } = require('playwright');
-const { buildRepertoireBuilderBundle, buildCompareOpeningsBundle, buildOpeningReportBundle, STATIC_NAV } = require('../src/buildStatic');
-const { renderRepertoireBuilderPage } = require('../src/renderRepertoireBuilder');
+const { buildCompareOpeningsBundle, buildOpeningReportBundle, STATIC_NAV } = require('../src/buildStatic');
 const { renderCompareOpeningsPage } = require('../src/renderCompareOpenings');
 const { renderOpeningReportPage } = require('../src/renderOpeningReport');
 const { posKeyFor, buildShard } = require('../src/bandShards');
@@ -34,14 +34,11 @@ test.before(async () => {
   const entries = sampleEntries({ 'italian-game': [51, 9000], 'ruy-lopez': [53, 9000], 'sicilian-defense': [52, 9000] });
   const served = {
     '/': ['text/html', '<!DOCTYPE html><title>elsewhere</title>'],
-    '/repertoire-builder.html': ['text/html', renderRepertoireBuilderPage({ nav: STATIC_NAV, legalLinks: {} })],
-    '/repertoire-builder.js': ['text/javascript', buildRepertoireBuilderBundle()],
     '/compare-openings.html': ['text/html', renderCompareOpeningsPage(entries, { nav: STATIC_NAV })],
     '/compare-openings.js': ['text/javascript', buildCompareOpeningsBundle()],
     '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {}, openings: [{ slug: 'italian-game', name: 'Italian Game', side: 'white', line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], href: 'italian-game.html', deck: 'drill.html#opening=italian-game', against: null, score: {}, shares: { '1600-1800': [36, 64] } }] })],
     '/opening-report.js': ['text/javascript', buildOpeningReportBundle()],
     '/data/rep/1600-1800/root.json': firstMoves('1600-1800', 60000),
-    '/data/rep/1600-1800/e2e4-e7e5.json': shardOf('1600-1800', { [posKeyFor(['e2e4', 'e7e5', 'g1f3']).posKey]: [2600, 0, 2420, [['b8c6', 2600, 0, 2400, 1700], ['d7d6', 0, 0, 20, 1700]]] }),
     '/data/rep/2000%2B/root.json': firstMoves('2000+', 50000),
     [`/${SITE_CSS_FILE}`]: ['text/css', SITE_CSS_SHIPPED],
   };
@@ -69,94 +66,6 @@ async function open(path, options = {}) {
   await page.goto(base + path);
   return { page, context, done: async () => { assert.deepEqual(errors, []); await context.close(); } };
 }
-
-const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('rb.repertoires.v1') || '[]'));
-
-test('the builder starts from a linked position, steps back, and undoes more than one change', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5,g1f3&color=white&name=King%27s%20Knight');
-  assert.match(await page.locator('#rb-start-from').textContent(), /You’re adding 1\. e4 e5 2\. Nf3\./);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  assert.equal(await page.locator('#rb-current-name').textContent(), "King's Knight");
-  await page.locator('#rb-back-btn').click();
-  await page.locator('#rb-back-btn').click();
-  await page.locator('#rb-back-btn').click();
-  assert.equal(await page.locator('#rb-back-btn').isDisabled(), true);
-  assert.equal(await page.locator('#rb-undo-btn').isDisabled(), false, 'stepping back deletes nothing');
-  await page.waitForTimeout(600);
-  assert.equal((await saved(page))[0].root.children[0].children[0].children[0].uci, 'g1f3');
-  await page.locator('#rb-undo-btn').click();
-  await page.waitForTimeout(600);
-  assert.deepEqual((await saved(page))[0].root.children, []);
-  await done();
-});
-
-test('the builder scores moves past the first two, on a phone too, and says why when the games run out', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5,g1f3&color=white&name=Italian', { viewport: { width: 390, height: 844 } });
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  const row = (san) => page.locator('.rb-band-table tbody tr', { hasText: san });
-  await row('Nc6').waitFor();
-  // Score is Black's here: 2,400 wins out of 5,000.
-  assert.match(await row('Nc6').innerText(), /5,000\s+99\.6%\s+48\.0%\s+±1\.4/, 'the count and the margin both show on a phone');
-  assert.match(await row('d6').innerText(), /20\s+0\.4%\s+–/, '20 losses out of 20 is not a score of 0.0% ±0.0');
-  assert.match(await page.locator('.rb-provenance').last().innerText(), /A dash means fewer than 30 games/);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
-
-  await row('Nc6').getByRole('button').click();
-  const why = page.locator('.rb-out-of-book');
-  await why.waitFor();
-  assert.match(await why.innerText(), /Fewer than 50 games at 1600-1800 reached this position.*The position before it had 5,020\./);
-  await done();
-});
-
-test('the builder tells apart moves nobody plays, the end of what was counted, and a failed load', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=a2a3,h7h6,b2b3&color=white&name=Odd', { viewport: { width: 390, height: 844 } });
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  const scores = page.locator('#rb-band-table-wrapper');
-  await scores.getByText('Too few games at 1600-1800 get this far').waitFor();
-
-  await page.goto(`${base}/`);
-  const eightMoves = 'e2e4,e7e5,g1f3,b8c6,f1c4,f8c5,c2c3,g8f6,d2d3,d7d6,e1g1,e8g8,f1e1,a7a6,a2a4,c5a7';
-  await page.goto(`${base}/repertoire-builder.html#moves=${eightMoves}&color=black&name=Long`);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await scores.getByText('I count the first 8 moves of each game.').waitFor();
-  await page.locator('#rb-tab-tree').click();
-  const edge = await page.locator('.rb-tree-delete').evaluateAll((all) => Math.max(...all.map((x) => x.getBoundingClientRect().right)));
-  assert.ok(edge > 0 && edge <= 390, `eight moves deep, the list still fits a phone (it reaches ${edge})`);
-
-  await page.context().route('**/data/rep/**', (route) => route.abort());
-  await page.goto(`${base}/`);
-  await page.goto(`${base}/repertoire-builder.html#moves=e2e4&color=white&name=Offline`);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await scores.getByText('The scores didn’t load.').waitFor();
-  await done();
-});
-
-test('a link into a repertoire that already plays something else adds nothing and says so', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5&color=white&name=One');
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await page.goto(`${base}/`); // leaving at once must not lose the moves
-  await page.goto(`${base}/repertoire-builder.html#moves=d2d4,d7d5&color=white&name=Two`);
-  const before = await saved(page);
-  assert.equal(before[0].root.children[0].uci, 'e2e4');
-  await page.getByRole('button', { name: 'Open' }).click();
-  await page.locator('#rb-saved-note', { hasText: 'different move' }).waitFor();
-  assert.deepEqual((await saved(page))[0].root, before[0].root);
-  await done();
-});
-
-test('starting another repertoire can be cancelled, and a made-up link is ignored', { timeout: 30000 }, async () => {
-  const { page, done } = await open('/repertoire-builder.html#moves=e2e5&color=white&name=x');
-  assert.equal(await page.locator('#rb-start-from').isVisible(), false);
-  await page.getByRole('button', { name: 'Create repertoire' }).click();
-  await page.goto(`${base}/`);
-  await page.goto(`${base}/repertoire-builder.html`);
-  await page.locator('#rb-new-btn').click();
-  assert.equal(await page.getByRole('button', { name: 'Open' }).isVisible(), true);
-  await page.locator('#rb-create-cancel').click();
-  assert.equal(await page.getByRole('button', { name: 'Create repertoire' }).isVisible(), false);
-  assert.equal(await page.locator('#rb-new-btn').isVisible(), true);
-  await done();
-});
 
 test('a comparison is kept over a reload and Back, swaps, and never compares an opening with itself', { timeout: 30000 }, async () => {
   const { page, done } = await open('/compare-openings.html');

@@ -4,12 +4,7 @@
 
 const { atBand } = require('./ratingBands');
 const { withThe } = require('./withThe');
-
-// A move other than the deck's counts too when it is just as common and
-// scores within this much of it: the numbers can't tell the two apart.
-const AS_GOOD = 0.02;
-const COMMON_GAMES = 100;
-const COMMON_SHARE = 0.1;
+const { COMMON_GAMES, asGood } = require('./commonMoves');
 
 function pct(n) {
   return `${(n * 100).toFixed(1)}%`;
@@ -32,7 +27,7 @@ function judge(card, uci, moves) {
   const best = moves.find((m) => m.uci === card.answerUci);
   const played = moves.find((m) => m.uci === uci);
   if (!best || !played || best.score == null || played.score == null) return 'wrong';
-  return played.games >= COMMON_GAMES && played.playedPct >= COMMON_SHARE && played.score >= best.score - AS_GOOD ? 'fine' : 'wrong';
+  return asGood(played, best) ? 'fine' : 'wrong';
 }
 
 /** Why the answer is the answer. */
