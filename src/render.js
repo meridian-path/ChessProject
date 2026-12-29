@@ -2317,7 +2317,7 @@ function renderNewsletterSignup() {
  * has to appear everywhere they do.
  */
 function renderDisclosure() {
-  return `<p class="disclosure-note">Disclosure: this site includes voluntary support links (PayPal and Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes directly from Lichess&rsquo;s public API and Opening Explorer, unaffected by any link on this page.</p>`;
+  return `<p class="disclosure-note">Disclosure: this site includes voluntary support links (PayPal and Ko-fi) and may in the future include affiliate links that earn a small commission on qualifying purchases at no extra cost to you. Support and affiliate links never influence the win-rate data, rankings, or analysis shown on this site. All of that comes from games people played on Lichess, and none of these links change it.</p>`;
 }
 
 /**

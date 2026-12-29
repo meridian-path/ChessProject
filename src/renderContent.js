@@ -910,9 +910,11 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
   const played = !range ? '' : range[0] === range[1]
     ? ` They were all played on ${longDate(range[0])}.`
     : ` They were played between ${longDate(range[0])} and ${longDate(range[1])}.`;
+  // An ingest in slices reads from all over the month; without them it stops early.
+  const spread = Boolean(manifest && manifest.slices > 1);
   const sourceSection = manifest
     ? `<p>Lichess publishes every rated game played on it at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>, free for anyone to use. I download them and count the wins, draws and losses.</p>
-      <p>This version uses games from ${escapeHtml(months || 'an unrecorded month')}. A month of Lichess is tens of gigabytes, so I start at the first day and stop when there&rsquo;s enough. That was ${(manifest.gamesScanned || 0).toLocaleString()} games this time, and ${(manifest.gamesUsed || 0).toLocaleString()} of them passed the filters below.${played} If something changed later in the month, it won&rsquo;t show up here.</p>
+      <p>This version uses games from ${escapeHtml(months || 'an unrecorded month')}. A month of Lichess is tens of gigabytes, so ${spread ? `I take games from ${manifest.slices} places spread across it` : 'I start at the first day and stop when there&rsquo;s enough'}. That was ${(manifest.gamesScanned || 0).toLocaleString()} games this time, and ${(manifest.gamesUsed || 0).toLocaleString()} of them passed the filters below.${played}${spread ? '' : ' If something changed later in the month, it won&rsquo;t show up here.'}</p>
       <p>The count was done on ${longDate(manifest.retrievedAt || BUILD_DATE)}.</p>`
     : `<p>This version asks the <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer</a> for its numbers. It asked on ${longDate(BUILD_DATE)}. The games behind it are free for anyone to use, at <a href="https://database.lichess.org" rel="noopener noreferrer">database.lichess.org</a>.</p>`;
 
@@ -931,7 +933,7 @@ function renderMethodologyPage({ nav, manifest = null, thresholds, minGamesForPc
   const uncontrolledSection = `<ul>
       <li><strong>Who plays what.</strong> The people who choose the London and the people who choose the Scotch aren&rsquo;t the same, and some of the difference between two openings is down to that. Balanced games fix the rating difference but not this.</li>
       <li><strong>Clock settings.</strong> Blitz covers several time controls and they&rsquo;re all counted together.</li>
-      <li><strong>The date.</strong> The games come from the start of one month, as described above.</li>
+      <li><strong>The date.</strong> The games come from ${spread ? 'one month' : 'the start of one month'}, as described above.</li>
       <li><strong>Rating is not everything.</strong> Two players with the same rating can understand very different things about a position.</li>
     </ul>`;
 

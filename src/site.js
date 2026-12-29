@@ -43,6 +43,11 @@ function setPlayedDates(range) {
   playedOn = !range ? '' : range[0] === range[1] ? `on ${longDate(range[0])}` : `between ${longDate(range[0])} and ${longDate(range[1])}`;
 }
 
+/** 'on November 1, 2026', or '' when this build has no counted games. */
+function playedText() {
+  return playedOn;
+}
+
 /** "From games played on November 1, 2026", or when they were counted if that's all there is. */
 function gamesFromText(dataDate) {
   return playedOn ? `From games played ${playedOn}` : `Counted on ${longDate(dataDate)}`;
@@ -95,7 +100,7 @@ module.exports = {
   CONTENT_REVISED,
   lastChanged,
   longDate,
-  setPlayedDates, gamesFromText, dataSourceHtml,
+  setPlayedDates, playedText, gamesFromText, dataSourceHtml,
   absoluteUrl,
   pageTitle,
 };

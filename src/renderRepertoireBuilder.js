@@ -143,6 +143,7 @@ main .rb-tree li { max-width: none; margin: 0; }
   .rb-tree-panel { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 2px solid var(--color-text); }
   #rb-board { width: min(100%, 44svh); margin-inline: auto; }
 }
+@media (max-width: 350px) { .rb-moves th { white-space: normal; } .rb-moves :is(th, td) { padding-inline: var(--space-1); } }
 @media (max-width: 767px) and (min-height: 560px) {
   .rb-board-col { position: sticky; top: 0; z-index: 2; margin-inline: calc(-1 * var(--gutter)); padding: var(--space-1) var(--gutter); background: var(--color-bg); }
 }
@@ -250,7 +251,7 @@ ${renderDocumentHead({ ads: false, title, description, canonical, ogType: 'websi
         <section>
           <h2>Keep a copy</h2>
           <p>Your repertoires stay in this browser. Nothing is sent to me, so I can&rsquo;t get them back for you. Safari deletes what a site has stored after about a week without a visit. Save a PGN, and you can load it back in here or open it in Lichess.</p>
-          <p><a href="keep.html">Keep a copy or move it to another device</a></p>
+          <p><a href="keep.html">Move everything to another device</a></p>
           <div class="rb-buttons">
             <button type="button" class="rb-button" id="rb-export-btn" disabled>Save as PGN</button>
             <button type="button" class="rb-button" id="rb-copy-btn" disabled>Copy the PGN</button>
