@@ -2,9 +2,10 @@
 
 /**
  * One video lesson per opening on the tier list, with its creator. Titles,
- * names, lengths and channel links are YouTube's own, read on December 27, 2026, and
- * every creator here allows embedding. To swap one, change its line; an
- * opening without a line shows no video.
+ * names, lengths and channel links are YouTube's own, read on December 27,
+ * 2026, and every creator here allows embedding. The King's Gambit one was
+ * read on December 29, and whether it plays embedded wasn't checked. To swap
+ * one, change its line; an opening without a line shows no video.
  */
 
 const OPENING_VIDEOS = {
@@ -36,6 +37,7 @@ const OPENING_VIDEOS = {
   'queens-gambit-accepted': { id: '-FvJC_j5ZTY', minutes: 5, title: "Chess Openings: How to Play the Queen's Gambit Accepted", channel: 'Chess.com', channelUrl: 'https://www.youtube.com/@chess' },
   'queens-gambit-declined': { id: 'Vs78ZWvoB2U', minutes: 38, title: "Queen's Gambit Declined Repertoire for Black", channel: 'Hanging Pawns', channelUrl: 'https://www.youtube.com/@HangingPawns' },
   'slav-defense': { id: 'OnK3kuFs5Oc', minutes: 12, title: 'Chess Openings - How to Play the Slav Defense', channel: 'Chess.com', channelUrl: 'https://www.youtube.com/@chess' },
+  'kings-gambit': { id: '92XYzS-vUOc', minutes: 10, title: "King's Gambit: Chess Opening Strategy, Moves & Ideas to WIN More Games | Accepted Variation", channel: 'Chess Talk', channelUrl: 'https://www.youtube.com/channel/UC6HDXr-sNPnWLF_Q-y3KduA' },
   'kings-gambit-accepted': { id: 'viCjnlf6ots', minutes: 10, title: "The King's Gambit Accepted explained by GM Ian", channel: 'Chessable', channelUrl: 'https://www.youtube.com/@Chessable' },
   'dutch-defense': { id: 'hVNzZi0EBfo', minutes: 18, title: 'Introduction to the Dutch Defense · Chess Openings', channel: 'Hanging Pawns', channelUrl: 'https://www.youtube.com/@HangingPawns' },
   'nimzo-indian-defense': { id: 'ZHzl8RpUyRo', minutes: 22, title: 'How to Play The Nimzo Indian | Step by Step!!', channel: 'Miodrag Perunovic', channelUrl: 'https://www.youtube.com/@MiodragPerunovicOfficial' },

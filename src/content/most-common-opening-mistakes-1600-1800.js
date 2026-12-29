@@ -2,6 +2,7 @@
 
 const { atBand } = require('../ratingBands');
 const { sideName } = require('../render');
+const { OPENINGS } = require('../openings');
 
 const { weakestRepliesHtml } = require('./weakestReplies');
 
@@ -18,7 +19,7 @@ const { OTHER_BANDS, mistakesPageSlug } = require('./mostCommonOpeningMistakesBy
 const meta = {
   slug: SLUG,
   title: 'The most common opening mistakes at 1600-1800',
-  description: "The popular opening moves that score worst at 1600-1800, counted from Lichess games in 12 openings.",
+  description: `The popular opening moves that score worst at 1600-1800, counted from Lichess games in ${OPENINGS.length} openings.`,
   targetQuery: 'most common opening mistakes club level',
   related: [],
 };

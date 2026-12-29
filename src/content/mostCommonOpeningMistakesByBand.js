@@ -37,6 +37,7 @@ const { weakestRepliesHtml } = require('./weakestReplies');
  */
 
 const { BANDS, bandSlug } = require('./bestOpeningsByRatingBand');
+const { OPENINGS } = require('../openings');
 
 const ORIGINAL_BAND = '1600-1800';
 const OTHER_BANDS = BANDS.filter((b) => b !== ORIGINAL_BAND);
@@ -61,7 +62,7 @@ function createPage(band) {
   const meta = {
     slug,
     title: `The most common opening mistakes ${atBand(band)}`,
-    description: `The popular opening moves that score worst ${atBand(band)}, counted from Lichess games in 12 openings.`,
+    description: `The popular opening moves that score worst ${atBand(band)}, counted from Lichess games in ${OPENINGS.length} openings.`,
     targetQuery: `most common opening mistakes ${atBand(band)}`,
     related: [],
   };

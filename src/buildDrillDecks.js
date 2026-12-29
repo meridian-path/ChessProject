@@ -15,7 +15,7 @@
  *     move with a lucky month is never what gets taught.
  */
 
-const { explorerShapedResponse } = require('./aggregateSource');
+const { explorerShapedResponse, familySlugs, familyHolding } = require('./aggregateSource');
 const { posKeyFor } = require('./bandShards');
 const { scoreInterval } = require('./stats');
 const { RATING_BAND_KEYS } = require('./ratingBands');
@@ -45,36 +45,6 @@ function sideToMove(play) {
   return play.length % 2 === 0 ? 'white' : 'black';
 }
 
-function familySlugs(aggregates) {
-  return (aggregates.manifest.shards || [])
-    .map((s) => /^f\/(.+)\.json$/.exec(s.file))
-    .filter(Boolean)
-    .map((m) => m[1]);
-}
-
-/**
- * Positions past the first few plies are filed under whichever opening
- * family the games belong to (1.d4 d5 2.c4 e6 sits under the Queen's Gambit
- * Declined, not "queens-gambit"), so the family has to be searched for. When
- * more than one holds the position, the one with the most games wins.
- */
-function familyHolding({ aggregates, families, band, posKey }) {
-  let best = null;
-  let bestGames = 0;
-  for (const slug of families) {
-    const data = aggregates.family(slug);
-    const byBand = data && data.positions && data.positions[band];
-    const record = byBand && byBand[DECK_POOL] && byBand[DECK_POOL][posKey];
-    if (!record) continue;
-    const games = record[0] + record[1] + record[2];
-    if (games > bestGames) {
-      best = slug;
-      bestGames = games;
-    }
-  }
-  return best;
-}
-
 // The same early positions come up in deck after deck.
 const lookedUp = new WeakMap();
 function lookupPosition(args) {
@@ -87,7 +57,7 @@ function lookupPosition(args) {
 }
 
 function readPosition({ aggregates, families, band, play }) {
-  const familySlug = familyHolding({ aggregates, families, band, posKey: posKeyFor(play).posKey });
+  const familySlug = familyHolding({ aggregates, families, band, pool: DECK_POOL, posKey: posKeyFor(play).posKey });
   const response = explorerShapedResponse({ aggregates, play, band, pool: DECK_POOL, familySlug });
   const total = response.white + response.draws + response.black;
   const forWhite = sideToMove(play) === 'white';

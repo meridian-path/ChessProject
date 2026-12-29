@@ -80,6 +80,18 @@ function findT0CrossLink(familyEntry) {
   return match ? { label: match.name, href: `${match.slug}.html` } : null;
 }
 
+/**
+ * The full page of the opening a family is one branch of, such as the King's
+ * Gambit for the King's Gambit Accepted. It goes with the related openings,
+ * because the family isn't the same opening and keeps its own video, side
+ * and deck. The full page links down through ecoFamilies.js's
+ * variationPagesForOpening(), which goes by the same rule.
+ */
+function findParentLink(familyEntry) {
+  const parent = OPENINGS.find((o) => familyEntry.family.startsWith(`${o.name} `));
+  return parent ? { label: `${parent.name} (full page)`, href: `${parent.slug}.html`, note: 'Common replies, mistakes and master games.' } : null;
+}
+
 /** The link to practice this family, when it has a deck. `drillPages` maps an opening's slug to its page. */
 function findDrillCrossLink(familyEntry, drillPages) {
   const match = OPENINGS.find((o) => o.name === familyEntry.family);
@@ -208,7 +220,8 @@ async function buildEcoPages({ fetchImpl = fetch, outDir = OUT_DIR, nav, aggrega
     const bandStats = buildFamilyBandStats({ side: mainLineSide, bandResponses });
     const t0CrossLink = findT0CrossLink(familyEntry);
     const drillCrossLink = findDrillCrossLink(familyEntry, drillPages);
-    const relatedFamilies = pickRelatedFamilies(familyEntry, t1);
+    const parentLink = findParentLink(familyEntry);
+    const relatedFamilies = [...(parentLink ? [parentLink] : []), ...pickRelatedFamilies(familyEntry, t1)];
     // Noindexed when the main line has fewer than minGamesForPct games at
     // EVERY rating band: every row of the one table this page exists to
     // show (renderBandsTable, src/renderContent.js) then reads "Not enough
@@ -259,6 +272,7 @@ module.exports = {
   buildEcoPages,
   fetchFamilyBandResponses,
   findT0CrossLink,
+  findParentLink,
   findDrillCrossLink,
   pickRelatedFamilies,
   buildVolumeCodeRows,

@@ -105,6 +105,8 @@ function loadAggregatesCached(dir) {
  *   2026-08-15 shard-size fix, src/ingest/aggregate.js); pass
  *   ecoFamilies.js's slugifyFamilyName(openingName) or an already-known
  *   family slug.
+ * @param {boolean} [args.anyFamily] look through every shard for a deeper
+ *   position that isn't in that one.
  * @param {number} [args.moves] max candidate moves returned, matching
  *   fetchExplorerMoves' own `moves` param -- applied by slicing the
  *   aggregate's already-sorted (most-played-first) move list, since the
@@ -130,6 +132,7 @@ async function fetchMoves({
   band,
   pool = DEFAULT_POOL,
   familySlug,
+  anyFamily = false,
   moves,
   ratings,
   speeds,
@@ -140,7 +143,7 @@ async function fetchMoves({
 } = {}) {
   if (aggregatesAvailable(dir)) {
     const aggregates = loadAggregatesCached(dir);
-    const response = explorerShapedResponse({ aggregates, play, band, pool, familySlug });
+    const response = explorerShapedResponse({ aggregates, play, band, pool, familySlug, anyFamily });
     // Enriches each candidate move with the BALANCED totals of the position
     // that move LEADS TO (WS-3.3 condition 4, the transposition check) --
     // only possible on the aggregate path, since it needs a second
@@ -153,7 +156,7 @@ async function fetchMoves({
     // as a zero.
     const enrichedMoves = (response.moves || []).map((m) => ({
       ...m,
-      resultingBalanced: resultingPositionBalanced({ aggregates, play, uci: m.uci, band, pool, familySlug }),
+      resultingBalanced: resultingPositionBalanced({ aggregates, play, uci: m.uci, band, pool, familySlug, anyFamily }),
     }));
     const limitedMoves = typeof moves === 'number' && enrichedMoves.length > moves
       ? enrichedMoves.slice(0, moves)

@@ -14,12 +14,14 @@
 // evaluation" discipline most-common-opening-mistakes-1600-1800.js already
 // uses. It will under-classify (many real moves match none of the three
 // patterns) rather than guess -- see classifyMove()'s doc.
+const { OPENINGS } = require('../openings');
+
 const SLUG = 'opening-principles-by-win-rate';
 
 const meta = {
   slug: SLUG,
   title: 'Opening principles, by win rate',
-  description: 'Do developing moves and center pawn moves score better than the rest? The common replies to 12 openings, sorted by the opening rule they follow.',
+  description: `Do developing moves and center pawn moves score better than the rest? The common replies to ${OPENINGS.length} openings, sorted by the opening rule they follow.`,
   targetQuery: 'opening principles win rate',
   related: [],
 };

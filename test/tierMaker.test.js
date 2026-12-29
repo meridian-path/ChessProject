@@ -17,7 +17,7 @@ test('every letter in a link means one opening, and shared links keep working', 
   assert.equal(new Set(codes).size, codes.length);
   codes.forEach((c) => assert.match(c, /^[a-zA-Z0-9]$/));
   // Changing any of these breaks links people have already sent.
-  assert.equal(codes.join(''), 'abcdefghijklmnopqrstuvwxyzABCDEF');
+  assert.equal(codes.join(''), 'abcdefghijklmnopqrstuvwxyzABCDEFG');
   Object.keys(OPENING_VIDEOS).forEach((slug) => assert.ok(OPENING_CODES[slug], `${slug} needs a letter`));
 });
 

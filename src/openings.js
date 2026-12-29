@@ -14,7 +14,12 @@
  * hand-written paragraph of opening-specific chess commentary (typical
  * plans, structures, key ideas) rendered on that opening's own page
  * alongside the live Explorer data -- added to raise these pages' prose/
- * data ratio; every entry must carry one.
+ * data ratio; every entry must carry one. `related` names the openings to
+ * link at the foot of the page; without it the page gets three others for the
+ * same color.
+ *
+ * New openings go at the end: the share pictures and the pages' own
+ * suggestions count from the start of the list.
  *
  * Pure data + pure helpers only -- no I/O, unit-testable in isolation.
  */
@@ -171,6 +176,43 @@ const OPENINGS = [
       { uci: 'c7c6', san: 'c6' },
     ],
   },
+  {
+    slug: 'english-opening',
+    name: 'English Opening',
+    ecoHint: 'A10',
+    side: 'white',
+    related: ['queens-gambit', 'sicilian-defense', 'kings-indian-defense'],
+    strategy: "The c-pawn guards d5, and White's own center pawns stay home for now. Nc3, g3 and Bg2 usually come next, so a knight and a bishop are looking at d5 as well. Against 1...e5 White tends to play on the queenside with Rb1 and b4, while Black looks for something on the kingside. It starts slowly. Your opponents will have something ready for 1.e4 and something else for 1.d4, and this is neither, so you may both be thinking by move three.",
+    line: [
+      { uci: 'c2c4', san: 'c4' },
+    ],
+  },
+  {
+    slug: 'vienna-game',
+    name: 'Vienna Game',
+    ecoHint: 'C25',
+    side: 'white',
+    related: ['kings-gambit', 'italian-game', 'scotch-game'],
+    strategy: "The knight guards e4 and stays out of the f-pawn's way. White would like to play f4 next, and that works best after 2...Nf6, because the e-pawn can then run at Black's knight. After 2...Nc6 you can also go 3.Bc4 and d3 and keep f4 for later. If you play 3.Bc4 against 2...Nf6, know what to do about 3...Nxe4. Take the knight and ...d5 forks your knight and your bishop.",
+    line: [
+      { uci: 'e2e4', san: 'e4' },
+      { uci: 'e7e5', san: 'e5' },
+      { uci: 'b1c3', san: 'Nc3' },
+    ],
+  },
+  {
+    slug: 'kings-gambit',
+    name: "King's Gambit",
+    ecoHint: 'C30',
+    side: 'white',
+    related: ['vienna-game', 'italian-game', 'scotch-game'],
+    strategy: "White offers a pawn to get Black's e-pawn out of the center. If Black takes it, White plays Nf3, Bc4 and d4, castles, and goes after f7. The cost is your own king, since the f-pawn was covering it. That's why 3.Nf3 nearly always comes first: it stops the queen check on h4. You're a pawn down with a drafty king, so the attack had better work. Black doesn't have to take, either. 2...d5 hits back in the center, and 2...Bc5 stops White from castling for a while.",
+    line: [
+      { uci: 'e2e4', san: 'e4' },
+      { uci: 'e7e5', san: 'e5' },
+      { uci: 'f2f4', san: 'f4' },
+    ],
+  },
 ];
 
 // Static filenames this build already writes outside of openings.js's own
@@ -221,6 +263,11 @@ function assertOpeningsWellFormed() {
     // judgment, not something a length check can validate).
     if (typeof o.strategy !== 'string' || o.strategy.trim().length < 120) {
       throw new Error(`openings.js: "${o.slug}" is missing real strategy commentary (or it's suspiciously short)`);
+    }
+    for (const slug of o.related || []) {
+      if (slug === o.slug || !getOpening(slug)) {
+        throw new Error(`openings.js: "${o.slug}" names "${slug}" as related, which is not another opening here`);
+      }
     }
     for (const ply of o.line) {
       if (!ply.uci || !ply.san) {

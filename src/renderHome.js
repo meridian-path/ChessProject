@@ -18,7 +18,7 @@ const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { renderLineDiagram } = require('./lineDiagram');
 const { openingMarkSvg } = require('./openingMark');
 const { RATING_BANDS } = require('./processRepertoire');
-const { sanText } = require('./winRates');
+const { bestOpenings, buildWinRates, sanText } = require('./winRates');
 const { dailySummary } = require('./dailyPuzzles');
 const { dailyTeaser } = require('./dailyTeaser');
 const { homeJsonLd } = require('./structuredData');
@@ -63,14 +63,20 @@ main .hero-list li { max-width: none; border-bottom: 1px solid currentColor; }
 .home-daily .action-link--primary { margin-top: var(--space-3); background: var(--sheet-canary); border-color: var(--sheet-canary); color: var(--on-canary); }
 @media (min-width: 800px) { .home-daily { grid-template-columns: repeat(2, minmax(0, 1fr)); } .home-daily-text { display: grid; justify-items: start; padding-left: var(--space-8); } }
 .home-openings { margin-top: var(--space-8); }
-.poster { overflow-wrap: break-word; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); margin: var(--space-5) calc(50% - 50vw) 0; }
+/* Three or five to a row, so the last row of fifteen is always full. */
+.poster { overflow-wrap: break-word; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--space-5) calc(50% - 50vw) 0; }
 .poster a > * { min-width: 0; max-width: 100%; }
-@media (min-width: 900px) { .poster { grid-template-columns: repeat(6, 1fr); } }
 .poster a { display: grid; grid-template-rows: auto 1fr; padding: clamp(0.875rem, 1.6vw, 1.75rem); color: var(--on-canary); background: var(--sheet-canary); text-decoration: none; }
 .poster a.is-black { background: var(--sheet-pink); color: var(--on-pink); }
 .poster a:hover { background: var(--color-ink-9); color: var(--color-ink-0); --mark-core: var(--color-ink-9); }
 .poster b { display: block; margin-top: var(--space-2); font: var(--weight-bold) condensed 1.375rem/1.05 var(--font-display); }
 .poster span { font-size: var(--text-sm); }
+@media (min-width: 900px) { .poster { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 599px) {
+  .poster a { padding: var(--space-3) var(--space-2); }
+  .poster b { font-size: 1.125rem; }
+}
+@media (max-width: 359px) { .poster b { font-size: 1rem; } }
 .home-ratings { margin-top: var(--space-8); }
 .home-work { margin-top: var(--space-8); }
 @media (min-width: 720px) {
@@ -182,18 +188,19 @@ function posterHtml(entries) {
     return `<a${black ? ' class="is-black"' : ''} href="${escapeHtml(e.openingConfig.slug)}.html">${openingMarkSvg(e.openingConfig.line, { flip: black })}<span><b>${displayName(e.model.name)}</b>${at ? `${formatPct(at.score)}% for ${sideName(e.openingConfig.side)}` : `For ${sideName(e.openingConfig.side)}`}</span></a>`;
   }).join('');
   return `<section class="home-openings">
-      <h2>The 12 main openings</h2>
+      <h2>The ${entries.length} main openings</h2>
       <p>Each drawing shows the opening&rsquo;s first moves, with White&rsquo;s as open lines and Black&rsquo;s as solid ones. Yellow is for White and pink is for Black. There&rsquo;s also a <a href="openings.html">longer list ranked by win rate</a>.</p>
       <div class="poster">${cells}</div>
     </section>`;
 }
 
-function ratingsHtml(entries, repertoireHref) {
+/** The best ones come from bestOpenings(), the same as on every other page. */
+function ratingsHtml(winRates, repertoireHref) {
   const cols = BANDS.map((band) => {
     const best = (side) => {
-      const top = ranked(entries, side, band)[0];
-      return top && top.at
-        ? `<a href="${escapeHtml(top.entry.openingConfig.slug)}.html">${displayName(top.entry.model.name)}</a>, ${formatPct(top.at.score)}%`
+      const { best: top } = bestOpenings(winRates, band, side);
+      return top
+        ? `<a href="${escapeHtml(top.href)}">${displayName(top.name)}</a>, ${formatPct(top.bands[band].score)}%`
         : 'Not enough games yet';
     };
     const slug = bandSlug(band);
@@ -204,7 +211,7 @@ function ratingsHtml(entries, repertoireHref) {
   }).join('\n        ');
   return `<section class="home-ratings" id="rating-band">
       <h2>The best openings change with your rating</h2>
-      <p>These are picked from the ${entries.length} openings above. Some rarer ones score higher, and they&rsquo;re in <a href="openings.html">the full ranking</a>.</p>
+      <p>These are the best scores among the openings people play a lot. Some rarer ones score higher, and they&rsquo;re in <a href="openings.html">the full ranking</a>.</p>
       <div class="rating-grid">
         ${cols}
       </div>
@@ -225,14 +232,14 @@ function workHtml(drillFile, builderFile) {
     </section>`;
 }
 
-function renderHomePage({ entries = [], drillFile = null, nav, legalLinks, reportFile, builderFile, repertoireHref }) {
+function renderHomePage({ entries = [], winRates = buildWinRates({ entries }), drillFile = null, nav, legalLinks, reportFile, builderFile, repertoireHref }) {
   const description = 'Build a chess opening repertoire from what players at your rating play. Win rates from Lichess games, from under 1200 to 2000+. Free to use.';
   const sections = [
     heroHtml(entries, builderFile),
     reportHtml(reportFile),
     dailyHtml(),
     posterHtml(entries),
-    entries.length > 0 ? ratingsHtml(entries, repertoireHref) : '',
+    entries.length > 0 ? ratingsHtml(winRates, repertoireHref) : '',
     workHtml(drillFile, builderFile),
   ].filter(Boolean).join('\n\n    ');
   return `<!DOCTYPE html>

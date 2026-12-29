@@ -19,7 +19,7 @@ const OPENING_CODES = {
   'modern-defense': 'p', 'owen-defense': 'q', 'englund-gambit': 'r', 'french-defense': 's', 'pirc-defense': 't',
   'philidor-defense': 'u', 'scandinavian-defense': 'v', 'nimzowitsch-defense': 'w', 'petrovs-defense': 'x', 'alekhine-defense': 'y',
   'queens-gambit-accepted': 'z', 'queens-gambit-declined': 'A', 'slav-defense': 'B', 'kings-gambit-accepted': 'C', 'dutch-defense': 'D',
-  'kings-indian-defense': 'E', 'nimzo-indian-defense': 'F',
+  'kings-indian-defense': 'E', 'nimzo-indian-defense': 'F', 'kings-gambit': 'G',
 };
 
 function emptyList() {

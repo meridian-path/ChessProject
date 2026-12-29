@@ -2,13 +2,14 @@
 
 const { atBand, gamesCountText } = require('../ratingBands');
 const { sideName } = require('../render');
+const { OPENINGS } = require('../openings');
 
 const SLUG = 'best-chess-openings-for-beginners';
 
 const meta = {
   slug: SLUG,
   title: 'Best chess openings for beginners, by win rate',
-  description: 'Which chess openings win most for newer players? 12 openings ranked by results under 1200 on Lichess, for White and for Black.',
+  description: `Which chess openings win most for newer players? ${OPENINGS.length} openings ranked by results under 1200 on Lichess, for White and for Black.`,
   targetQuery: 'best chess openings for beginners',
   related: [],
 };

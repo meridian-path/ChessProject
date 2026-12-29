@@ -475,9 +475,10 @@ function bandPickerHtml() {
     </div>`;
 }
 
-function indexPage(contentEntries = [], drillFile = null) {
+function indexPage(contentEntries = [], drillFile = null, winRates = undefined) {
   return renderHomePage({
     entries: contentEntries,
+    winRates,
     drillFile,
     nav: STATIC_NAV,
     legalLinks: LEGAL_LINKS,
@@ -841,7 +842,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     drillPages: openingDrillPages,
   });
 
-  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles } = await buildContentPages({
+  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles, winRates } = await buildContentPages({
     fetchImpl: cachedFetchImpl,
     outDir: OUT_DIR,
     nav: STATIC_NAV,
@@ -933,7 +934,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     );
   }
 
-  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, 'index.html'), indexPage(contentEntries, drillFile, winRates), 'utf8');
   // player.html itself is now the redirect stub written earlier in this
   // function (spec 3.2) -- playerLookupPage()/buildPlayerLookupBundle()
   // stay exported (test/buildStatic.test.js exercises them directly) but

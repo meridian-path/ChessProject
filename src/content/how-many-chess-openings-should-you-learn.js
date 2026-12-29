@@ -34,7 +34,7 @@
  * site measured. The only site-own claim is a plain count of what this
  * build itself tracks (ctx.entries.length, split by side) -- not a ranking,
  * not a score, just an honest number, and NOT presented as evidence for the
- * 2-4 recommendation above (this site's own 12-opening build is bigger than
+ * 2-4 recommendation above (this site's own list of full pages is bigger than
  * that number, not a confirmation of it -- an earlier draft of the
  * paragraph below made exactly that mistake, caught in review).
  *
