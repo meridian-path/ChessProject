@@ -1214,11 +1214,6 @@ ${designTokensCss(THEME_ROLES.dark)}
     margin-right: var(--space-2);
     white-space: nowrap;
   }
-  .variation-group-label {
-    font-weight: var(--weight-bold);
-    color: var(--color-text);
-    margin: var(--space-3) 0 var(--space-1);
-  }
   .eco-index-table td.eco-names span + span::before { content: ", "; }
 
   .pagination {

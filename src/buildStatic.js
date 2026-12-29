@@ -1102,12 +1102,10 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   assertNoTokenLeak(OUT_DIR, getApiToken());
   assertNoPlaceholderLeak(OUT_DIR);
 
-  // A T1 ECO family hub page whose main line
-  // has too few games at every rating band today (buildEcoPages.js's own
-  // `noindex` -- computed fresh each build from live Explorer data) stays
-  // out of the sitemap until real numbers exist. Not a fixed list: any
-  // family graduates automatically the moment its own game count clears
-  // minGamesForPct at a single band, with no code change here.
+  // A T1 ECO family hub page without enough results (buildEcoPages.js's
+  // worthIndexing, computed fresh each build) stays out of the sitemap. Not
+  // a fixed list: a family gets in as soon as its counts are high enough,
+  // with no code change here.
   const noindexEcoFiles = new Set(ecoWritten.filter((e) => e.noindex).map((e) => e.file));
   // WS-1 placeholder pages carry `noindex` themselves (renderDocumentHead's
   // `noindex: true`, set by each renderer while its own module's
@@ -1172,7 +1170,7 @@ async function main() {
     for (const { file } of contentWritten) {
       console.log(`  - ${file}`);
     }
-    console.log(`  - ${ecoWritten.length} ECO pages (T1 family hubs + T2 volume/browse indexes, Phase 7d)${ecoWritten.some((e) => e.noindex) ? ` -- ${ecoWritten.filter((e) => e.noindex).length} family hub(s) still noindex (main line has too few games at every rating band)` : ''}`);
+    console.log(`  - ${ecoWritten.length} ECO pages (T1 family hubs + T2 volume/browse indexes, Phase 7d)${ecoWritten.some((e) => e.noindex) ? ` -- ${ecoWritten.filter((e) => e.noindex).length} family hub(s) still noindex (too few results for the main line and the variations)` : ''}`);
     console.log(`  - ${ecoExplorerResult.file} + eco-explorer.js + ${ecoExplorerResult.lineIndexFile} + ${ecoExplorerResult.reverseLookupFile} (interactive ECO explorer, Phase 7e, ${ecoExplorerResult.lineIndexCount.toLocaleString()} search rows, ${ecoExplorerResult.reverseLookupCount.toLocaleString()} reverse-lookup positions)`);
     console.log('  - compare-openings.html + compare-openings.js (Compare Openings tool, site-audit item 11)');
     console.log('  - privacy.html, about.html, contact.html, ads.txt (compliance pages)');

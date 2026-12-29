@@ -604,7 +604,7 @@ function buildFaqEntries(entries, { manifest = null } = {}) {
     {
       question: 'Are these stats from blitz or classical games?',
       answerHtml: manifest
-        ? `<p>Blitz. I leave out bullet, rapid and classical so that all the pages can be compared with each other. The <a href="methodology.html">methodology page</a> has the details.</p>`
+        ? `<p>Blitz, nearly everywhere. I leave out bullet, rapid and classical so that the pages can be compared with each other. The lists of variations and the traps count every speed, because rare lines need the games. The <a href="methodology.html">methodology page</a> has the details.</p>`
         : `<p>Blitz and rapid games from the Lichess database. Classical and bullet games are not included, because most ratings have too few of them to give a reliable percentage.</p>`,
     },
     {

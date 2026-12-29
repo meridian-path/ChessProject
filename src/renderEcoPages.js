@@ -14,7 +14,7 @@
  * design-standards.md's "conform at the interaction layer" rule.
  */
 
-const { escapeHtml, displayName, sideName, renderDocumentHead, renderHeader, renderFooter, wrapTable } = require('./render');
+const { escapeHtml, displayName, formatPct, sideName, renderDocumentHead, renderHeader, renderFooter, wrapTable } = require('./render');
 const { SITE_NAME, absoluteUrl, dataSourceHtml, pageTitle } = require('./site');
 const { breadcrumbJsonLd, itemListJsonLd, definedTermSetJsonLd } = require('./structuredData');
 const { pieceAttributionHtml, spriteDefsHtml } = require('./boardSvg');
@@ -25,10 +25,12 @@ const {
   renderBreadcrumb,
   renderRelated,
   renderBandsTable,
-  formatSanLine,
   lichessAnalysisUrl,
 } = require('./renderContent');
-const { buildVariationTree, familyHubFilename } = require('./ecoFamilies');
+const { familyHubFilename } = require('./ecoFamilies');
+const { sanText } = require('./winRates');
+const { withThe } = require('./withThe');
+const { RANKED_GAMES, USEFUL_LINES, other, mostPlayed, ranked, bestLine } = require('./lineResults');
 
 // Standard ECO (Encyclopaedia of Chess Openings) volume descriptions -- the
 // same five-way split the classification itself has used since its first
@@ -81,128 +83,215 @@ function ecoRangeLabel(ecoCodes) {
   return `${ecoCodes[0]}–${ecoCodes[ecoCodes.length - 1]}`;
 }
 
-/**
- * One dataset row's own row markup: an ECO chip + full SAN move text,
- * optionally prefixed with a label (used when more than one line shares a
- * node -- see renderVariationTreeNode below -- so each transposition is
- * still individually identifiable by its own move order).
- *
- * The label and move text are separate flex children (`.rep-node-row` is
- * `display: flex` with its own `gap`, src/render.js) rather than one span
- * joined by a text separator -- a family with hundreds of named lines (e.g.
- * Sicilian Defense, 391 rows) repeated a textual "label -- moves" em-dash
- * separator once per row, which was the single largest source of
- * scripts/emDashDensity.js's site-wide failures: not prose style, a UI
- * separator character reused at row-per-line scale. No separator character
- * is needed at all once label/moves are distinct elements -- same
- * convention this row already uses for the eco-chip span.
- */
-function renderLineRow(line, label) {
-  const labelHtml = label ? `<span class="rep-node-label">${displayName(label)}</span>` : '';
-  return `<div class="rep-node-row"><span class="eco-chip">${escapeHtml(line.eco)}</span>${labelHtml}<span>${escapeHtml(formatSanLine(line.plies))}</span></div>`;
+// The table shows this many names before the rest go behind a button.
+const OPEN_ROWS = 30;
+const LIST_ROWS = 5;
+
+const LINES_CSS = `
+.line-facts { margin: var(--space-4) 0 0; border-bottom: 2px solid currentColor; }
+.line-facts > div { border-top: 1px solid currentColor; padding: var(--space-2) 0 var(--space-3); }
+.line-facts > div:first-child { border-top-width: 2px; }
+.line-facts dt { font-size: var(--text-sm); }
+.line-facts dd { margin: 0; max-width: var(--measure); }
+.line-facts .line-answer { margin: var(--space-1) 0; font: var(--weight-bold) condensed clamp(1.625rem, 1.3rem + 1.4vw, 2.5rem)/1.05 var(--font-display); }
+.lines-table { min-width: 0; font-size: var(--text-base); }
+.lines-table tbody th { padding-left: 0; font-weight: inherit; white-space: normal; }
+.lines-table tbody tr:last-child th { border-bottom: 0; }
+.lines-table td { vertical-align: top; }
+.lines-table b { display: block; }
+.line-moves { font-size: var(--text-sm); color: var(--color-muted); }
+.line-rank { margin-bottom: 0; }
+.lines-more { border-bottom: 2px solid var(--color-text); }
+.table-scroll + .lines-more { margin-top: calc(-1 * var(--space-6)); }
+.lines-more summary { cursor: pointer; min-height: 48px; padding: var(--space-3) 0; font-weight: var(--weight-bold); }
+.lines-more .table-scroll { border-bottom: 0; margin: 0; }
+.line-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-text); }
+main .line-list li { max-width: none; margin: 0; padding: var(--space-2) 0; break-inside: avoid; }
+.line-list b { display: block; }
+@media (min-width: 720px) { .line-list { columns: 2; column-gap: var(--space-8); } }
+@media (max-width: 640px) {
+  .lines-table td, .lines-table th { padding-inline: 5px; }
+  .lines-table .ci { display: block; }
+}
+`;
+
+/** Moves with each number tied to its move, so a line never breaks between them. */
+function movesHtml(line) {
+  return escapeHtml(sanText(line.plies).replace(/\. /g, '.\u00a0'));
 }
 
-/**
- * Recursively renders one ecoFamilies.buildVariationTree() node: one row
- * per line in `node.lines` (a node can carry more than one -- the vendored
- * dataset documents that "multiple entries may exist for one opening so
- * common transpositions resolve", e.g. two different move orders both
- * named "Sicilian Defense: Smith-Morra Gambit"), or a plain group label
- * when it's a pure grouping node with no line of its own -- plus a nested
- * <ul class="repertoire-tree"> for its children. Extends the site's
- * existing repertoire-tree markup/CSS (src/render.js) rather than
- * inventing a second tree component (design-standards.md 5.2.2). No link
- * on any row: no per-line page exists yet (that's a future interactive ECO
- * explorer, not yet built), so this never renders a link to a page that
- * doesn't exist.
- */
-function renderVariationTreeNode(node) {
-  const rowsHtml = node.lines.length > 0
-    ? node.lines.map((line) => renderLineRow(line, node.label)).join('')
-    : `<p class="variation-group-label">${displayName(node.label)}</p>`;
-  const children = [...node.children.values()];
-  const childrenHtml = children.length > 0
-    ? `<ul class="repertoire-tree">${children.map((c) => `<li>${renderVariationTreeNode(c)}</li>`).join('')}</ul>`
+/** "Two Knights Defense, Knight Attack" reads as "Two Knights Defense (Knight Attack)" in a sentence. */
+function inSentence(label) {
+  const [first, ...rest] = label.split(', ');
+  return rest.length > 0 ? `${first} (${rest.join(', ')})` : first;
+}
+
+const gamesText = (n) => n.toLocaleString('en-US');
+const marginText = (row) => `\u00b1${row.half.toFixed(1)}`;
+
+/** A line in the middle of a sentence: its name, or its moves when it has none of its own. */
+function named(row) {
+  return row.name ? displayName(withThe(inSentence(row.label))) : movesHtml(row.line);
+}
+
+/** What the first screen says: the variation played most, and the best scoring one when the sample can tell. */
+function factsHtml(results) {
+  const { side } = results;
+  const me = sideName(side);
+  const played = mostPlayed(results);
+  const playedFact = { dt: played.sure ? 'Played most' : 'Probably played most', dd: displayName(played.label), note: `${gamesText(played.games)} games after ${movesHtml(played.line)}. ${me} scores ${formatPct(played.score)}% (${marginText(played)}).` };
+
+  let picker = side;
+  let answer = bestLine(results, side);
+  if (answer.verdict === 'few') {
+    const theirs = bestLine(results, other(side));
+    if (theirs.verdict !== 'few') { answer = theirs; picker = other(side); }
+  }
+  const mine = picker === side;
+  const { verdict, best, next, others, compared } = answer;
+  const bestFact = { dt: mine ? `Best score for ${me}` : `${me} does best against` };
+  if (verdict === 'clear') {
+    bestFact.dd = displayName(best.label);
+    bestFact.note = `${formatPct(best.score)}% (${marginText(best)}) in ${gamesText(best.games)} games after ${movesHtml(best.line)}. Next is ${named(next)}, ${formatPct(next.score)}%, out of ${compared} with ${gamesText(RANKED_GAMES)} games or more.`;
+  } else if (verdict === 'close') {
+    bestFact.dd = 'Too close to call';
+    bestFact.note = `The first two are ${named(best)}, ${formatPct(best.score)}%, and ${named(next)}, ${formatPct(next.score)}%. ${others > 0 ? `Allow for the margins and ${others === 1 ? 'one' : others} more could be first.` : 'That gap is inside the margins.'}`;
+  } else {
+    bestFact.dt = `Best score for ${me}`;
+    bestFact.dd = 'Too few games to say';
+    bestFact.note = `I want ${gamesText(RANKED_GAMES)} games before I rank a variation, and there aren&rsquo;t two here to compare.`;
+  }
+  return `<dl class="line-facts">${[playedFact, bestFact].map((f) => `<div><dt>${f.dt}</dt><dd><p class="line-answer">${f.dd}</p>${f.note}</dd></div>`).join('')}</dl>`;
+}
+
+function resultRow(row) {
+  return `<tr><th scope="row"><b>${displayName(row.label)}</b><span class="line-moves">${escapeHtml(row.line.eco)} &middot; ${movesHtml(row.line)}</span></th><td class="num">${gamesText(row.games)}</td><td class="num">${formatPct(row.win)}%</td><td class="num">${formatPct(row.score)}% <span class="ci">${marginText(row)}</span></td></tr>`;
+}
+
+function resultTable(rows, caption) {
+  return `<section class="table-scroll" tabindex="0" aria-label="${escapeHtml(caption)}"><table class="lines-table"><thead><tr><th scope="col">Variation</th><th scope="col" class="num">Games</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Score</th></tr></thead><tbody>${rows.map(resultRow).join('\n')}</tbody></table></section>`;
+}
+
+/** The lines with results, most played first. Rare ones, and further positions of a name already shown, wait behind a button. */
+function playedSection(familyEntry, results, sample) {
+  const { family, lineCount } = familyEntry;
+  const { side, main, later, counted } = results;
+  if (counted === 0) return '';
+  const folded = [...main.slice(OPEN_ROWS), ...later].sort((a, b) => b.games - a.games);
+  const more = folded.length > 0
+    ? `\n    <details class="lines-more"><summary>Show ${folded.length} more: ${main.length > OPEN_ROWS ? 'rarer lines, and ' : ''}later positions of the names above</summary>${resultTable(folded, `More ${family} variations`)}</details>`
     : '';
-  return `${rowsHtml}${childrenHtml}`;
+  return `
+
+    <h2>Variations by number of games</h2>
+    <p>I found results for ${counted} of the ${lineCount} named lines in ${displayName(withThe(family))}. They&rsquo;re for ${sideName(side)}, with every rating and speed added together. Most of this site counts blitz only, but rare lines need all the games they can get.${main.slice(0, OPEN_ROWS).some((row) => !row.name && !row.isOpening) ? ' A row that&rsquo;s only a move has no name of its own.' : ''}</p>
+    ${resultTable(main.slice(0, OPEN_ROWS), `${family} variations, most played first`)}${more}
+    <p class="footnote">Wins is the share of games ${sideName(side)} won. Score adds half the draws, and &plusmn; is its margin of error.${sample ? ` I leave out any rating and speed with under ${sample.minGames} games, so the small counts run a little low.` : ''}</p>`;
+}
+
+/** Two short rankings: what the opening's own side can choose, and what the opponent can. */
+function rankedSection(results) {
+  const { side } = results;
+  const [me, them] = [sideName(side), sideName(other(side))];
+  const list = (heading, rows) => (rows.length < 2 ? '' : `<section>
+        <h3>${heading}</h3>
+        <table class="lines-table line-rank"><thead><tr><th scope="col">Variation</th><th scope="col" class="num">${me} scores</th></tr></thead><tbody>${rows.slice(0, LIST_ROWS).map((row) => `<tr><th scope="row"><b>${displayName(row.label)}</b><span class="line-moves">${movesHtml(row.line)}</span></th><td class="num">${formatPct(row.score)}% <span class="ci">${marginText(row)}</span></td></tr>`).join('')}</tbody></table>
+      </section>`);
+  const lists = [list(`${me}&rsquo;s best choices`, ranked(results, side)), list(`${them}&rsquo;s best tries`, ranked(results, other(side)).reverse())].filter(Boolean);
+  return lists.length === 0 ? '' : `
+
+    <h2>Which ones score best</h2>
+    <p>Only lines with ${gamesText(RANKED_GAMES)} games or more, sorted by who makes the last move. If two are closer than their margins, don&rsquo;t read much into the order.</p>
+    <div class="two-up">
+      ${lists.join('\n      ')}
+    </div>`;
+}
+
+/** Every line without a result, and why it has none. */
+function uncountedSection(results, lines, sample) {
+  if (lines.length === 0) return '';
+  const long = sample ? lines.filter((line) => line.plies.length > sample.maxPlies).length : 0;
+  const rare = lines.length - long;
+  const stop = sample ? `past move ${sample.maxPlies / 2}, where my count stops` : '';
+  const few = sample ? `didn&rsquo;t get ${sample.minGames} games at any one rating and speed` : '';
+  let why = '';
+  const one = lines.length === 1;
+  if (sample && long === 0) why = `${one ? 'It' : 'These'} ${few}.`;
+  else if (sample && rare === 0) why = `${one ? 'It runs' : 'These run'} ${stop}.`;
+  else if (sample) why = `${long} of these run${long === 1 ? 's' : ''} ${stop}. The other${rare === 1 ? '' : 's'} ${few}.`;
+  const sorted = lines.slice().sort((a, b) => a.name.localeCompare(b.name) || a.plies.length - b.plies.length);
+  const items = sorted.map((line) => `<li><b>${displayName(line.segments.join(', ') || line.family)}</b><span class="line-moves">${escapeHtml(line.eco)} &middot; ${movesHtml(line)}</span></li>`).join('\n');
+  const some = results && results.counted > 0;
+  return `
+
+    <h2>${some ? `The other ${one ? 'named line' : `${lines.length} named lines`}` : `All ${lines.length} named lines`}</h2>${why ? `\n    <p>${why}</p>` : ''}
+    <details class="lines-more"><summary>Show the names and moves</summary><ul class="line-list">${items}</ul></details>`;
+}
+
+/** The first of these that fits. The last one always has to. */
+function firstFit(options, max) {
+  return options.find((text) => text.length <= max) || options[options.length - 1];
+}
+
+function hubTitle(family, results, hasRatings) {
+  if (results && results.counted >= USEFUL_LINES) return firstFit([pageTitle(`${family} Variations by Win Rate`), pageTitle(`${family} Variations`), pageTitle(family)], 69);
+  if (hasRatings) return firstFit([pageTitle(`${family}: Win Rate and Variations`), pageTitle(`${family} Variations`), pageTitle(family)], 69);
+  return firstFit([pageTitle(`${family}: All Variations and ECO Codes`), pageTitle(`${family} Variations and ECO Codes`), pageTitle(family)], 69);
+}
+
+function hubDescription(familyEntry, results, hasRatings) {
+  const { family, lineCount, ecoCodes } = familyEntry;
+  const played = results && mostPlayed(results);
+  if (!played) {
+    const codes = `ECO ${ecoRangeLabel(ecoCodes)}`;
+    const plain = `${lineCount} named ${family} lines with their moves and codes, ${codes}.`;
+    return firstFit([...(hasRatings ? [`${plain} And how the opening scores at each rating on Lichess.`] : []), plain], 159);
+  }
+  const answer = bestLine(results, results.side);
+  const most = `${withThe(inSentence(played.label))} is ${played.sure ? '' : 'probably '}played most`;
+  const best = answer.verdict === 'clear'
+    ? `, and ${withThe(inSentence(answer.best.label))} scores best for ${sideName(results.side)}`
+    : answer.verdict === 'close' ? ', and no variation is clearly best' : '';
+  const start = `Games, win rate and score for ${results.counted} of ${lineCount} named ${family} lines.`;
+  const upper = (text) => text[0].toUpperCase() + text.slice(1);
+  return firstFit([`${start} ${upper(most)}${best}.`, `${start} ${upper(most)}.`, start], 159);
 }
 
 /**
- * @param {object} familyEntry ecoFamilies.buildFamilyIndex() entry
- * @returns {string} `<ul class="repertoire-tree">...</ul>` covering every
- *   one of the family's lines -- the family's own root-level line(s) (if
- *   any) first, un-indented, then every deeper variation group.
- */
-function renderVariationTree(familyEntry) {
-  const tree = buildVariationTree(familyEntry.lines);
-  const rootItems = tree.lines
-    .map((line) => `<li>${renderLineRow(line, `${familyEntry.family} (main line)`)}</li>`)
-    .join('');
-  const children = [...tree.children.values()];
-  const childItems = children.map((c) => `<li>${renderVariationTreeNode(c)}</li>`).join('');
-  return `<ul class="repertoire-tree">${rootItems}${childItems}</ul>`;
-}
-
-/**
- * T1: one family hub page. Board diagram + 4-band stats are for the
- * family's MAIN LINE ONLY -- the full variation tree below it is built
- * entirely from the CC0 vendored dataset, zero additional Explorer
- * requests per variation.
+ * T1: one family's variations page. The first screen answers which variation
+ * is played most and which scores best; under it are the lines with results,
+ * and the lines without any are folded away.
  *
  * @param {object} opts
  * @param {object} opts.familyEntry ecoFamilies.buildFamilyIndex() entry
  * @param {{side:string, bands:Array}} opts.bandStats processEcoFamilies.buildFamilyBandStats() output
+ * @param {object} [opts.results] lineResults.countLines() output; null when
+ *   the build has no counted games, and the page then only lists the lines.
+ * @param {{minGames:number, maxPlies:number}} [opts.sample] what the count leaves out
  * @param {object} opts.nav
  * @param {{label:string, href:string}|null} [opts.t0CrossLink] this family's
- *   matching T0 deep-dive opening page, when one exists by exact name match
- *   (src/openings.js) -- omitted (no section rendered) otherwise.
+ *   own full page, when it has one (src/openings.js).
+ * @param {{label:string, href:string}|null} [opts.parentLink] the full page of
+ *   the opening this family is one half of: the Queen's Gambit, for its
+ *   Accepted and Declined.
  * @param {{label:string, href:string, note:string}|null} [opts.drillCrossLink]
- *   this family's matching opening drill, when one exists (site-audit item 5,
- *   2026-08-26) -- omitted otherwise, never a fabricated link.
+ *   its practice deck, when it has one.
  * @param {Array<{label:string, href:string}>} [opts.relatedFamilies] up to 3
  *   sibling T1 family hubs.
- * @param {string} [opts.mainLineSide] overrides familyEntry.mainLineSide --
- *   src/buildEcoPages.js's resolveMainLineSide() passes openings.js's own
- *   curated `side` here for the 8 T0-overlapping families (see that
- *   function's own comment for why the raw heuristic needs one override).
- * @param {boolean} [opts.noindex] set by src/buildEcoPages.js when this
- *   family's main line has too few games at every rating band -- see that
- *   call site's own comment for why.
+ * @param {string} [opts.mainLineSide] whose opening it is, when the last move
+ *   of the main line gives the wrong answer (src/buildEcoPages.js).
+ * @param {boolean} [opts.noindex] see src/buildEcoPages.js's worthIndexing().
  */
-function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0CrossLink = null, drillCrossLink = null, relatedFamilies = [], mainLineSide = familyEntry.mainLineSide, noindex = false, strategy = '' }) {
-  const { family, mainLine, ecoCodes, lineCount, volumes } = familyEntry;
-  // An opening with a full page has its lesson there.
+function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, results = null, sample = null, nav, t0CrossLink = null, parentLink = null, drillCrossLink = null, relatedFamilies = [], mainLineSide = familyEntry.mainLineSide, noindex = false, strategy = '' }) {
+  const { family, mainLine, ecoCodes, lineCount } = familyEntry;
+  // An opening with a full page has its lesson and its results by rating there.
   const video = t0CrossLink ? null : OPENING_VIDEOS[familyEntry.slug];
+  const hasRatings = !t0CrossLink && bandStats.bands.some((b) => b.enoughData);
   const filename = familyHubFilename(familyEntry.slug);
   const primaryVolume = mainLine.eco[0];
-  const sanLine = formatSanLine(mainLine.plies);
 
-  // Three-tier fallback, same reasoning as src/renderContent.js's
-  // renderOpeningPage: the 70-char cap (buildContent.js's
-  // assertPageMetadata) is enforced on the DECODED title text, and this
-  // tier's family names run up to 37 chars ("Vienna Gambit, with Max Lange
-  // Defense") -- long enough that the first, most descriptive form doesn't
-  // always fit. The bare-family fallback is guaranteed to fit (37 + the " |
-  // Repertoire Builder" suffix's own ~22 chars is well under 70).
-  // "and", not "&", in the tier-2 fallback specifically: a raw "&" here
-  // renders as the 5-character entity "&amp;" (escapeHtmlText(), used for
-  // <title> content, still escapes a genuine "&"), which was pushing a
-  // handful of longer family names' encoded <title> text back over
-  // html-validate's 70-char long-title budget even though the DECODED
-  // text (what assertPageMetadata below actually checks, and what a
-  // browser/search result actually shows) was comfortably under it.
-  let title = pageTitle(`${family}: All Variations and ECO Codes`);
-  if (title.length > 70) title = pageTitle(`${family} Variations and ECO Codes`);
-  if (title.length > 70) title = pageTitle(family);
-
-  let description = `${lineCount} named ${family} lines across ${ecoCodes.length} ECO code${ecoCodes.length === 1 ? '' : 's'} (${ecoRangeLabel(ecoCodes)}), with Lichess win rates for the main line.`;
-  if (description.length > 160) {
-    description = `${lineCount} named ${family} lines (ECO ${ecoRangeLabel(ecoCodes)}), with Lichess win rates for the main line by rating.`;
-  }
-  if (description.length > 160) {
-    description = `${lineCount} ${family} lines, ECO ${ecoRangeLabel(ecoCodes)}, with Lichess win rates by rating.`;
-  }
-
+  const title = hubTitle(family, results, hasRatings);
+  const description = hubDescription(familyEntry, results, hasRatings);
   const canonical = absoluteUrl(filename);
   const volumeFile = ecoVolumeFilename(primaryVolume);
   const breadcrumbItems = [
@@ -212,30 +301,40 @@ function renderFamilyHubPage({ dataDate = null, familyEntry, bandStats, nav, t0C
     { label: family, href: filename },
   ];
 
+  const counted = results !== null && results.counted > 0;
+  const shown = counted ? mostPlayed(results) : null;
+  const heroLine = shown ? shown.line : mainLine;
   const jsonLd = [
     breadcrumbJsonLd(breadcrumbItems),
-    itemListJsonLd({
-      name: `${family} variations`,
-      items: familyEntry.lines.map((l) => ({ name: l.name })),
-    }),
+    ...(counted ? [itemListJsonLd({ name: `${family} variations, most played first`, items: results.main.filter((row) => row.name).slice(0, OPEN_ROWS).map((row) => ({ name: `${family}: ${row.name}` })) })] : []),
   ].join('\n  ');
+
+  const actions = [
+    ...(drillCrossLink ? [{ href: drillCrossLink.href, label: drillCrossLink.label }] : []),
+    ...(t0CrossLink ? [{ href: t0CrossLink.href, label: 'Replies and common mistakes' }] : []),
+    ...(parentLink ? [{ href: parentLink.href, label: `More on ${withThe(parentLink.label)}` }] : []),
+  ];
+  const actionsHtml = actions.map((a, i) => `<a class="action-link${i === 0 ? ' action-link--primary' : ''}" href="${escapeHtml(a.href)}">${displayName(a.label)}</a>`).join('');
+
+  const ratingHtml = !hasRatings ? '' : `
+
+    <h2>Results by rating</h2>
+    <p>Blitz games only, after ${movesHtml(mainLine)}, for ${sideName(mainLineSide)}.</p>
+    <div class="table-fits">${renderBandsTable({ side: mainLineSide, bands: bandStats.bands })}</div>`;
 
   const related = [
     ...(t0CrossLink ? [{ label: `${t0CrossLink.label} (full page)`, href: t0CrossLink.href, note: 'Common replies, mistakes and master games.' }] : []),
     ...(drillCrossLink ? [drillCrossLink] : []),
     ...relatedFamilies,
   ];
-  // See src/renderContent.js's renderOpeningPage/renderArticlePage for why
-  // this is precomputed rather than interpolated inline as
-  // "    ${renderRelated(...)}" -- renderRelated() legitimately returns ''
-  // for the (common, for a family with no curated cross-link or related
-  // families) case, and that pattern leaves a whitespace-only line.
+  // Carries its own leading newline: renderRelated() is '' for a family with
+  // nothing related, and an indented template line would be left blank.
   const relatedSection = renderRelated(related, 'Related');
   const relatedHtml = relatedSection ? `\n\n    ${relatedSection}` : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
-${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex, extraCss: video ? OPENING_HERO_CSS + VIDEO_CSS : OPENING_HERO_CSS })}
+${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd, noindex, extraCss: OPENING_HERO_CSS + LINES_CSS + (video ? VIDEO_CSS : '') })}
 <body>
 <div class="page">
   ${renderHeader(nav, 'eco', { sheet: mainLineSide === 'white' ? 'canary' : 'pink' })}
@@ -243,26 +342,18 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd,
     ${renderOpeningHero({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
       titleHtml: displayName(family),
-      titleNote: 'all variations and ECO codes',
-      plainName: family,
-      line: mainLine.plies,
+      titleNote: shown ? 'variations by games and win rate' : 'all variations and ECO codes',
+      plainName: shown ? `${family}, ${shown.label}` : family,
+      line: heroLine.plies,
       side: mainLineSide,
-      bands: noindex ? [] : bandStats.bands,
-      introHtml: `<p>${lineCount} named lines, ECO ${escapeHtml(ecoRangeLabel(ecoCodes))}.${noindex ? '' : ' The scores are for the main line shown here.'}</p>`,
-      actionsHtml: t0CrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(t0CrossLink.href)}">Its replies and common mistakes</a>` : (drillCrossLink ? `<a class="action-link action-link--primary" href="${escapeHtml(drillCrossLink.href)}">Practice this opening</a>` : ''),
-      captionHtml: `<a href="${lichessAnalysisUrl(mainLine.plies)}" rel="noopener noreferrer">Open on Lichess</a>`,
-    })}
+      leadHtml: shown ? factsHtml(results) : undefined,
+      introHtml: shown ? '' : `<p>${lineCount} named lines, ECO ${escapeHtml(ecoRangeLabel(ecoCodes))}.${results ? ' None of the variations turned up often enough to count.' : ''}</p>`,
+      actionsHtml,
+      captionHtml: `<a href="${lichessAnalysisUrl(heroLine.plies)}" rel="noopener noreferrer">Open on Lichess</a>`,
+    })}${counted ? playedSection(familyEntry, results, sample) + rankedSection(results) : ''}
 
     <h2>The idea</h2>
-    <p>${displayName(strategy)}</p>${lessonHtml(video)}
-
-    <h2>Main line results by rating</h2>
-    <p>Results after ${escapeHtml(sanLine)}, for ${sideName(mainLineSide)}. The other variations are listed below with their moves, but there are no results for those.</p>
-    ${renderBandsTable({ side: mainLineSide, bands: bandStats.bands })}
-
-    <h2>All ${lineCount} named variations</h2>
-    <p class="repertoire-intro">Names and codes from the free <a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer">lichess.org opening database</a>.</p>
-    ${renderVariationTree(familyEntry)}
+    <p>${displayName(strategy)}</p>${lessonHtml(video)}${ratingHtml}${uncountedSection(results, counted ? results.uncounted : familyEntry.lines, sample)}
 
     <h2>Other openings</h2>
     <p><a href="${escapeHtml(volumeFile)}">ECO Volume ${escapeHtml(primaryVolume)}: ${escapeHtml(VOLUME_LABELS[primaryVolume])} &rarr;</a> &middot;
@@ -471,7 +562,6 @@ module.exports = {
   ecoVolumeFilename,
   ecoIndexPageFilename,
   ecoRangeLabel,
-  renderVariationTree,
   renderFamilyHubPage,
   renderEcoVolumeIndexPage,
   renderEcoIndexPage,
