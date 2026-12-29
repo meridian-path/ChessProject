@@ -11,7 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { lookup, shardUrl, clearCache } = require('../src/browser/bandData.client');
-const { shardKeyFor, positionRecordFrom, buildShard } = require('../src/bandShards');
+const { posKeyFor, shardKeyFor, shortPosKey, positionRecordFrom, buildShard } = require('../src/bandShards');
 
 function fakeFetchServing(shardsByUrl) {
   return async (url) => {
@@ -118,4 +118,44 @@ test('lookup: one fetch() per shard per session -- a second lookup for the same 
 test('lookup: with no fetchImpl available at all (no global fetch), resolves to "unavailable" rather than throwing', async () => {
   const result = await lookup({ play: [], band: '1600-1800', pool: 'blitz', fetchImpl: null });
   assert.equal(result.coverage, 'unavailable');
+});
+
+test('lookup: a position reached by another move order is read from the shard that holds it', async () => {
+  const play = ['d2d4', 'e7e6', 'c2c4', 'd7d5'];
+  const { posKey } = posKeyFor(play);
+  const about = { band: '1600-1800', pool: 'blitz', retrieved: '2026-12-22', minGames: 50, maxPly: 16 };
+  const record = positionRecordFrom({ white: 60, draws: 10, black: 30, moves: [{ uci: 'b1c3', white: 60, draws: 10, black: 30 }] });
+  const fetchImpl = fakeFetchServing({
+    [shardUrl('1600-1800', 'd2d4-e7e6')]: buildShard({ ...about, positions: {}, elsewhere: { 'd2d4-d7d5': [shortPosKey(posKey)] } }),
+    [shardUrl('1600-1800', 'd2d4-d7d5')]: buildShard({ ...about, positions: { [posKey]: record } }),
+  });
+  const found = await lookup({ play, band: '1600-1800', pool: 'blitz', fetchImpl });
+  assert.equal(found.coverage, 'in');
+  assert.equal(found.games, 100);
+  assert.equal(found.moves[0].san, 'Nc3');
+  assert.deepEqual([found.minGames, found.maxPly], [50, 16]);
+
+  const elsewhere = await lookup({ play: ['d2d4', 'e7e6', 'c2c4', 'b7b6'], band: '1600-1800', pool: 'blitz', fetchImpl });
+  assert.equal(elsewhere.coverage, 'out-of-book');
+});
+
+test('lookup: first moves nobody plays have no file, which means no games and not a failed load', async () => {
+  const fetchImpl = fakeFetchServing({ [shardUrl('1600-1800', 'root')]: shardWithStartPosition() });
+  const play = ['a2a3', 'h7h6', 'b2b3'];
+  assert.equal((await lookup({ play, band: '1600-1800', pool: 'blitz', fetchImpl })).coverage, 'out-of-book');
+  clearCache();
+  assert.equal((await lookup({ play, band: '1600-1800', pool: 'blitz', fetchImpl: fakeFetchServing({}) })).coverage, 'unavailable', 'none of the data is there');
+});
+
+test('lookup: a failed load is tried again the next time', async () => {
+  const shard = shardWithStartPosition();
+  let online = false;
+  const fetchImpl = async () => {
+    if (!online) throw new Error('offline');
+    return { ok: true, status: 200, json: async () => shard };
+  };
+  const look = () => lookup({ play: [], band: '1600-1800', pool: 'blitz', fetchImpl });
+  assert.equal((await look()).coverage, 'unavailable');
+  online = true;
+  assert.equal((await look()).coverage, 'in');
 });

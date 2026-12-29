@@ -20,8 +20,11 @@ const { sampleEntries } = require('./helpers/sampleWinRates');
 /** What people play first: d4 does clearly better at one rating, and just as well at the other. */
 function firstMoves(band, d4Wins) {
   const moves = [['e2e4', 50000, 0, 50000, 1700], ['d2d4', d4Wins, 0, 100000 - d4Wins, 1700]];
-  const positions = { [posKeyFor([]).posKey]: [50000 + d4Wins, 0, 150000 - d4Wins, moves] };
-  return ['application/json', JSON.stringify(buildShard({ band, pool: 'blitz', retrieved: '2026-12-22', minGames: 50, positions }))];
+  return shardOf(band, { [posKeyFor([]).posKey]: [50000 + d4Wins, 0, 150000 - d4Wins, moves] });
+}
+
+function shardOf(band, positions) {
+  return ['application/json', JSON.stringify(buildShard({ band, pool: 'blitz', retrieved: '2026-12-22', minGames: 50, maxPly: 16, positions }))];
 }
 
 let server;
@@ -38,6 +41,7 @@ test.before(async () => {
     '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {}, openings: [{ slug: 'italian-game', name: 'Italian Game', side: 'white', line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], href: 'italian-game.html', deck: 'drill.html#opening=italian-game', against: null, score: {}, shares: { '1600-1800': [36, 64] } }] })],
     '/opening-report.js': ['text/javascript', buildOpeningReportBundle()],
     '/data/rep/1600-1800/root.json': firstMoves('1600-1800', 60000),
+    '/data/rep/1600-1800/e2e4-e7e5.json': shardOf('1600-1800', { [posKeyFor(['e2e4', 'e7e5', 'g1f3']).posKey]: [2600, 0, 2420, [['b8c6', 2600, 0, 2400, 1700], ['d7d6', 0, 0, 20, 1700]]] }),
     '/data/rep/2000%2B/root.json': firstMoves('2000+', 50000),
     [`/${SITE_CSS_FILE}`]: ['text/css', SITE_CSS_SHIPPED],
   };
@@ -56,8 +60,8 @@ test.after(async () => {
   server.close();
 });
 
-async function open(path) {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+async function open(path, options = {}) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', ...options });
   await context.route((url) => url.origin !== base, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
@@ -83,6 +87,47 @@ test('the builder starts from a linked position, steps back, and undoes more tha
   await page.locator('#rb-undo-btn').click();
   await page.waitForTimeout(600);
   assert.deepEqual((await saved(page))[0].root.children, []);
+  await done();
+});
+
+test('the builder scores moves past the first two, on a phone too, and says why when the games run out', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/repertoire-builder.html#moves=e2e4,e7e5,g1f3&color=white&name=Italian', { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Create repertoire' }).click();
+  const row = (san) => page.locator('.rb-band-table tbody tr', { hasText: san });
+  await row('Nc6').waitFor();
+  // Score is Black's here: 2,400 wins out of 5,000.
+  assert.match(await row('Nc6').innerText(), /5,000\s+99\.6%\s+48\.0%\s+±1\.4/, 'the count and the margin both show on a phone');
+  assert.match(await row('d6').innerText(), /20\s+0\.4%\s+–/, '20 losses out of 20 is not a score of 0.0% ±0.0');
+  assert.match(await page.locator('.rb-provenance').last().innerText(), /A dash means fewer than 30 games/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+
+  await row('Nc6').getByRole('button').click();
+  const why = page.locator('.rb-out-of-book');
+  await why.waitFor();
+  assert.match(await why.innerText(), /Fewer than 50 games at 1600-1800 reached this position.*The position before it had 5,020\./);
+  await done();
+});
+
+test('the builder tells apart moves nobody plays, the end of what was counted, and a failed load', { timeout: 30000 }, async () => {
+  const { page, done } = await open('/repertoire-builder.html#moves=a2a3,h7h6,b2b3&color=white&name=Odd', { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Create repertoire' }).click();
+  const scores = page.locator('#rb-band-table-wrapper');
+  await scores.getByText('Too few games at 1600-1800 get this far').waitFor();
+
+  await page.goto(`${base}/`);
+  const eightMoves = 'e2e4,e7e5,g1f3,b8c6,f1c4,f8c5,c2c3,g8f6,d2d3,d7d6,e1g1,e8g8,f1e1,a7a6,a2a4,c5a7';
+  await page.goto(`${base}/repertoire-builder.html#moves=${eightMoves}&color=black&name=Long`);
+  await page.getByRole('button', { name: 'Create repertoire' }).click();
+  await scores.getByText('I count the first 8 moves of each game.').waitFor();
+  await page.locator('#rb-tab-tree').click();
+  const edge = await page.locator('.rb-tree-delete').evaluateAll((all) => Math.max(...all.map((x) => x.getBoundingClientRect().right)));
+  assert.ok(edge > 0 && edge <= 390, `eight moves deep, the list still fits a phone (it reaches ${edge})`);
+
+  await page.context().route('**/data/rep/**', (route) => route.abort());
+  await page.goto(`${base}/`);
+  await page.goto(`${base}/repertoire-builder.html#moves=e2e4&color=white&name=Offline`);
+  await page.getByRole('button', { name: 'Create repertoire' }).click();
+  await scores.getByText('The scores didn’t load.').waitFor();
   await done();
 });
 

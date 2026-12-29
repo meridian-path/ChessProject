@@ -1,0 +1,1 @@
+{"v":1,"band":"1800-2000","pool":"blitz","retrieved":"2026-12-22","source":"lichess-db-dump","minGames":50,"maxPly":16,"positions":{"a91bc09b53b22f869f875ef5":[48,5,31,[["g7g6",16,2,13,1895],["e7e6",17,1,9,1894],["d7d6",6,1,4,1871]]],"589b93ae659e034631812ad4":[30,3,30,[["c2c4",9,1,9,1891],["e2e3",5,0,8,1894]]]},"elsewhere":{"b2b4-e7e6":["fadc8ccfd1"],"b2b4-d7d5":["bb19e2c603"]}}

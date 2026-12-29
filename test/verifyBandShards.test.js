@@ -20,7 +20,7 @@ function withTempDir(fn) {
   }
 }
 
-test('runAll: the hand-checked fixture directory passes all three checks', () => {
+test('runAll: the hand-checked fixture directory passes every check', () => {
   const { results } = runAll(FIXTURE_DIR);
   const { anyFail } = summarize(results);
   assert.equal(anyFail, false);
@@ -84,5 +84,29 @@ test('runAll: a shard file listed in the manifest but missing on disk fails the 
     const { results } = runAll(dir);
     const { anyFail } = summarize(results);
     assert.equal(anyFail, true);
+  })
+);
+
+test('runAll: a position said to be in another file, and isn’t, fails the gate', () =>
+  withTempDir((dir) => {
+    const about = { band: '1600-1800', pool: 'blitz', retrieved: '2026-12-22', minGames: 50 };
+    const write = (name, shard) => fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(shard), 'utf8');
+    write('a', buildShard({ ...about, positions: {}, elsewhere: { b: ['bbbbbbbbbb'] } }));
+    write('b', buildShard({ ...about, positions: { bbbbbbbbbbbbbbbbbbbbbbbb: [1, 0, 0, []] } }));
+    write('manifest', { bands: [{ band: '1600-1800', shards: [{ file: 'a.json' }, { file: 'b.json' }] }] });
+    assert.equal(summarize(runAll(dir).results).anyFail, false);
+    write('b', buildShard({ ...about, positions: { cccccccccccccccccccccccc: [1, 0, 0, []] } }));
+    const { results } = runAll(dir);
+    assert.equal(summarize(results).anyFail, true);
+    assert.match(results.flatMap((r) => r.problems)[0], /says bbbbbbbbbb is in b\.json/);
+  })
+);
+
+test('runAll: a file over the size budget fails the gate', () =>
+  withTempDir((dir) => {
+    const shard = buildShard({ band: '1600-1800', pool: 'blitz', retrieved: '2026-12-22', minGames: 50, positions: { bbbbbbbbbbbbbbbbbbbbbbbb: [1, 0, 0, []] } });
+    fs.writeFileSync(path.join(dir, 'root.json'), JSON.stringify(shard) + ' '.repeat(121 * 1024), 'utf8');
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ bands: [{ band: '1600-1800', shards: [{ file: 'root.json' }] }] }), 'utf8');
+    assert.match(runAll(dir).results.flatMap((r) => r.problems)[0], /over the 122880 a file may have/);
   })
 );

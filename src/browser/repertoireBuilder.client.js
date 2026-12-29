@@ -76,7 +76,6 @@ const { Chess } = require('chess.js');
   let path = []; // normalized UCI moves from the root, current board position
   let boardHandle = null;
   let orientation = COLOR.white;
-  let lastLookup = null; // most recent 'in'-coverage bandData result, for the out-of-book panel
   let undoSnapshots = []; // { repertoireJson, path } from before each change, the newest last
   let startFrom = null; // { color, name, moves } from a link that opens the builder at a position
   let saveDebounce = null;
@@ -94,6 +93,8 @@ const { Chess } = require('chess.js');
   // oversized file is rejected without reading a single byte of it.
   const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
   const MAX_UNDO = 50;
+  // Below this the ± itself can't be trusted: ten wins out of ten would read "100% ±0.0".
+  const MIN_SCORED_GAMES = 30;
 
   function readDefaultBand() {
     // Read-only use of the site-wide band state (spec: bandState.client.js
@@ -346,7 +347,6 @@ const { Chess } = require('chess.js');
   function commitMove(uci, { alreadyOnBoard = false } = {}) {
     if (!current) return;
     snapshotForUndo();
-    lastLookup = null; // invalidated by any move; refreshBandTable() will repopulate the 'last covered' fallback naturally as new lookups succeed
     addMove(current, path, uci);
     path = [...path, uci];
     if (!alreadyOnBoard) {
@@ -433,9 +433,10 @@ const { Chess } = require('chess.js');
     treeRootEl.replaceChildren(...rootUl.childNodes);
   }
 
-  function buildTreeLevel(node, nodePath, chess) {
+  /** Only a choice of moves steps in. One line of play goes straight down, or its eighth move would be off the side of a phone. */
+  function buildTreeLevel(node, nodePath, chess, amongOthers = false) {
     const ul = document.createElement('ul');
-    ul.className = 'rb-tree';
+    ul.className = node.children.length > 1 || amongOthers ? 'rb-tree' : 'rb-tree rb-tree--straight';
     ul.setAttribute('role', 'group');
     for (const child of node.children) {
       const result = applyExplorerUci(chess, child.uci);
@@ -472,7 +473,7 @@ const { Chess } = require('chess.js');
       li.appendChild(delBtn);
 
       if (child.children.length > 0) {
-        li.appendChild(buildTreeLevel(child, childPath, chess));
+        li.appendChild(buildTreeLevel(child, childPath, chess, node.children.length > 1));
       }
       ul.appendChild(li);
       chess.undo();
@@ -560,14 +561,17 @@ const { Chess } = require('chess.js');
   async function refreshBandTable() {
     if (!current) return;
     const requestPath = path;
+    const { band, pool } = current;
+    // A newer move, another rating or a closed repertoire makes this answer out of date.
+    const isStale = () => requestPath !== path || !current || current.band !== band;
     bandTableWrapper.replaceChildren();
     const loading = document.createElement('p');
     loading.className = 'rb-empty-note';
     loading.textContent = 'Loading scores…';
     bandTableWrapper.appendChild(loading);
 
-    const result = await lookupBandData({ play: path, band: current.band, pool: current.pool });
-    if (requestPath !== path) return; // a newer move superseded this in-flight lookup
+    const result = await lookupBandData({ play: requestPath, band, pool });
+    if (isStale()) return;
 
     if (result.coverage === 'unavailable') {
       bandTableWrapper.replaceChildren();
@@ -578,12 +582,13 @@ const { Chess } = require('chess.js');
       return;
     }
 
-    if (result.coverage === 'out-of-book') {
-      renderOutOfBook();
+    // A position can be in the data with no single move played often enough to list.
+    if (result.coverage === 'out-of-book' || result.moves.length === 0) {
+      const before = requestPath.length > 0 ? await lookupBandData({ play: requestPath.slice(0, -1), band, pool }) : null;
+      if (!isStale()) renderOutOfBook(result, before);
       return;
     }
 
-    lastLookup = result;
     renderBandRows(result);
   }
 
@@ -606,28 +611,34 @@ const { Chess } = require('chess.js');
 
   function useRating(band) {
     current.band = band;
-    lastLookup = null;
     renderRating();
     refreshBandTable();
     schedulePersist();
   }
 
-  function renderOutOfBook() {
-    bandTableWrapper.replaceChildren();
+  /** @returns {[string, string]} a heading and a sentence on why there are no scores here. */
+  function whyNoScores(result, before) {
+    const rating = atBand(current.band);
+    if (result.games > 0) return ['The games split up here', `${result.games.toLocaleString()} games ${rating} reached this position, but no move was played often enough to score.`];
+    if (result.maxPly && path.length >= result.maxPly) return ['That’s as far as the scores go', `I count the first ${result.maxPly / 2} moves of each game.`];
+    if (before && before.coverage === 'in' && result.minGames) {
+      return ['Not enough games from here', `Fewer than ${result.minGames} games ${rating} reached this position, so I can’t show scores. The position before it had ${before.games.toLocaleString()}.`];
+    }
+    return ['Not enough games from here', `Too few games ${rating} get this far to show scores.`];
+  }
+
+  function renderOutOfBook(result, before) {
+    const [heading, why] = whyNoScores(result, before);
     const div = document.createElement('div');
     div.className = 'rb-out-of-book';
     const h4 = document.createElement('h4');
-    h4.textContent = 'Not enough games from here';
-    div.appendChild(h4);
+    h4.textContent = heading;
     const p = document.createElement('p');
-    p.textContent = lastLookup
-      ? `Too few games ${atBand(current.band)} get this far to show scores. The position before this one had ${lastLookup.games.toLocaleString()} games.`
-      : `Too few games ${atBand(current.band)} get this far to show scores.`;
-    div.appendChild(p);
+    p.textContent = why;
     const p2 = document.createElement('p');
     p2.textContent = 'You can keep adding moves of your own on the board.';
-    div.appendChild(p2);
-    bandTableWrapper.appendChild(div);
+    div.append(h4, p, p2);
+    bandTableWrapper.replaceChildren(div);
   }
 
   function renderBandRows(result) {
@@ -662,12 +673,13 @@ const { Chess } = require('chess.js');
 
       const scoreTd = document.createElement('td');
       scoreTd.className = 'num';
-      const halfWidth = m.scoreHi != null && m.scoreLo != null ? (m.scoreHi - m.scoreLo) / 2 : null;
-      scoreTd.textContent = `${formatPct(m.score * 100)}%`;
-      if (halfWidth != null) {
+      if (m.games < MIN_SCORED_GAMES) {
+        scoreTd.textContent = '–';
+      } else {
+        scoreTd.textContent = `${formatPct(m.score * 100)}%`;
         const ci = document.createElement('span');
         ci.className = 'ci';
-        ci.textContent = ` ${formatInterval(halfWidth)}`;
+        ci.textContent = ` ${formatInterval((m.scoreHi - m.scoreLo) / 2)}`;
         scoreTd.appendChild(ci);
       }
       tr.appendChild(scoreTd);
@@ -691,7 +703,7 @@ const { Chess } = require('chess.js');
 
     const provenance = document.createElement('p');
     provenance.className = 'rb-provenance';
-    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)}${result.retrieved ? `, counted on ${dayText(result.retrieved)}` : ''}.`;
+    provenance.textContent = `${result.games.toLocaleString()} games ${atBand(current.band)}${result.retrieved ? `, counted on ${dayText(result.retrieved)}` : ''}.${sorted.some((m) => m.games < MIN_SCORED_GAMES) ? ` A dash means fewer than ${MIN_SCORED_GAMES} games, too few to score.` : ''}`;
 
     bandTableWrapper.replaceChildren(table, provenance);
   }
