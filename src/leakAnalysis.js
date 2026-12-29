@@ -299,7 +299,7 @@ function extractUserPlies(game, username) {
   }
 
   const resultForUser = game.winner == null ? 'draw' : (game.winner === color ? 'win' : 'loss');
-  return { ok: true, color, resultForUser, plies };
+  return { ok: true, color, resultForUser, plies, moves: playSoFar };
 }
 
 // -- spec 3.2.3: RANK ---------------------------------------------------------
@@ -318,12 +318,6 @@ function bandBestMoveOf(moves) {
   const eligible = moves.filter((m) => m.games >= MIN_BAND_GAMES);
   if (eligible.length === 0) return null;
   return eligible.reduce((best, m) => (m.scoreLo > best.scoreLo ? m : best));
-}
-
-/** A game as src/gameOpenings.js counts it. The other side's last move may be missing. */
-function movesOf({ color, resultForUser, plies }) {
-  const last = plies[plies.length - 1];
-  return { color, result: resultForUser, moves: last ? [...last.play, last.uci] : [] };
 }
 
 /**
@@ -370,7 +364,8 @@ function movesOf({ color, resultForUser, plies }) {
  */
 async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, username, band, pool, platform = 'lichess', lookupFn, identifyFn = async () => null, yieldFn = async () => {}, maxLeaks = MAX_LEAKS_RETURNED }) {
   const gamesUsable = usableGames.length;
-  const games = usableGames.map(movesOf);
+  // As src/gameOpenings.js counts them.
+  const games = usableGames.map(({ color, resultForUser, moves }) => ({ color, result: resultForUser, moves }));
   if (gamesUsable < MIN_GAMES_USABLE) {
     return { ok: false, reason: 'too-few-games', gamesFetched, gamesUsable, games };
   }
@@ -651,7 +646,7 @@ function extractUserPliesFromPgn(game, username) {
   }
 
   const resultForUser = game.winner == null ? 'draw' : (game.winner === color ? 'win' : 'loss');
-  return { ok: true, color, resultForUser, plies };
+  return { ok: true, color, resultForUser, plies, moves: playSoFar };
 }
 
 /**
