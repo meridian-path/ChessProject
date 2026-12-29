@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, DECK_BANDS, DECK_SIZE, MIN_MOVE_GAMES, MIN_DECK_CARDS, MIN_DECK_BANDS } = require('../src/buildDrillDecks');
+const { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, DECK_BANDS, DECK_SIZE, MIN_DECK_CARDS, MIN_DECK_BANDS } = require('../src/buildDrillDecks');
+const { COMMON_GAMES } = require('../src/commonMoves');
 const { posKeyFor } = require('../src/bandShards');
 const { seedFromOpeningDeck } = require('../src/drillDeck');
 const { buildEcoDataset } = require('../src/ecoData');
@@ -58,7 +59,7 @@ test('buildDeckForBand: the opening\'s own moves first, then the best-supported 
   assert.ok(cards.length <= DECK_SIZE);
   const vsBc5 = cards[3];
   assert.deepEqual(vsBc5.play, [...LINE, 'f8c5']);
-  assert.ok(vsBc5.moves.find((m) => m.uci === 'c2c3').games >= MIN_MOVE_GAMES);
+  assert.ok(vsBc5.moves.find((m) => m.uci === 'c2c3').games >= COMMON_GAMES);
 });
 
 // The positions that follow, so there are replies enough to practice from either side.

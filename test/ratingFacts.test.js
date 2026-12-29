@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const facts = require('../src/ratingFacts');
 const { buildWinRates } = require('../src/winRates');
-const { bestAnswer } = require('../src/buildDrillDecks');
+const { bestCommon } = require('../src/commonMoves');
 const { BANDS, sampleEntries, lookAt } = require('./helpers/sampleWinRates');
 
 const TOTALS = Object.fromEntries(BANDS.map((b) => [b, { white: 50000, draws: 4000, black: 46000 }]));
@@ -66,8 +66,8 @@ test('unlikeElsewhere: only a gap wider than both margins is worth a line', () =
   assert.deepEqual(facts.unlikeElsewhere(winRates, '1400-1600', 'white'), [], 'one odd rating out of three doesn\'t make the others odd');
 });
 
-test('bestAnswer: the pages and the practice decks teach by one rule', () => {
+test('bestCommon: the pages and the practice decks teach by one rule', () => {
   const m = (uci, games, playedPct, scoreLo) => ({ uci, games, playedPct, scoreLo });
-  assert.equal(bestAnswer([m('a', 500, 0.5, 0.5), m('b', 300, 0.3, 0.52), m('c', 90, 0.15, 0.7), m('d', 200, 0.05, 0.8)]).uci, 'b');
-  assert.equal(bestAnswer([]), null);
+  assert.equal(bestCommon([m('a', 500, 0.5, 0.5), m('b', 300, 0.3, 0.52), m('c', 90, 0.15, 0.7), m('d', 200, 0.05, 0.8)]).uci, 'b');
+  assert.equal(bestCommon([]), null);
 });

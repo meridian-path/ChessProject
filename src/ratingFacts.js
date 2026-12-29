@@ -10,7 +10,7 @@
  * are out of 100 and always for `side` unless a name says otherwise.
  */
 
-const { bestAnswer } = require('./buildDrillDecks');
+const { bestCommon } = require('./commonMoves');
 const { BANDS, FIRST_MOVES, bestOpenings, rankedRows, scoreHalfWidth } = require('./winRates');
 
 const MIN_REPLY_SHARE = 0.05;
@@ -67,7 +67,7 @@ function repliesAt({ look, band, play, except = null }) {
     .slice(0, MAX_REPLIES)
     .map((m) => {
       const { moves } = look(band, [...play, m.uci]);
-      const best = bestAnswer(moves);
+      const best = bestCommon(moves);
       return {
         ...ownMove(m, ply),
         score: pct(1 - m.score),

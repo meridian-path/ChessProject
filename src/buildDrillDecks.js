@@ -10,9 +10,9 @@
  * where it's your move, in two kinds:
  *   - 'line': the moves that reach the opening. The answer is fixed.
  *   - 'reply': what to play against the most common answers. The answer is
- *     the move with the highest score lower bound among moves that at least
- *     MIN_MOVE_GAMES games and MIN_MOVE_SHARE of players chose, so a rare
- *     move with a lucky month is never what gets taught.
+ *     the move with the highest score lower bound among the ones people often
+ *     play (commonMoves.js), so a rare move with a lucky month is never what
+ *     gets taught.
  */
 
 const { explorerShapedResponse, familySlugs, familyHolding } = require('./aggregateSource');
@@ -21,6 +21,7 @@ const { scoreInterval } = require('./stats');
 const { RATING_BAND_KEYS } = require('./ratingBands');
 const { withThe, FIRST_MOVES } = require('./winRates');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
+const { COMMON_GAMES, bestCommon } = require('./commonMoves');
 const { OPENINGS } = require('./openings');
 const { FAMILY_STRATEGY } = require('./ecoFamilyStrategy');
 const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamilies');
@@ -28,8 +29,6 @@ const { buildFamilyIndex, t1Families, familyHubFilename } = require('./ecoFamili
 const DECK_BANDS = RATING_BAND_KEYS;
 const DECK_POOL = 'blitz';
 const DECK_SIZE = 24;
-const MIN_MOVE_GAMES = 100;
-const MIN_MOVE_SHARE = 0.1;
 // A rating needs this many positions, and this many past the opening's own
 // moves, or practice would be over before it started.
 const MIN_DECK_CARDS = 5;
@@ -95,12 +94,6 @@ function card({ kind, play, answer, moves }) {
   };
 }
 
-/** The move worth teaching: the best score among moves enough people play, or null. */
-function bestAnswer(moves) {
-  const common = moves.filter((m) => m.games >= MIN_MOVE_GAMES && m.playedPct >= MIN_MOVE_SHARE);
-  return common.length > 0 ? common.reduce((a, b) => (b.scoreLo > a.scoreLo ? b : a)) : null;
-}
-
 /** @returns {object[]} up to DECK_SIZE cards for one opening at one band. */
 function buildDeckForBand({ aggregates, families = familySlugs(aggregates), opening, band }) {
   const line = opening.line.map((p) => p.uci);
@@ -117,10 +110,10 @@ function buildDeckForBand({ aggregates, families = familySlugs(aggregates), open
     frontier.sort((a, b) => b.games - a.games);
     const { play } = frontier.shift();
     const { total, moves } = lookupPosition({ aggregates, families, band, play });
-    const eligible = moves.filter((m) => m.games >= MIN_MOVE_GAMES);
+    const eligible = moves.filter((m) => m.games >= COMMON_GAMES);
     if (eligible.length === 0) continue;
     if (sideToMove(play) === opening.side) {
-      const best = bestAnswer(moves);
+      const best = bestCommon(moves);
       if (!best) continue;
       cards.push(card({ kind: 'reply', play, answer: best, moves }));
       frontier.push({ play: [...play, best.uci], games: total });
@@ -211,4 +204,4 @@ function buildDrillDecks({ aggregates, openings, names = new Map() }) {
     .filter((d) => Object.keys(d.bands).length >= MIN_DECK_BANDS);
 }
 
-module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, bestAnswer, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_MOVE_GAMES, MIN_MOVE_SHARE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };
+module.exports = { buildDrillDecks, practiceOpenings, positionNames, buildDeckForBand, positionReader, DECK_BANDS, DECK_POOL, DECK_SIZE, MIN_DECK_CARDS, MIN_REPLY_CARDS, MIN_DECK_BANDS };

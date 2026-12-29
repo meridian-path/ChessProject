@@ -2089,8 +2089,8 @@ const HEADER_BAND_DEFAULT = DEFAULT_BAND;
 // 1600-1800 with no control at all, a real gap against this set's own
 // stated criterion) -- src/browser/homeDemo.client.js reads/writes the
 // same shared band state as every other page here.
-// The homepage, the ranking and the tier list have their own rating switch.
-const BAND_CONTROL_PAGES = new Set(['builder', 'player', 'drill', 'repertoire', 'compare']);
+// The homepage, the ranking, the tier list and the builder have their own.
+const BAND_CONTROL_PAGES = new Set(['player', 'drill', 'repertoire', 'compare']);
 
 // Site-audit item 1's nav collapse (2026-08-26) folded
 // 'repertoire'/'eco'/'compare' into the single 'openings' ("Explore") nav

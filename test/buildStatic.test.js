@@ -191,7 +191,7 @@ test('buildStatic writes the collapsed repertoire.html + repertoire.js, all 8 re
     // WS-1 spec 3.4 (task W4): one shared bundle, referenced by every page
     // above plus repertoire.html -- see src/render.js's renderHeader().
     assert.ok(fs.existsSync(path.join(outDir, 'band-header.js')), 'expected band-header.js to exist on disk');
-    for (const page of ['repertoire-builder.html', 'opening-report.html', 'drill.html', 'drill-reference.html', 'repertoire.html']) {
+    for (const page of ['opening-report.html', 'drill.html', 'drill-reference.html', 'repertoire.html']) {
       const html = fs.readFileSync(path.join(outDir, page), 'utf8');
       assert.match(html, /<script src="band-header\.js" defer><\/script>/, `expected ${page} to load band-header.js`);
       assert.match(html, /data-band-header-control/, `expected ${page} to render the band control`);
