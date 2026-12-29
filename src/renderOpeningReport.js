@@ -251,7 +251,7 @@ function chancePickerHtml(openings) {
     <section class="chance">
       <h2>Thinking of a new opening?</h2>
       <p>Check how often you&rsquo;d get to play it first. The other side has to go along with it.</p>
-      <label class="report-field" for="chance-opening"><span>Opening</span><select id="chance-opening"><option value="">Pick one</option><optgroup label="For White">${options('white')}</optgroup><optgroup label="For Black">${options('black')}</optgroup></select></label>
+      <label class="report-field"><span>Opening</span><select id="chance-opening"><option value="">Pick one</option><optgroup label="For White">${options('white')}</optgroup><optgroup label="For Black">${options('black')}</optgroup></select></label>
       <div id="chance-answer" aria-live="polite"></div>
     </section>
     <script type="application/json" id="report-openings-data">${JSON.stringify(openings).replace(/</g, '\\u003c')}</script>`;
