@@ -89,7 +89,7 @@ test('buildEcoExplorerPage never leaks the full raw Source B payload -- reverse-
 
 test('buildEcoExplorerPage accepts an injected readFileImpl/dataDir (no real disk read required)', () => {
   const fakeLines = [
-    { eco: 'A00', name: 'Uncommon Openings', family: 'Uncommon Openings', plies: [{ san: 'a3' }] },
+    { eco: 'A00', name: 'Uncommon Openings', family: 'Uncommon Openings', plies: [{ san: 'a3' }], finalFen: 'rnbqkbnr/pppppppp/8/8/8/P7/1PPPPPPP/RNBQKBNR b KQkq - 0 1' },
   ];
   const fakeFamilyIndex = [{ family: 'Uncommon Openings', slug: 'uncommon-openings', lineCount: 1, ecoCodes: ['A00'] }];
   const fakeSourceBFile = JSON.stringify({
@@ -104,5 +104,5 @@ test('buildEcoExplorerPage accepts an injected readFileImpl/dataDir (no real dis
     readFileImpl,
     dataDir: '/fake',
   });
-  assert.equal(result.reverseLookupCount, 1);
+  assert.equal(result.reverseLookupCount, 2, 'one from the list, one only the second source knows');
 });

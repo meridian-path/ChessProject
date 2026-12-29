@@ -1594,14 +1594,15 @@ ${designTokensCss(THEME_ROLES.dark)}
      .drill-layout, reused rather than inventing a second one
      (design-standards.md: conform at the interaction layer). Single
      column below 1024px. */
-  .explorer-layout { margin: var(--space-4) 0 var(--space-6); }
+  .explorer-layout { display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-7); }
   @media (min-width: 1024px) {
     .explorer-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 420px) 1fr;
-      gap: var(--space-6);
-      align-items: start;
+      grid-template: "ask board" auto "found board" 1fr / 1fr minmax(0, 420px);
+      gap: var(--space-4) var(--space-6);
     }
+    .explorer-ask { grid-area: ask; }
+    .explorer-board-panel { grid-area: board; }
+    .explorer-search-panel { grid-area: found; }
   }
   main .explorer-layout, main .explorer-top-families { max-width: none; }
 
@@ -1610,37 +1611,18 @@ ${designTokensCss(THEME_ROLES.dark)}
   tr.is-yours td:first-child { font-weight: var(--weight-bold); }
 
   .explorer-board-mount { min-height: 320px; }
-  @media (max-width: 1023px) {
-    .explorer-layout { display: flex; flex-direction: column; }
-    .explorer-search-panel { order: -1; margin-bottom: var(--space-6); }
-  }
-  .explorer-current-line { font-weight: var(--weight-bold); margin: var(--space-3) 0 0; min-height: 1.4em; }
-  .explorer-identify-status { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-1) 0 var(--space-3); min-height: 1.2em; }
+  .explorer-current-line { font: var(--weight-bold) var(--text-xl)/1.15 var(--font-display); margin: 0; min-height: 1.15em; scroll-margin-top: var(--space-4); }
+  .explorer-identify-status { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-2) 0 var(--space-3); min-height: 1.4em; }
+  .explorer-identify-status a { margin-left: var(--space-2); }
 
-  .explorer-paste { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
-  .explorer-paste summary { cursor: pointer; font-weight: var(--weight-bold); min-height: 24px; }
-  .explorer-paste-inputs { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
-  .explorer-paste-inputs label { font-size: var(--text-sm); font-weight: var(--weight-bold); }
-  .explorer-paste-row { display: flex; gap: var(--space-2); }
-  .explorer-paste-inputs input,
-  .explorer-paste-inputs textarea {
-    font: inherit; padding: var(--space-2) var(--space-3); border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); width: 100%;
+  .explorer-ask label { display: block; font-weight: var(--weight-bold); margin-bottom: var(--space-2); }
+  .explorer-ask textarea {
+    display: block; width: 100%; font: inherit; padding: var(--space-3) var(--space-4); resize: vertical;
+    border: var(--border-control) solid var(--color-border-strong); border-radius: var(--radius-md);
+    background: var(--color-surface); color: var(--color-text);
   }
-  .explorer-paste-inputs input:focus-visible,
-  .explorer-paste-inputs textarea:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
-  .explorer-paste-inputs textarea { resize: vertical; font-size: var(--text-sm); }
-  .explorer-paste-row button,
-  .explorer-paste-inputs > button {
-    min-height: 44px; font: inherit; font-weight: var(--weight-bold); white-space: nowrap;
-    padding: var(--space-2) var(--space-4); border: 1.5px solid var(--color-border-strong);
-    border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer;
-  }
-  .explorer-paste-row button:hover,
-  .explorer-paste-inputs > button:hover { background: var(--color-hover); }
-  .explorer-error { color: var(--color-loss-text); font-size: var(--text-sm); min-height: 1.2em; margin: var(--space-2) 0 0; }
+  .explorer-ask textarea:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
 
-  .explorer-search-panel .lookup-form { margin-bottom: var(--space-2); }
   .explorer-result-count { color: var(--color-muted); font-size: var(--text-sm); min-height: 1.2em; margin: 0 0 var(--space-2); }
   .explorer-result-name {
     font: inherit; font-weight: var(--weight-bold); color: var(--color-accent-dark); background: none;

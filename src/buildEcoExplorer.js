@@ -65,7 +65,7 @@ function buildEcoExplorerPage({
   const t0CrossLinkMap = buildT0CrossLinkMap(OPENINGS);
 
   const sourceB = loadSourceB(readFileImpl, dataDir);
-  const reverseLookupIndex = buildReverseLookupIndex(sourceB.byFen);
+  const reverseLookupIndex = buildReverseLookupIndex(sourceB.byFen, dataset.lines);
   const reverseLookupJson = JSON.stringify(reverseLookupIndex);
 
   const topFamilies = [...t1].sort((a, b) => b.lineCount - a.lineCount).slice(0, TOP_FAMILIES_COUNT);

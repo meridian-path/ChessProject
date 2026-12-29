@@ -116,6 +116,9 @@ function buildT0CrossLinkMap(openings) {
 /**
  * @param {Map<string,{eco:string,name:string}>} sourceBByFen Source B's raw
  *   FEN -> {eco, name, ...} map (src/ecoData.js's loadSourceB output)
+ * @param {Array<{finalFen:string, eco:string, name:string}>} [lines] the
+ *   openings the rest of the site lists. Where both know a position, their
+ *   name is used, so the lookup and the pages call it the same thing.
  * @returns {Array<[truncatedFen:string, eco:string, name:string]>} sorted
  *   ascending by `truncatedFen`, ready for client-side binary search
  *   (ecoExplorer.client.js's lookupFen). Two Source B entries that
@@ -126,8 +129,12 @@ function buildT0CrossLinkMap(openings) {
  *   never a materially different one. Measured against the real vendored
  *   data: 12,377 raw entries -> 12,106 unique truncated keys.
  */
-function buildReverseLookupIndex(sourceBByFen) {
+function buildReverseLookupIndex(sourceBByFen, lines = []) {
   const seen = new Map();
+  for (const line of lines) {
+    const key = truncateFenForLookup(line.finalFen);
+    if (!seen.has(key)) seen.set(key, [key, line.eco, line.name]);
+  }
   for (const [fen, entry] of sourceBByFen.entries()) {
     const key = truncateFenForLookup(fen);
     if (!seen.has(key)) {
