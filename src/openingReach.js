@@ -9,7 +9,9 @@
 
 const { Chess } = require('chess.js');
 const { fenToEpd, posKeyFromEpd } = require('./ingest/positionWalk');
-const { RATING_BAND_KEYS, atBand } = require('./ratingBands');
+const { RATING_BAND_KEYS, atBand, bandLabel } = require('./ratingBands');
+const { OPENINGS } = require('./openings');
+const { escapeHtml, displayName, wrapTable } = require('./render');
 const { shardsOf, positionAt } = require('./openingTraps');
 
 const MIN_GAMES = 200;
@@ -75,4 +77,29 @@ function reachText({ line, side, shares, band, loose = false }) {
   return `Aim for it every time you have ${color} and you’ll get it in about ${pct(reachPct(at))} of 100 games ${atBand(band)}. There, ${steps}.${range}${loose ? ' You can reach the same setup against other moves too, and those games aren’t in this number.' : ''}`;
 }
 
-module.exports = { replyShares, reachPct, reachText };
+const TABLE_BANDS = ['u1200', '1600-1800', '2000+'];
+
+/** The main openings by how often you'd get to play them, for the guide on how many to learn. */
+function reachTableHtml(aggregates) {
+  const rows = OPENINGS
+    .map((o) => ({ o, at: Object.fromEntries(Object.entries(replyShares(aggregates, o.line, o.side)).map(([band, s]) => [band, reachPct(s)])) }))
+    .filter(({ at }) => at['1600-1800'] !== null)
+    .sort((a, b) => b.at['1600-1800'] - a.at['1600-1800']);
+  if (rows.length === 0) return '';
+  const cell = (n) => `<td class="num">${n === null ? 'Too few games' : n < 1 ? 'Under 1' : Math.round(n)}</td>`;
+  const table = (side) => {
+    // Openings the other side lets you play in the same games share a row.
+    const own = [];
+    rows.filter((r) => r.o.side === side).forEach((r) => {
+      const same = own.find((g) => TABLE_BANDS.every((b) => g.at[b] === r.at[b]));
+      if (same) same.openings.push(r.o);
+      else own.push({ at: r.at, openings: [r.o] });
+    });
+    return own.length === 0 ? '' : `<h3>With ${side === 'white' ? 'White' : 'Black'}</h3>
+    ${wrapTable(`<table class="table-names-wrap"><thead><tr><th scope="col">Opening</th>${TABLE_BANDS.map((b) => `<th scope="col" class="num">${escapeHtml(bandLabel(b))}</th>`).join('')}</tr></thead><tbody>${own.map((r) => `<tr><th scope="row">${r.openings.map((o) => `<a href="${escapeHtml(o.slug)}.html">${displayName(o.name)}</a>`).join(', ')}</th>${TABLE_BANDS.map((b) => cell(r.at[b])).join('')}</tr>`).join('')}</tbody></table>`, `Games out of 100 with ${side === 'white' ? 'White' : 'Black'}, by rating`)}`;
+  };
+  return `${table('white')}
+    ${table('black')}`;
+}
+
+module.exports = { replyShares, reachPct, reachText, reachTableHtml };

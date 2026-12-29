@@ -303,6 +303,8 @@ ${renderDocumentHead({
     <p>The videos belong to the people who made them. Nobody paid for a spot, and they don&rsquo;t affect the tiers.</p>
     <h2>Two you can&rsquo;t choose between</h2>
     <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="aggressive-vs-positional-openings.html">Aggressive or quiet openings?</a></li></ul>
+    <h2>More lists</h2>
+    <ul class="link-list"><li><a href="chess-gambit-tier-list.html">Gambit tier list</a></li><li><a href="opening-strategy-by-time-control.html">The best openings for bullet, blitz and rapid</a></li></ul>
     <div class="action-row"><a class="action-link action-link--primary" href="${TIER_MAKER_FILE}">Make your own tier list</a><a class="action-link" href="openings.html">See the full ranking</a><a class="action-link" href="daily.html">Test yourself on it</a></div>
   </main>
   ${renderFooter(`${dataSourceHtml(dataDate)} ${pieceAttributionHtml()}`, legalLinks)}

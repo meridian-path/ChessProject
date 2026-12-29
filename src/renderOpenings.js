@@ -15,7 +15,8 @@ const { renderLineDiagram } = require('./lineDiagram');
 const { spriteDefsHtml, pieceAttributionHtml } = require('./boardSvg');
 const { MATCHUPS, matchupFile } = require('./matchups');
 const { breadcrumbJsonLd, itemListJsonLd, datasetJsonLd } = require('./structuredData');
-const { absoluteUrl, dataSourceHtml, longDate } = require('./site');
+const { absoluteUrl, dataSourceHtml, gamesFromText } = require('./site');
+const { worstOpeningsHtml } = require('./worstOpenings');
 const { BANDS, FIRST_MOVES, rankedRows, bestOpenings, sanText, withThe } = require('./winRates');
 const { socialImageUrl } = require('./socialImages');
 const { SWITCH_CSS } = require('./ratingSwitch');
@@ -46,6 +47,7 @@ ${SWITCH_CSS}
 .rank-key { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
 .rank-by-rating td, .rank-by-rating th { padding-block: var(--space-2); }
 .rank-by-rating td a { color: inherit; }
+@media (max-width: 640px) { table.rank-by-rating { min-width: 0; } }
 .rank-scroll { margin-top: var(--space-6); }
 .rank-table { min-width: 0; font-size: var(--text-base); }
 .rank-table td { padding-block: var(--space-2); vertical-align: middle; }
@@ -147,6 +149,7 @@ function renderOpeningsPage({ winRates, nav, legalLinks, ecoIndexLink = null, da
   const listed = rankedRows(winRates, ALL);
   const answer = answerHtml(winRates, ALL);
   const [white, black] = ['white', 'black'].map((side) => bestOpenings(winRates, ALL, side).best);
+  const worst = worstOpeningsHtml(winRates);
   const questions = [];
   if (answer) {
     const drawish = playable(winRates, ALL, null).sort((a, b) => b.bands[ALL].draw - a.bands[ALL].draw)[0];
@@ -203,14 +206,17 @@ ${renderDocumentHead({
         <tbody id="rank-body">${listed.length > 0 ? rankBodyHtml(winRates, ALL, null) : '<tr><td colspan="6">Not enough games in this build to rank any opening.</td></tr>'}</tbody>
       </table>
     </section>
-    <p class="footnote"><span id="rank-note">${footnoteHtml(winRates, ALL)}</span> Counted on ${longDate(dataDate)}.</p>
+    <p class="footnote"><span id="rank-note">${footnoteHtml(winRates, ALL)}</span> ${gamesFromText(dataDate)}.</p>
     <div class="action-row"><a class="action-link action-link--primary" href="chess-opening-tier-list.html">See it as a tier list</a><a class="action-link" href="drill.html">Practice one</a><a class="action-link" href="chess-opening-trap-quiz.html">Would you fall for these traps?</a></div>
 ${questions.map(([q, a]) => `
     <h2>${q}</h2>
     <p>${a}</p>`).join('\n').replace(/<p><\/p>/g, '')}
 
     <h2>Can&rsquo;t pick between two?</h2>
-    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="compare-openings.html">Any other two</a></li></ul>
+    <ul class="link-list link-list--columns">${MATCHUPS.map((m) => `<li><a href="${matchupFile(m)}">${escapeHtml(m.short[0])} vs ${escapeHtml(m.short[1])}</a></li>`).join('')}<li><a href="compare-openings.html">Any other two</a></li></ul>${worst ? `\n\n    ${worst}` : ''}
+
+    <h2>More rankings</h2>
+    <ul class="link-list"><li><a href="chess-gambit-tier-list.html">Gambits, ranked</a></li><li><a href="opening-strategy-by-time-control.html">Bullet, blitz or rapid: what changes?</a></li><li><a href="how-many-chess-openings-should-you-learn.html">How often will you get to play your opening?</a></li></ul>
 
     <h2>Use the numbers</h2>
     <p>The whole table is free to <a href="/${CSV_FILE}" download>download as a CSV</a>, for anything you like. A link back would be nice.</p>${ecoHtml}

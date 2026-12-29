@@ -22,7 +22,7 @@ const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
 const { countTraps, countMissed } = require('./openingTraps');
-const { replyShares, reachText } = require('./openingReach');
+const { replyShares, reachText, reachTableHtml } = require('./openingReach');
 const { positionReader } = require('./buildDrillDecks');
 const { bestOpenings, withThe } = require('./winRates');
 const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
@@ -30,7 +30,6 @@ const {
   buildOpeningModel,
   findCommonMistakes,
   opponentOf,
-  rankOpeningsByScore,
   aggregateMistakesAcrossOpenings,
   scoreRangeAcrossBands,
 } = require('./processOpenings');
@@ -50,7 +49,7 @@ const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
 const { atBand } = require('./ratingBands');
 const { buildRankedPages } = require('./rankedPages');
 const { reportOpenings } = require('./reportOpenings');
-const { BUILD_DATE, longDate } = require('./site');
+const { BUILD_DATE, longDate, setPlayedDates, gamesFromText } = require('./site');
 const { publishedDateFor } = require('./content/publishedDates');
 
 // Editorial guides (phase 2). Each module exports {meta, render(ctx)} -- see
@@ -387,6 +386,7 @@ async function buildContentPages({
   // below), not the hardcoded top-level AGGREGATES_DIR.
   const aggregates = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }) : null;
   const manifest = aggregates && aggregates.manifest;
+  setPlayedDates(manifest && manifest.observedGameDateRange);
 
   const entries = [];
   for (const openingConfig of OPENINGS) {
@@ -443,7 +443,7 @@ async function buildContentPages({
   // extra Explorer requests, no hand-typed statistics (spec 1.6's "ground
   // this in actual research, not assumption", applied to the numbers
   // themselves, not just topic selection).
-  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir, winRates: ranked.winRates, drillPages, look: aggregates ? positionReader(aggregates) : null });
+  const { written: guideWritten, summaries: guideSummaries } = buildGuidePages(entries, { nav, outDir, aggregatesDir, winRates: ranked.winRates, drillPages, look: aggregates ? positionReader(aggregates) : null, aggregates });
   written.push(...guideWritten);
 
   const guidesHubEntry = buildGuidesHubPage([...guideSummaries, ...ranked.guides], { nav, outDir, dataDate: manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : null });
@@ -470,7 +470,7 @@ async function buildContentPages({
  * takes it from there (winRates.js's bestOpenings), never from `entries`.
  * `look` reads any position in the counted games and is null without them.
  */
-function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR, winRates = null, drillPages = {}, look = null }) {
+function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR, winRates = null, drillPages = {}, look = null, aggregates = null }) {
   // Same real, build-time pool figure src/buildPack.js/renderPackPages.js
   // already disclose on the Repertoire Packs product -- so a guide that
   // discusses time controls can state which speed pool(s) this exact
@@ -484,8 +484,8 @@ function buildGuidePages(entries, { nav, outDir, aggregatesDir = AGGREGATES_DIR,
     winRates,
     drillPages,
     look,
+    reachTable: aggregates ? reachTableHtml(aggregates) : '',
     dataDate,
-    rankOpeningsByScore,
     aggregateMistakesAcrossOpenings,
     scoreRangeAcrossBands,
     formatSanLine,
@@ -618,7 +618,7 @@ function buildFaqEntries(entries, { manifest = null, winRates = null } = {}) {
     },
     {
       question: 'How often is the data updated?',
-      answerHtml: `<p>Every few months. The current numbers were counted on ${longDate(dataDate)}.</p>`,
+      answerHtml: `<p>Every few months. ${gamesFromText(dataDate).replace(/^From/, 'The current numbers come from').replace(/^Counted/, 'The current numbers were counted')}.</p>`,
     },
     {
       question: 'How is this site funded?',

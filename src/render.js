@@ -1345,6 +1345,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   .prose p { margin: 0 0 var(--space-4); line-height: var(--leading-relaxed); }
   .prose h2 { margin-top: var(--space-6); }
   .prose ul, .prose ol { padding-left: var(--space-5); line-height: var(--leading-relaxed); }
+  .table-names-wrap th { white-space: normal; }
   .prose blockquote {
     border-left: 4px solid var(--color-text);
     padding-left: var(--space-4);
@@ -2335,13 +2336,13 @@ const FOOTER_OPENINGS = [
 ];
 const FOOTER_TOOLS = [
   ['openings', 'Opening win rates'], ['chess-opening-tier-list', 'Opening tier list'], ['chess-opening-tier-list-maker', 'Make your own tier list'], ['compare-openings', 'Compare two openings'],
-  ['daily', 'The daily five'], ['chess-opening-traps', 'Opening traps'], ['drill', 'Practice'], ['opening-report', 'Report on your games'],
+  ['daily', 'The daily five'], ['chess-opening-traps', 'Opening traps'], ['drill', 'Practice'], ['opening-report', 'Your own openings'],
   ['repertoire-builder', 'Repertoire builder'], ['repertoire', 'Moves by rating'],
 ];
 const FOOTER_READ = [
   ['guides', 'All guides'], ['best-chess-openings-for-beginners', 'Best openings for beginners'],
   ['sicilian-vs-french-vs-caro-kann', 'Sicilian, French or Caro-Kann?'], ['how-to-beat-the-london-system', 'Beating the London'],
-  ['eco-openings', 'Opening encyclopedia'],
+  ['chess-gambit-tier-list', 'Gambits, ranked'], ['opening-strategy-by-time-control', 'Bullet, blitz or rapid'], ['eco-openings', 'Opening encyclopedia'],
 ];
 
 function renderFooterMap() {

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Chess } = require('chess.js');
 const { fenToEpd, posKeyFromEpd } = require('../src/ingest/positionWalk');
-const { replyShares, reachPct, reachText } = require('../src/openingReach');
+const { replyShares, reachPct, reachText, reachTableHtml } = require('../src/openingReach');
 const { RATING_BAND_KEYS } = require('../src/ratingBands');
 
 function lineOf(text) {
@@ -39,4 +39,11 @@ test('the sentence says how often, why, and how it changes with rating', () => {
   assert.equal(text, 'Aim for it every time you have White and you’ll get it in about 30 of 100 games at 1600-1800. There, 50% of Black players go 1...e5 and 60% of those go on with 2...Nc6. It goes from 30 at 1200-1400 to 18 at 2000+.');
   const english = lineOf('c4');
   assert.match(reachText({ line: english, side: 'white', shares: {}, band: '1600-1800' }), /nobody can stop you/);
+});
+
+test('the table puts openings that come up in the same games on one row', () => {
+  const html = reachTableHtml(aggregates());
+  const row = html.split('</tr>').find((r) => r.includes('italian-game.html'));
+  assert.match(row, /ruy-lopez\.html/);
+  assert.equal(html.split('italian-game.html').length, 2);
 });
