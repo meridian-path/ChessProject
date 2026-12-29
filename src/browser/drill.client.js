@@ -21,6 +21,7 @@ const { parse: parseLeakReport } = require('../leakModel');
 const { STORAGE_KEY: REPERTOIRES_KEY, parseRepertoireList } = require('../repertoireModel');
 const bandData = require('./bandData.client');
 const bandState = require('./bandState.client');
+const { count: countVisit } = require('./count');
 const { createMoveBoard, wait } = require('./moveBoard');
 
 const REPORT_KEY = 'rb.leakReport.v1';
@@ -549,6 +550,7 @@ function start(root) {
 
   function finish() {
     turn += 1;
+    countVisit('practice-done');
     const s = session;
     const firstTry = [...s.results.values()].filter((r) => r === 'right').length;
     const missed = s.steps.slice(0, s.total).filter((c) => s.results.get(c.id) === 'missed');

@@ -19,6 +19,7 @@
  */
 
 const { bandLabel, RATING_BAND_KEYS, DEFAULT_BAND } = require('./ratingBands');
+const { todayStripHtml } = require('./todayStrip');
 
 function escapeHtml(str) {
   return String(str)
@@ -665,6 +666,10 @@ ${designTokensCss(THEME_ROLES.dark)}
     margin-inline: calc(50% - 50vw);
     padding: var(--space-3) calc(50vw - 50%);
   }
+  .today { display: flex; flex-wrap: wrap; gap: 0 var(--space-6); margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); background: var(--color-ink-9); color: var(--color-ink-0); font: var(--type-compact); }
+  .today[hidden] { display: none; }
+  .today p { margin: 0; }
+  .today a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: var(--weight-bold); }
   .site-header--canary { background: var(--sheet-canary); color: var(--on-canary); }
   .site-header--pink { background: var(--sheet-pink); color: var(--on-pink); }
   .brand {
@@ -819,7 +824,6 @@ ${designTokensCss(THEME_ROLES.dark)}
   .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
   .rating-grid p { margin: 0 0 var(--space-3); }
   .rating-grid b { display: block; }
-  .home-return { margin: var(--space-4) 0 0; font-weight: var(--weight-medium); }
 
   .empty-note { color: var(--color-muted); background: var(--color-surface-alt); padding: var(--space-4); }
 
@@ -1967,7 +1971,7 @@ const THEME_TOGGLE_SCRIPT = `<script>
  */
 function renderDocumentHead(arg) {
   const opts = typeof arg === 'string' ? { title: arg } : (arg || {});
-  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage } = opts;
+  const { title, description, canonical, ogType = 'website', jsonLd, noindex, extraCss, feedUrl, ogImage, firstScript } = opts;
 
   const metaDescription = description
     ? `\n  <meta name="description" content="${escapeHtml(description)}">`
@@ -2005,9 +2009,10 @@ function renderDocumentHead(arg) {
   <title>${displayNameText(title)}</title>${metaDescription}${canonicalLink}${robotsMeta}${og}${feedLink}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  ${THEME_PREPAINT_SCRIPT}
+  ${firstScript ? `<script>${firstScript}</script>\n  ` : ''}${THEME_PREPAINT_SCRIPT}
   <link rel="stylesheet" href="/${SITE_CSS_FILE}">${extraStyleBlock}${jsonLdBlock}
-  <script data-goatcounter="https://dylangerrrr.goatcounter.com/count" data-goatcounter-settings='{"allow_query":["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ref"]}' async src="https://gc.zgo.at/count.js"></script>
+  <script data-goatcounter="https://dylangerrrr.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+  <script src="/visit.js" defer></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9767914878112531" crossorigin="anonymous"></script>
 </head>`;
 }
@@ -2221,7 +2226,10 @@ function renderHeader(nav, active = null, { sheet = null } = {}) {
   // on narrow viewports since it's the widest of the three (.brand-row's
   // flex-wrap, see SITE_CSS).
   const sheetClass = sheet ? ` site-header--${sheet}` : '';
-  return `<a class="skip-link" href="#main-content">Skip to main content</a>
+  // The daily and practice pages show what's waiting in their own way.
+  const strip = active === 'daily' || active === 'drill' ? '' : `
+  ${todayStripHtml()}`;
+  return `<a class="skip-link" href="#main-content">Skip to main content</a>${strip}
   <header class="site-header${sheetClass}">
     <a class="brand" href="${escapeHtml(siteRelativeHref(nav.home || nav.openings || nav.repertoire || '/'))}">${BRAND_MARK_SVG}Repertoire Builder</a>
     <nav class="site-nav" aria-label="Main">
@@ -2343,7 +2351,7 @@ const FOOTER_OPENINGS = [
 ];
 const FOOTER_TOOLS = [
   ['openings', 'Opening win rates'], ['chess-opening-tier-list', 'Opening tier list'], ['chess-opening-tier-list-maker', 'Make your own tier list'], ['compare-openings', 'Compare two openings'],
-  ['daily', 'The daily five'], ['drill', 'Practice'], ['opening-report', 'Report on your games'],
+  ['daily', 'The daily five'], ['chess-opening-traps', 'Opening traps'], ['drill', 'Practice'], ['opening-report', 'Report on your games'],
   ['repertoire-builder', 'Repertoire builder'], ['repertoire', 'Moves by rating'],
 ];
 const FOOTER_READ = [
@@ -2710,7 +2718,7 @@ ${renderDocumentHead({ title, description, canonical })}
        tree would be unreadable.</p>
     ${renderRepertoireTree(tree)}
   </main>
-  ${renderFooter('Data source: <a href="https://lichess.org/api#tag/Opening-Explorer" rel="noopener noreferrer">Lichess Opening Explorer API</a> (explorer.lichess.ovh, keyless, no account required).', legalLinks)}
+  ${renderFooter('Counted from public <a href="https://database.lichess.org/" rel="noopener noreferrer">Lichess</a> games.', legalLinks)}
 </div>
 </body>
 </html>

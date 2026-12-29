@@ -21,6 +21,7 @@ const { RATING_BANDS, DEFAULT_SPEEDS } = require('./processRepertoire');
 const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
+const { countTraps, countMissed } = require('./openingTraps');
 const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
 const {
   buildOpeningModel,
@@ -381,7 +382,8 @@ async function buildContentPages({
   // Reads `aggregatesDir` (this function's own param, so a test fixture
   // directory is honored the same way fetchOpeningData already honors it
   // below), not the hardcoded top-level AGGREGATES_DIR.
-  const manifest = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }).manifest : null;
+  const aggregates = aggregatesAvailable(aggregatesDir) ? loadAggregates({ dir: aggregatesDir }) : null;
+  const manifest = aggregates && aggregates.manifest;
 
   const entries = [];
   for (const openingConfig of OPENINGS) {
@@ -416,7 +418,7 @@ async function buildContentPages({
   // The ranking, the tier list, the daily five and the head-to-heads, all
   // from one table of results (src/rankedPages.js).
   const dataDate = manifest && manifest.retrievedAt ? manifest.retrievedAt.slice(0, 10) : BUILD_DATE;
-  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages });
+  const ranked = buildRankedPages({ entries, families: familyStats, totals: bandTotals, nav, legalLinks: CONTENT_LEGAL_LINKS, ecoIndexLink, dataDate, drillPages, traps: aggregates ? countTraps(aggregates) : [], freePieces: aggregates ? countMissed(aggregates) : [] });
   for (const { file, html, slug } of ranked.pages) {
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug, title: extractTitle(html), description: extractDescription(html) });

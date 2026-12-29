@@ -437,6 +437,9 @@ const PAGE_SCRIPTS = {
   'tier-maker.js': 'tierMaker.client.js',
   'daily.js': 'daily.client.js',
   'play.js': 'play.client.js',
+  'visit.js': 'visit.client.js',
+  'traps.js': 'traps.client.js',
+  'trap-quiz.js': 'trapQuiz.client.js',
 };
 
 function buildPageScript(entry) {
@@ -444,15 +447,6 @@ function buildPageScript(entry) {
     path.join(__dirname, 'browser', entry),
     `/* Built by src/buildStatic.js from src/browser/${entry}. Edit that file and rebuild. */`
   );
-}
-
-// Greets a returning visitor with the reviews waiting in their own browser
-// (src/browser/drill.client.js's deck). Hidden, and empty, for everyone else.
-function returnPromptHtml(drillFile) {
-  if (!drillFile) return '';
-  return `
-        <p class="home-return" id="home-return" hidden></p>
-        <script>(function(){try{var deck=JSON.parse(localStorage.getItem('rb.drill.v2'));var now=Date.now();var n=deck.cards.filter(function(c){return c.sm2.dueAt&&new Date(c.sm2.dueAt).getTime()<=now;}).length;if(!n)return;var el=document.getElementById('home-return');el.innerHTML='Welcome back. <a href="${escapeHtml(drillFile)}">'+n+(n===1?' position is':' positions are')+' ready to review &rarr;</a>';el.hidden=false;}catch(e){}})();</script>`;
 }
 
 // The rating-band pickers as one role=group control with 44px pill
@@ -485,7 +479,6 @@ function indexPage(contentEntries = [], drillFile = null) {
   return renderHomePage({
     entries: contentEntries,
     drillFile,
-    returnPrompt: returnPromptHtml(drillFile),
     nav: STATIC_NAV,
     legalLinks: LEGAL_LINKS,
     reportFile: OPENING_REPORT_FILE,
@@ -988,8 +981,9 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
       // WS-3.2 gave repertoire.html a real, distinct URL -- the 404 page's
       // "Home" link must point at the actual site root now, not there.
       homeLink: '/',
-      openingsLink: STATIC_NAV.openings,
-      repertoireLink: repertoireFragmentUrl(DRILL_DEFAULT_BAND, 'white'),
+      // This page answers at any depth of address, so its links start at the root.
+      openingsLink: `/${STATIC_NAV.openings}`,
+      repertoireLink: `/${repertoireFragmentUrl(DRILL_DEFAULT_BAND, 'white')}`,
     }),
     'utf8'
   );

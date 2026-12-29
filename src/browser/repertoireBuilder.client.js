@@ -49,6 +49,7 @@ const {
 } = require('../repertoireModel');
 const { lookup: lookupBandData } = require('./bandData.client');
 const { readBandState, onBandStateChange } = require('./bandState.client');
+const { count } = require('./count');
 const { COLOR } = require('../boardWidget');
 const { mountFreeBoard } = require('../boardWidgetFree');
 // buildPackCore.js, not buildPack.js -- see src/repertoireModel.js's own
@@ -1043,6 +1044,7 @@ const { Chess } = require('chess.js');
 
   exportBtn.addEventListener('click', () => {
     if (!current) return;
+    count('repertoire-export');
     const pgn = toPgn(current);
     downloadText(sanitizeFilename(current.name), pgn);
   });
@@ -1089,7 +1091,7 @@ const { Chess } = require('chess.js');
     nameInput.value = (params.get('name') || '').slice(0, 80);
     $$('input[name="rb-side"]', createForm).forEach((r) => { r.checked = r.value === color; });
     if (sans.length > 0) {
-      startFromEl.textContent = `You’re adding ${sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ')}.${repertoires.some((r) => r.side === color) ? ' Open one of the repertoires above to put it there, or start a new one.' : ''}`;
+      startFromEl.textContent = `You’re adding ${sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(' ')}.${repertoires.some((r) => r.side === color) ? ' Open one of your repertoires below to put it there, or start a new one.' : ''}`;
       startFromEl.hidden = false;
     }
   }

@@ -110,20 +110,20 @@ function homeData(entries) {
   };
 }
 
-function heroHtml(entries, returnPrompt) {
+function heroHtml(entries) {
   const head = renderPageHead({
     title: 'Build a chess repertoire from what wins at your rating',
     subtitle: 'The scores come from Lichess blitz games, split by rating. Pick yours and see which openings do best.',
   }).replace('class="page-title"', 'class="page-title hero-title"');
   const rows = ranked(entries, 'white', HEADER_BAND_DEFAULT);
-  if (rows.length === 0) return `<section class="sheet sheet--canary hero">${head}${returnPrompt}</section>`;
+  if (rows.length === 0) return `<section class="sheet sheet--canary hero">${head}</section>`;
   const first = rows[0];
   const list = rows.map(({ entry, at }) => `<li><a class="hero-row" href="${escapeHtml(entry.openingConfig.slug)}.html">${openingMarkSvg(entry.openingConfig.line)}<span class="hero-name">${displayName(entry.model.name)}</span><span class="hero-score">${at ? `${formatPct(at.score)}%` : 'too few games'}</span></a></li>`).join('');
   const bandButtons = BANDS.map((b) => `<button type="button" data-band="${escapeHtml(b)}" aria-pressed="${b === HEADER_BAND_DEFAULT}">${escapeHtml(bandLabel(b).replace('-', ' to '))}</button>`).join('');
   return `<section class="sheet sheet--canary hero" id="hero">
       <div class="hero-grid">
         <div class="hero-text">
-          ${head}${returnPrompt}
+          ${head}
           <div class="hero-controls">
             <div class="switch" role="group" aria-label="Your color"><button type="button" data-side="white" aria-pressed="true">White</button><button type="button" data-side="black" aria-pressed="false">Black</button></div>
             <div class="switch switch--ratings" role="group" aria-label="Your rating">${bandButtons}</div>
@@ -169,7 +169,7 @@ function dailyHtml() {
   return `<section class="home-daily home-daily--${first.side}" id="home-daily" data-days="${totalDays}" aria-labelledby="daily-heading">
       <a class="home-daily-board" href="daily.html" tabindex="-1" aria-hidden="true">${svg}</a>
       <div class="home-daily-text"><h2 id="daily-heading">Find the best move</h2><p id="home-daily-now">${text}</p><p>You get five positions a day, from easy to hard, and everyone gets the same five.</p>
-        <a class="action-link action-link--primary" href="daily.html">Play today&rsquo;s five</a></div>
+        <a class="action-link action-link--primary" id="home-daily-go" href="daily.html">Play today&rsquo;s five</a></div>
     </section>`;
 }
 
@@ -223,10 +223,10 @@ function workHtml(drillFile, builderFile) {
     </section>`;
 }
 
-function renderHomePage({ entries = [], drillFile = null, returnPrompt = '', nav, legalLinks, reportFile, builderFile, repertoireHref }) {
+function renderHomePage({ entries = [], drillFile = null, nav, legalLinks, reportFile, builderFile, repertoireHref }) {
   const description = 'Build a chess opening repertoire from what players at your rating play. Win rates from Lichess games, from under 1200 to 2000+. Free to use.';
   const sections = [
-    heroHtml(entries, returnPrompt),
+    heroHtml(entries),
     reportHtml(reportFile),
     dailyHtml(),
     posterHtml(entries),

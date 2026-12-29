@@ -6,12 +6,13 @@
  * The rating is the one every other page remembers (bandState.client.js).
  */
 
-const { dayNumber, placeOfDay } = require('../daily');
+const { dayNumber, placeOfDay, streakOn } = require('../daily');
 const { dailyTeaser } = require('../dailyTeaser');
 const { atBand } = require('../ratingBands');
 const { createPlayer } = require('./playLine');
 const { openingMarkSvg } = require('../openingMark');
 const { readBandState, writeBandState, onBandStateChange } = require('./bandState.client');
+const { usernameFragment } = require('../usernameFragment');
 
 function text(tag, className, value) {
   const el = document.createElement(tag);
@@ -111,10 +112,19 @@ start();
 function watchDaily() {
   const section = document.getElementById('home-daily');
   if (!section || !window.IntersectionObserver) return;
+  const today = dayNumber(new Date());
+  let record = {};
+  try { record = JSON.parse(localStorage.getItem('rb.daily.v1')) || {}; } catch (err) { /* nothing saved */ }
+  const played = record.days && record.days[today];
+  if (played) {
+    document.getElementById('home-daily-now').textContent = `You got ${played.filter(Boolean).length} of ${played.length} today. Your streak is ${streakOn(record, today)}, and there are five new ones tomorrow.`;
+    document.getElementById('home-daily-go').textContent = 'See your score';
+    return;
+  }
   const seen = new IntersectionObserver((entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
     seen.disconnect();
-    const { file, at } = placeOfDay(dayNumber(new Date()), Number(section.dataset.days));
+    const { file, at } = placeOfDay(today, Number(section.dataset.days));
     fetch(`/${file}`).then((r) => r.json()).then((days) => {
       const [first] = days[at];
       const { svg, text: now } = dailyTeaser(first);
@@ -128,3 +138,15 @@ function watchDaily() {
 }
 
 watchDaily();
+
+/** Takes the username to the report behind the "#", where only the browser sees it. */
+function watchLookup() {
+  const form = document.querySelector('.home-split .lookup-form');
+  if (!form) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    window.location.href = `${form.action}${usernameFragment('', form.elements.username.value.trim(), 'lichess')}`;
+  });
+}
+
+watchLookup();
