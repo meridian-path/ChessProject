@@ -841,7 +841,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     drillPages: openingDrillPages,
   });
 
-  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles } = await buildContentPages({
+  const { written: contentWritten, entries: contentEntries, extraFiles: contentFiles, reportRows } = await buildContentPages({
     fetchImpl: cachedFetchImpl,
     outDir: OUT_DIR,
     nav: STATIC_NAV,
@@ -872,7 +872,7 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
   fs.writeFileSync(path.join(OUT_DIR, BUILDER_FILE), renderRepertoireBuilderPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'repertoire-builder.js'), buildRepertoireBuilderBundle(), 'utf8');
 
-  fs.writeFileSync(path.join(OUT_DIR, OPENING_REPORT_FILE), renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS }), 'utf8');
+  fs.writeFileSync(path.join(OUT_DIR, OPENING_REPORT_FILE), renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS, openings: reportRows }), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'opening-report.js'), buildOpeningReportBundle(), 'utf8');
 
   fs.writeFileSync(path.join(OUT_DIR, DRILL_HUB_FILE), renderDrillHubPage({ nav: STATIC_NAV, legalLinks: LEGAL_LINKS, decks: drillDecks }), 'utf8');

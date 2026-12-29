@@ -137,7 +137,7 @@ ${renderDocumentHead({ title, description, canonical })}
       <li><a href="drill.html">Practice an opening</a> against the moves people at your rating use.</li>
       <li><a href="openings.html">Compare openings</a> by how they score at each rating.</li>
       <li><a href="repertoire-builder.html">Build a repertoire</a> move by move and export it as a file.</li>
-      <li><a href="opening-report.html">Check your own games</a> to see which openings cost you points.</li>
+      <li><a href="opening-report.html">Check your own games</a> to see which openings you play and what to practice.</li>
     </ul>
 
     <h2>Who makes it</h2>

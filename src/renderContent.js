@@ -181,6 +181,12 @@ function lichessAnalysisUrl(line) {
  * rating makes no measurable difference when the best and worst bands sit
  * inside each other's margin of error.
  */
+/** The usual rating, or for a rare opening the one with the most games. */
+function countedBand(model) {
+  const counted = model.bands.filter((b) => b.enoughData).sort((a, b) => b.games - a.games);
+  return counted.find((b) => b.band === model.defaultBand) || counted[0] || null;
+}
+
 function bandVerdictHtml(model) {
   const bands = model.bands.filter((b) => b.enoughData && b.scoreForSide != null);
   if (bands.length < 2) return '';
@@ -190,8 +196,11 @@ function bandVerdictHtml(model) {
   const clear = best.scoreForSide - worst.scoreForSide > (best.scoreForSideCI || 0) + (worst.scoreForSideCI || 0);
   const text = clear
     ? `${side} does best with it ${escapeHtml(atBand(best.band))}, with ${formatPct(best.scoreForSide)}%, and worst ${escapeHtml(atBand(worst.band))}, with ${formatPct(worst.scoreForSide)}%.`
-    : `${side} scores about the same with it at every rating, between ${formatPct(worst.scoreForSide)}% and ${formatPct(best.scoreForSide)}%.`;
-  return `<p class="opening-verdict">${text}</p>
+    : `${side} scores about the same with it at ${bands.length === model.bands.length ? 'every rating' : `the ${bands.length} ratings with enough games`}, between ${formatPct(worst.scoreForSide)}% and ${formatPct(best.scoreForSide)}%.`;
+  const main = countedBand(model);
+  const win = main ? (model.side === 'white' ? main.whitePct : main.blackPct) : null;
+  const plain = win == null ? '' : ` ${escapeHtml(atBand(main.band))[0].toUpperCase()}${escapeHtml(atBand(main.band)).slice(1)}, ${side} wins ${formatPct(win)}% of the games and draws ${formatPct(main.drawPct)}%.`;
+  return `<p class="opening-verdict">${text}${plain}</p>
         `;
 }
 
@@ -199,7 +208,7 @@ function bandVerdictHtml(model) {
  * Answers "what rating is this opening for?": how often it appears at each
  * rating, and whether that rises or falls as players improve.
  */
-function popularityHtml(model, bandTotals) {
+function popularityHtml(model, bandTotals, reach) {
   const shares = model.bands
     .map((b) => {
       const t = bandTotals[b.band];
@@ -214,11 +223,13 @@ function popularityHtml(model, bandTotals) {
   const pct = (n) => (n >= 1 ? n.toFixed(1) : n.toFixed(2));
   // Too rare at some ratings to have been counted at all.
   const unseen = model.bands.filter((b) => !b.games).map((b) => atBand(b.band));
-  const reach = unseen.length > 0 ? ` Almost nobody plays it ${escapeHtml(unseen.join(' or '))}.` : '';
+  const rare = unseen.length > 0 ? ` Almost nobody plays it ${escapeHtml(unseen.join(' or '))}.` : '';
   return `
       <section>
         <h2>Who plays it?</h2>
-        <p>The ${displayName(model.name)} comes up in ${pct(first.pct)}% of games ${escapeHtml(atBand(first.band))} and ${pct(last.pct)}% ${escapeHtml(atBand(last.band))}, ${trend}${reach}</p>
+        <p>The ${displayName(model.name)} comes up in ${pct(first.pct)}% of games ${escapeHtml(atBand(first.band))} and ${pct(last.pct)}% ${escapeHtml(atBand(last.band))}, ${trend}${rare}</p>${reach ? `
+        <h2>How often will you get it?</h2>
+        <p>${escapeHtml(reach)}</p>` : ''}
       </section>`;
 }
 
@@ -463,7 +474,7 @@ function renderGamesTable(games, caption, { asMaster = false } = {}) {
  *   ecoFamilies.variationPagesForOpening() output. Empty for an opening whose
  *   family has no page of its own, which renders no section at all.
  */
-function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, againstFile = null, manifest = null, variationPages = [], bandTotals = {} }) {
+function renderOpeningPage({ model, openingConfig, nav, related = [], repertoireLinks = {}, drillFile = null, againstFile = null, manifest = null, variationPages = [], bandTotals = {}, reach = '' }) {
   const line = openingConfig.line;
   const mainBand = model.bands.find((b) => b.band === model.defaultBand) || model.bands[0];
   // Source-aware pool label, same branch renderMethodologyPage already uses
@@ -483,18 +494,14 @@ function renderOpeningPage({ model, openingConfig, nav, related = [], repertoire
   // quotes the plain win percentage, not the score (win + half the draws),
   // because "win rate" is what it calls the number.
   const title = pageTitle(`${model.name} Win Rate by Rating`);
-  const sideWinPct = mainBand ? (model.side === 'white' ? mainBand.whitePct : mainBand.blackPct) : null;
-  let description = sideWinPct != null
-    ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating, with replies and common mistakes.`
-    : `${model.name} (${model.eco}): win rates by rating, common replies and master games, from Lichess data.`;
-  // Meta descriptions must stay <=160 chars (spec 2.2) -- fall back to a
-  // shorter form rather than truncate mid-sentence for the handful of
-  // longer opening names/lines (e.g. "King's Indian Defense").
-  if (description.length > 160) {
-    description = sideWinPct != null
-      ? `${model.name} win rate for ${sideName(model.side)} ${atBand(mainBand.band)}: ${formatPct(sideWinPct)}% of ${formatGamesAbbrev(mainBand.games)} Lichess games. Compare every rating from under 1200 to 2000+.`
-      : `${model.name} (${model.eco}): win rates by rating and master games, from Lichess data.`;
-  }
+  const counted = countedBand(model);
+  const sideWinPct = counted ? (model.side === 'white' ? counted.whitePct : counted.blackPct) : null;
+  const description = sideWinPct == null
+    ? `${model.name} (${model.eco}): win rates by rating, common replies and master games, from Lichess data.`
+    : [
+      `${sideName(model.side)} wins ${formatPct(sideWinPct)}% of ${model.name} games ${atBand(counted.band)} and draws ${formatPct(counted.drawPct)}%. See every rating, the replies you’ll meet and the mistakes people make.`,
+      `${sideName(model.side)} wins ${formatPct(sideWinPct)}% of ${model.name} games ${atBand(counted.band)}. See every rating, the common replies and the usual mistakes.`,
+    ].find((d) => d.length <= 160);
   const canonical = absoluteUrl(`${openingConfig.slug}.html`);
   const openingFile = `${openingConfig.slug}.html`;
   const breadcrumbItems = [{ label: 'Home', href: nav.home }, { label: 'Openings', href: nav.openings }, { label: model.name, href: openingFile }];
@@ -591,7 +598,7 @@ ${renderDocumentHead({ title, description, canonical, ogType: 'article', jsonLd:
       <section>
         <h2>The idea</h2>
         <p>${displayName(openingConfig.strategy)}</p>
-      </section>${popularityHtml(model, bandTotals)}
+      </section>${popularityHtml(model, bandTotals, reach)}
     </div>${lessonHtml(OPENING_VIDEOS[openingConfig.slug])}
 
     <h2>Wins, draws and losses by rating</h2>

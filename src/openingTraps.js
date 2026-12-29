@@ -204,4 +204,4 @@ function countMissed(aggregates, list = FREE_PIECES) {
   }).filter((t) => t.all.enough);
 }
 
-module.exports = { TRAPS, FREE_PIECES, MIN_GAMES, playLine, fallingMoves, countTraps, countMissed };
+module.exports = { TRAPS, FREE_PIECES, MIN_GAMES, playLine, fallingMoves, countTraps, countMissed, shardsOf, positionAt };

@@ -48,6 +48,7 @@ const {
 } = require('../leakAnalysis');
 const { usernameFragment } = require('../usernameFragment');
 const { count } = require('./count');
+const { createMyOpenings } = require('./myOpenings');
 const { parse: parseLeakReport } = require('../leakModel');
 const { lookup: bandLookup } = require('./bandData.client');
 const { FILES, RANKS, START_BOARD, applyUciMoves } = require('../chessPosition');
@@ -127,6 +128,11 @@ function formatSanLineFromUci(play) {
 }
 
 (function () {
+  const openings = createMyOpenings({
+    band: () => readBandState().band,
+    onCountAgain: ({ username, platform }) => runReport(username, platform),
+  });
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -453,6 +459,7 @@ function formatSanLineFromUci(play) {
   }
 
   onBandStateChange((state) => {
+    openings.refresh();
     if (!shownReport || state.band === shownReport.band) return;
     // A saved or shared report has to fetch the games again, so that's a choice.
     if (lastRun) { compareAt(shownReport); return; }
@@ -467,10 +474,10 @@ function formatSanLineFromUci(play) {
     setPlatform(platform);
     const top = report.leaks[0];
     // Somebody who opens a shared link is reading about the person who sent it.
-    const [whose, whom, their] = shared ? [`${escapeHtml(report.username)}&rsquo;s`, 'them', 'their'] : ['Your', 'you', 'your'];
+    const [whom, their] = shared ? [escapeHtml(report.username), 'their'] : ['you', 'your'];
     const verdict = top
-      ? `${whose} biggest opening leak is ${escapeHtml(top.yourMove.san)} ${whereHtml(top)}. It costs ${whom} about ${top.costPer100.toFixed(1)} points per 100 games.`
-      : `No leaks found. In the positions that could be compared, ${their} moves score about as well as the best ones at ${their} rating.`;
+      ? `The move to look at first is ${escapeHtml(top.yourMove.san)} ${whereHtml(top)}. It costs ${whom} about ${top.costPer100.toFixed(1)} points per 100 games.`
+      : `Nothing stands out. In the positions I could compare, ${their} moves score about as well as the best ones at ${their} rating.`;
     const platformLabel = platform === 'chesscom' ? ' (Chess.com)' : '';
     // Ordered to match the real pipeline (fetched -> usable for analysis ->
     // reached band-data coverage), so two close-but-different numbers (e.g.
@@ -503,6 +510,7 @@ function formatSanLineFromUci(play) {
 
     setResult(`
       <section>
+        <h2>${shared ? 'Moves worth changing' : 'Moves you could change'}</h2>
         ${bandWarningHtml}
         <p class="report-verdict">${verdict}</p>
         <p class="report-provenance">${provenance}</p>
@@ -726,6 +734,7 @@ function formatSanLineFromUci(play) {
     shownReport = null;
     updateProgress(0);
     setResult('');
+    openings.hide();
 
     // Kicked off now, in parallel with the (much heavier) game fetch below,
     // and only awaited once we know a report is actually coming -- one
@@ -829,6 +838,7 @@ function formatSanLineFromUci(play) {
     // The rating changed, or someone else was looked up, while this was working.
     if (lastRun !== run || readBandState().band !== state.band) return;
     setStatus('');
+    openings.show(username, platform, result.games || []);
 
     if (!result.ok) {
       if (result.gamesFetched === 0) {
@@ -951,6 +961,11 @@ function formatSanLineFromUci(play) {
     if (saved) {
       usernameInput.value = saved.username;
       renderSuccessScreen(saved, [], { cancelled: false }); // sets the platform select from saved.platform itself
+    }
+    const counted = openings.restore();
+    if (counted && !saved) {
+      setPlatform(counted.platform);
+      usernameInput.value = counted.username;
     }
   }
 

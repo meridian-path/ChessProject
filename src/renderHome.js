@@ -150,8 +150,8 @@ function heroHtml(entries, builderFile) {
 function reportHtml(reportFile) {
   return `<section class="home-split">
       <div>
-        <h2>Find the opening moves that cost you points</h2>
-        <p>Type in your Lichess name and you&rsquo;ll get the opening moves that have cost you the most, worst first. It&rsquo;s free and you don&rsquo;t need an account here.</p>
+        <h2>What openings do you play?</h2>
+        <p>Type in your Lichess name. I&rsquo;ll count your last 300 games and show what you play, what you keep running into and what to practice first. It&rsquo;s free and you don&rsquo;t need an account here.</p>
       </div>
       <form class="lookup-form" action="${escapeHtml(reportFile)}" method="get">
         <label for="home-username">Your Lichess username</label>

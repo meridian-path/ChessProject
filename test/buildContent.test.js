@@ -843,7 +843,7 @@ test('renderOpeningPage: title and description use "win rate" with the plain win
   const without = renderOpeningPage(baseOpts);
   assert.match(without, /<title>Italian Game Win Rate by Rating \| Repertoire Builder<\/title>/);
   const description = without.match(/<meta name="description" content="([^"]+)">/)[1];
-  assert.ok(description.includes(`Italian Game win rate for White at 1600-1800: ${band.whitePct.toFixed(1)}%`), description);
+  assert.ok(description.includes(`White wins ${band.whitePct.toFixed(1)}% of Italian Game games at 1600-1800`), description);
   assert.ok(description.length <= 160);
   assert.doesNotMatch(without, /Every named variation/);
 

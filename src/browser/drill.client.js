@@ -25,6 +25,7 @@ const { count: countVisit } = require('./count');
 const { createMoveBoard, wait } = require('./moveBoard');
 
 const REPORT_KEY = 'rb.leakReport.v1';
+const OPENINGS_KEY = 'rb.myOpenings.v1';
 const REVIEW_AT_ONCE = 20;
 const READ_FOR = 1100;
 const NOT_LOADED = 'That didn’t load. Check your connection and try again.';
@@ -133,10 +134,22 @@ function start(root) {
       byId('practice-mine').replaceChildren(el('ul', {}, ...mine.map(({ r, cards }) => el('li', {}, el('a', { href: `#mine=${encodeURIComponent(r.id)}` }, r.name || 'My repertoire'), `, ${count(cards.length, 'position')}`))));
     }
     const report = parseLeakReport(read(REPORT_KEY) || '');
-    if (report.ok && report.report.leaks.length > 0) {
-      byId('practice-report').replaceChildren(el('p', {}, 'Your report found ', el('a', { href: '#seed=leak' }, `${count(report.report.leaks.length, 'move')} to work on`), '.'));
-    }
+    const seen = openingsSeen();
+    const parts = [];
+    if (seen.length > 0) parts.push(el('ul', {}, ...seen.map(({ slug, games }) => el('li', {}, el('a', { href: `#opening=${slug}` }, hub.querySelector(`[data-slug="${slug}"] b`).textContent), `, ${count(games, 'game')}`))));
+    if (report.ok && report.report.leaks.length > 0) parts.push(el('p', {}, 'There are also ', el('a', { href: '#seed=leak' }, `${count(report.report.leaks.length, 'move')} you could change`), '.'));
+    if (parts.length > 0) byId('practice-report').replaceChildren(...parts);
     renderClear();
+  }
+
+  /** The openings that came up most in the visitor's own games, from the report page. */
+  function openingsSeen() {
+    try {
+      const { practice } = JSON.parse(read(OPENINGS_KEY));
+      return practice.filter((p) => Object.hasOwn(sizes, p.slug) && Number.isInteger(p.games)).slice(0, 3);
+    } catch (err) {
+      return [];
+    }
   }
 
   function renderClear() {

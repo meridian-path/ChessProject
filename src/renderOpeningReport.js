@@ -57,14 +57,7 @@ const OPENING_REPORT_CSS = `
      plus a surface/padding treatment (same recipe .fetch-progress below
      already uses) so it reads
      as a bordered result card rather than a bare oversized paragraph. */
-  .report-verdict {
-    font: var(--type-section-lead);
-    letter-spacing: var(--type-section-lead-tracking);
-    background: var(--color-surface-alt);
-    border-radius: var(--radius-md);
-    padding: var(--space-4) var(--space-5);
-    margin: 0 0 var(--space-3);
-  }
+  .report-verdict { font: var(--type-section-lead); letter-spacing: var(--type-section-lead-tracking); line-height: 1.25; margin: 0 0 var(--space-4); max-width: 34ch; }
   .report-band-warning {
     font: var(--type-body);
     letter-spacing: var(--type-body-tracking);
@@ -229,7 +222,19 @@ const OPENING_REPORT_CSS = `
     width: 220px;
     max-width: 100%;
   }
-  #report-platform, #report-username { flex: none; width: 100%; }
+  #report-platform, #report-username, #report-band, #chance-opening { flex: none; width: 100%; }
+
+  .mine-table { width: 100%; min-width: 0; }
+  .mine-table th, .mine-table td { padding-inline: 6px; }
+  .mine-table th:first-child, .mine-table td:first-child { padding-left: 0; }
+  main .mine-practice { list-style: none; max-width: none; margin: 0 0 var(--space-6); padding: 0; border-top: 2px solid var(--color-text); }
+  main .mine-practice li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; margin: 0; max-width: none; border-bottom: 1px solid var(--color-border); }
+  .mine-practice b { display: block; font: var(--type-subsection); }
+  .mine-practice span { color: var(--color-muted); }
+  .chance { border-top: 2px solid var(--color-text); padding-top: var(--space-2); }
+  .chance select { min-height: 44px; font: inherit; padding: var(--space-2) var(--space-3); border: var(--border-control) solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); }
+  #chance-answer { margin-top: var(--space-4); }
+  .text-button { font: inherit; color: var(--color-accent-dark); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 `;
 
 // Runs before the visit counter and the ads load: a username that arrives
@@ -237,13 +242,28 @@ const OPENING_REPORT_CSS = `
 // behind the "#", so neither of them is sent it.
 const HIDE_USERNAME_SCRIPT = "(function(){var q=new URLSearchParams(location.search);if(!q.has('username'))return;var h=new URLSearchParams(location.hash.slice(1));['username','platform'].forEach(function(k){if(q.has(k))h.set(k,q.get(k));q.delete(k)});var s=q.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+'#'+h)})();";
 
+/** Works before anyone types a name too: then it's about everyone at the chosen rating. */
+function chancePickerHtml(openings) {
+  if (openings.length === 0) return '';
+  const options = (side) => openings.filter((o) => o.side === side).sort((a, b) => a.name.localeCompare(b.name))
+    .map((o) => `<option value="${escapeHtml(o.slug)}">${escapeHtml(o.name)}</option>`).join('');
+  return `
+    <section class="chance">
+      <h2>Thinking of a new opening?</h2>
+      <p>Check how often you&rsquo;d get to play it first. The other side has to go along with it.</p>
+      <label class="report-field" for="chance-opening"><span>Opening</span><select id="chance-opening"><option value="">Pick one</option><optgroup label="For White">${options('white')}</optgroup><optgroup label="For Black">${options('black')}</optgroup></select></label>
+      <div id="chance-answer" aria-live="polite"></div>
+    </section>
+    <script type="application/json" id="report-openings-data">${JSON.stringify(openings).replace(/</g, '\\u003c')}</script>`;
+}
+
 /**
  * @param {{nav: object, legalLinks?: object}} opts
  * @returns {string} a full, standalone HTML document.
  */
-function renderOpeningReportPage({ nav, legalLinks = OPENING_REPORT_LEGAL_LINKS }) {
-  const title = pageTitle('Your opening leak report');
-  const description = 'Enter your Lichess or Chess.com username to find the opening moves you keep playing that score worse than another move at your rating, up to five.';
+function renderOpeningReportPage({ nav, legalLinks = OPENING_REPORT_LEGAL_LINKS, openings = [] }) {
+  const title = pageTitle('What Openings Do You Play? Check Your Games');
+  const description = 'Put in your Lichess or Chess.com name and see which chess openings you play and face the most, what to practice and which moves to change.';
   const canonical = absoluteUrl(OPENING_REPORT_FILE);
 
   const breadcrumbItems = [
@@ -262,8 +282,8 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
     <section class="sheet sheet--canary">
     ${renderPageHead({
       breadcrumb: renderBreadcrumb(breadcrumbItems),
-      title: 'Find your opening leaks',
-      subtitle: 'Enter a Lichess or Chess.com username. The report looks for opening moves you keep playing that score worse than another move at your rating, and works out what each one costs you per 100 games.',
+      title: 'What openings do you play?',
+      subtitle: 'Put in your Lichess or Chess.com name. I count your last 300 rated blitz and rapid games: what you play, what people play against you, and which moves you could change.',
     })}
 
     <form class="lookup-form" id="report-form">
@@ -285,20 +305,22 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
           ${RATING_BAND_KEYS.map((band) => `<option value="${escapeHtml(band)}">${escapeHtml(bandLabel(band).replace('-', ' to '))}</option>`).join('\n          ')}
         </select>
       </label>
-      <button type="submit">Get my report</button>
+      <button type="submit">Check my games</button>
     </form>
     </section>
 
-    <div class="prose">
+    <div id="report-top"></div>
+    <div id="report-status" role="status" aria-live="polite"></div>
+    <div id="report-openings"></div>
 
+    <div class="prose">
     <noscript>
       <p class="status-message status-message--error">This report needs JavaScript: it fetches your games directly from
         Lichess in your own browser and does the analysis there, so nothing about it can run without it. Nothing you
         play is ever sent to ${escapeHtml(SITE_NAME)}&rsquo;s servers, because this site has none.</p>
     </noscript>
 
-    <div id="report-top"></div>
-    <div id="report-status" role="status" aria-live="polite"></div>
+${chancePickerHtml(openings).slice(1)}
     <div id="report-result"></div>
 
     ${spriteDefsHtml()}
@@ -306,7 +328,7 @@ ${renderDocumentHead({ title, description, canonical, jsonLd, extraCss: OPENING_
     <section class="data-handling">
       <h2>How this works</h2>
       <p>Your browser downloads your games from Lichess or Chess.com and does the work itself, so this site never sees your games. Your last report is kept in your browser, so it&rsquo;s here when you come back.</p>
-      <p>A leak is a position you&rsquo;ve had at least three times where your usual move scores worse than the best move at your rating, by more than luck would explain. Three games aren&rsquo;t enough to judge a move, so the scores don&rsquo;t come from your own results. They come from everyone else&rsquo;s games at your rating.</p>
+      <p>A move you could change is one from a position you&rsquo;ve had at least three times where your usual move scores worse than the best move at your rating, by more than luck would explain. Three games aren&rsquo;t enough to judge a move, so the scores don&rsquo;t come from your own results. They come from everyone else&rsquo;s games at your rating. Take it as a hint. People who pick the better move may know that opening better too.</p>
       <p>For example, say you&rsquo;ve had 1.e4 e5 2.Nf3 Nc6 twenty-five times and always played 3.Bc4. If 3.Bb5 scores a few points better per 100 games at your rating, that shows up in the report with the difference.</p>
       <p>It uses up to 300 of your recent rated blitz and rapid games and looks at the first 12 moves of each. Lichess takes about 15 seconds. Chess.com can take longer because it only gives out games a month at a time. If you play rare openings, some of your games won&rsquo;t count, since there aren&rsquo;t enough other games to compare them with.</p>
       <p class="report-provenance">Rating history and recent games (below your report) are Lichess-only for now.</p>

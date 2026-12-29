@@ -35,7 +35,7 @@ test.before(async () => {
     '/repertoire-builder.js': ['text/javascript', buildRepertoireBuilderBundle()],
     '/compare-openings.html': ['text/html', renderCompareOpeningsPage(entries, { nav: STATIC_NAV })],
     '/compare-openings.js': ['text/javascript', buildCompareOpeningsBundle()],
-    '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {} })],
+    '/opening-report.html': ['text/html', renderOpeningReportPage({ nav: STATIC_NAV, legalLinks: {}, openings: [{ slug: 'italian-game', name: 'Italian Game', side: 'white', line: ['e2e4', 'e7e5', 'g1f3', 'b8c6'], href: 'italian-game.html', deck: 'drill.html#opening=italian-game', against: null, score: {}, shares: { '1600-1800': [36, 64] } }] })],
     '/opening-report.js': ['text/javascript', buildOpeningReportBundle()],
     '/data/rep/1600-1800/root.json': firstMoves('1600-1800', 60000),
     '/data/rep/2000%2B/root.json': firstMoves('2000+', 50000),
@@ -145,9 +145,13 @@ test('the report can be stopped while it waits, and changing the rating works it
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.locator('#report-result', { hasText: 'You stopped it' }).waitFor();
 
-  await page.getByRole('button', { name: 'Get my report' }).click();
-  await page.locator('.report-verdict', { hasText: 'Your biggest opening leak is e4 on move 1.' }).waitFor();
-  assert.match(await page.locator('.report-provenance').first().textContent(), /1600-1800/);
+  await page.getByRole('button', { name: 'Check my games' }).click();
+  await page.locator('.report-verdict', { hasText: 'The move to look at first is e4 on move 1.' }).waitFor();
+  assert.match(await page.locator('#report-result .report-provenance').first().textContent(), /1600-1800/);
+  assert.match(await page.locator('#report-openings .report-verdict').textContent(), /the Italian Game: 40 times with White, out of your last 40 games/);
+  assert.equal(await page.locator('.mine-practice a').getAttribute('href'), 'drill.html#opening=italian-game');
+  await page.locator('#chance-opening').selectOption('italian-game');
+  assert.match(await page.locator('#chance-answer').textContent(), /100 of 100 games\. That’s from your own opponents/);
   const toggle = page.locator('.leak-toggle');
   await toggle.click();
   assert.equal(await toggle.textContent(), 'Hide the numbers');
@@ -155,8 +159,10 @@ test('the report can be stopped while it waits, and changing the rating works it
   assert.match(add, /^repertoire-builder\.html#moves=&color=white&name=/);
 
   await page.evaluate(() => { window.location.hash = 'band=2000%2B'; });
-  await page.locator('.report-verdict', { hasText: 'No leaks found.' }).waitFor();
-  assert.match(await page.locator('.report-provenance').first().textContent(), /2000\+/);
+  await page.locator('.report-verdict', { hasText: 'Nothing stands out.' }).waitFor();
+  assert.match(await page.locator('#report-result .report-provenance').first().textContent(), /2000\+/);
   assert.equal(downloads, 2);
+  await page.goto(`${base}/opening-report.html`);
+  await page.locator('#report-openings .report-verdict', { hasText: '40 times' }).waitFor(); // still there on the next visit
   await done();
 });

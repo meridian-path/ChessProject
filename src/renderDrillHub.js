@@ -161,7 +161,7 @@ ${renderDocumentHead({
       <section id="practice-own">
         <h2>Practice your own openings</h2>
         <div id="practice-mine"><p>Build a set of moves in the <a href="repertoire-builder.html">repertoire builder</a> and it shows up here to practice.</p></div>
-        <div id="practice-report"><p>Get a <a href="opening-report.html">report on your Lichess games</a> and you can practice the moves that cost you the most.</p></div>
+        <div id="practice-report"><p><a href="opening-report.html">Check your own games</a> and I&rsquo;ll put the openings you see most here.</p></div>
       </section>
 
       <h2>Where the moves come from</h2>

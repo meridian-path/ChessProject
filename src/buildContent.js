@@ -22,6 +22,7 @@ const { fetchExplorerMoves } = require('./fetchOpeningExplorer');
 const { fetchMoves, AGGREGATES_DIR, aggregatesAvailable, actualPoolSpeeds, poolDisclosure } = require('./explorerSource');
 const { loadAggregates } = require('./aggregateSource');
 const { countTraps, countMissed } = require('./openingTraps');
+const { replyShares, reachText } = require('./openingReach');
 const { slugifyFamilyName, variationPagesForOpening } = require('./ecoFamilies');
 const {
   buildOpeningModel,
@@ -46,6 +47,7 @@ const {
 const { escapeHtml, displayName, formatPct, wrapTable } = require('./render');
 const { atBand } = require('./ratingBands');
 const { buildRankedPages } = require('./rankedPages');
+const { reportOpenings } = require('./reportOpenings');
 const { BUILD_DATE, longDate } = require('./site');
 const { publishedDateFor } = require('./content/publishedDates');
 
@@ -401,6 +403,13 @@ async function buildContentPages({
   // the canonical destination.
   const repertoireLinks = { white: repertoireFragmentUrl(DEFAULT_BAND, 'white'), black: repertoireFragmentUrl(DEFAULT_BAND, 'black') };
 
+  // The London and the King's Indian are setups. The line in our list is only
+  // the most common way in.
+  const LOOSE = ['london-system', 'kings-indian-defense'];
+  const reachOf = ({ slug, line, side }) => (aggregates
+    ? reachText({ line, side, shares: replyShares(aggregates, line, side), band: DEFAULT_BAND, loose: LOOSE.includes(slug) })
+    : '');
+
   const written = [];
   for (const entry of entries) {
     const related = pickRelated(entry.openingConfig, entries).map((r) => ({
@@ -409,7 +418,7 @@ async function buildContentPages({
     }));
     const drillFile = drillPages[entry.openingConfig.slug] || null;
     const variationPages = variationPagesForOpening(entry.openingConfig.name, familyIndex);
-    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, againstFile: drillPages[`vs-${entry.openingConfig.slug}`] || null, manifest, variationPages, bandTotals });
+    const html = renderOpeningPage({ model: entry.model, openingConfig: entry.openingConfig, nav, related, repertoireLinks, drillFile, againstFile: drillPages[`vs-${entry.openingConfig.slug}`] || null, manifest, variationPages, bandTotals, reach: reachOf(entry.openingConfig) });
     const file = `${entry.openingConfig.slug}.html`;
     fs.writeFileSync(path.join(outDir, file), html, 'utf8');
     written.push({ file, html, slug: entry.openingConfig.slug, title: extractTitle(html), description: extractDescription(html) });
@@ -444,7 +453,7 @@ async function buildContentPages({
 
   assertPageMetadata(written);
 
-  return { written, entries, extraFiles: ranked.files.map((f) => f.file), winRates: ranked.winRates };
+  return { written, entries, extraFiles: ranked.files.map((f) => f.file), winRates: ranked.winRates, reportRows: reportOpenings({ winRates: ranked.winRates, aggregates, drillPages }) };
 }
 
 /**

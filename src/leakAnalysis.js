@@ -320,6 +320,12 @@ function bandBestMoveOf(moves) {
   return eligible.reduce((best, m) => (m.scoreLo > best.scoreLo ? m : best));
 }
 
+/** A game as src/gameOpenings.js counts it. The other side's last move may be missing. */
+function movesOf({ color, resultForUser, plies }) {
+  const last = plies[plies.length - 1];
+  return { color, result: resultForUser, moves: last ? [...last.play, last.uci] : [] };
+}
+
 /**
  * The shared AGGREGATE + RANK core (spec 3.2.2/3.2.3) -- platform-agnostic.
  * Site-audit item 3 (2026-08-26) split this out of what used to be
@@ -364,8 +370,9 @@ function bandBestMoveOf(moves) {
  */
 async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, username, band, pool, platform = 'lichess', lookupFn, identifyFn = async () => null, yieldFn = async () => {}, maxLeaks = MAX_LEAKS_RETURNED }) {
   const gamesUsable = usableGames.length;
+  const games = usableGames.map(movesOf);
   if (gamesUsable < MIN_GAMES_USABLE) {
-    return { ok: false, reason: 'too-few-games', gamesFetched, gamesUsable };
+    return { ok: false, reason: 'too-few-games', gamesFetched, gamesUsable, games };
   }
 
   const byPosKey = new Map(); // posKey -> { bandResult, play, ply, entries: Map(uci -> {...}) }
@@ -503,6 +510,7 @@ async function aggregateAndRank({ usableGames, gamesFetched, skippedCount, usern
 
   return {
     ok: true,
+    games,
     report: validated.report,
     watchList: watchCandidates.sort((a, b) => a.winRate - b.winRate).slice(0, 10),
     gamesFetched,
