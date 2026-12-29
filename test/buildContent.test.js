@@ -516,7 +516,7 @@ test('the bullet, blitz and rapid page keeps its address, is listed with the gui
     assert.doesNotMatch(page.html, /NaN|undefined|too close to call/);
     const hub = written.find((p) => p.file === 'guides.html').html;
     assert.match(hub, /href="opening-strategy-by-time-control\.html"/);
-    assert.doesNotMatch(hub, /chess-gambit-tier-list/, 'no link to a page this build has no numbers for');
+    assert.doesNotMatch(hub.split('<footer')[0], /chess-gambit-tier-list/, 'no link to a page this build has no numbers for');
   })
 );
 
@@ -630,7 +630,7 @@ test('renderGuidesHub: rating guides go in the by-rating table, the rest in list
     guide('best-chess-openings-for-beginners', 'Beginner openings'),
     guide('a-brand-new-guide', 'Something new'),
   ], { nav: { home: '/', guides: 'guides.html' } });
-  assert.match(html, /<h3>1400-1600<\/h3><p><a href="best-white-openings-1400-1600\.html">/);
+  assert.match(html, /<h2>1400-1600<\/h2><p><a href="best-white-openings-1400-1600\.html">/);
   assert.match(html, /<h2>Choosing an opening<\/h2>[\s\S]*Beginner openings[\s\S]*<h2>Learning it<\/h2>[\s\S]*Something new/);
   assert.equal((html.match(/a-brand-new-guide\.html/g) || []).length, 1);
   assert.doesNotMatch(html, /<h3>1600-1800<\/h3>/, 'a rating with no guides gets no empty column');

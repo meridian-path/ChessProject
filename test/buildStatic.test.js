@@ -604,7 +604,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // entries + 8 redirect stubs + one page per configured opening + hub + all guides + hub + FAQ
     // + (Phase 7d) 64 T1 family hubs + 5 T2 volume pages + 1 T2
     // browse-index page + (Phase 7e) 1 ECO explorer page + 3 redirect
-    // stubs for the retired pack pages + (site-audit item 11) 1 Compare Openings page.
+    // stubs for the retired pack pages + keep.html (noindex) + (site-audit item 11) 1 Compare Openings page.
     // pageFilenames includes 404.html, the 8 repertoire redirect stubs,
     // player.html/italian-game-drill.html (also now redirect stubs), and
     // the 3 retired pack addresses (for the filename-uniqueness check). The sitemap
@@ -615,7 +615,7 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
     // buildSitemapEntries/REDIRECT_STUBS plus src/buildStatic.js's own
     // noindexPlaceholderFiles filter.
     const PACK_STUBS = ['repertoire-packs.html', 'repertoire-packs/white-1400-1600.html', 'repertoire-packs/black-vs-e4-1400-1600.html'];
-    const expectedPageCount = 14 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + PACK_STUBS.length;
+    const expectedPageCount = 15 + 1 + 1 + repertoireStubs.length + contentWritten.length + ecoWritten.length + PACK_STUBS.length;
     assert.equal(pageFilenames.length, expectedPageCount);
     assert.ok(pageFilenames.includes('404.html'));
     assert.ok(pageFilenames.includes('eco-explorer.html'));

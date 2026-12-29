@@ -822,7 +822,7 @@ ${designTokensCss(THEME_ROLES.dark)}
   .rating-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-5); margin-top: var(--space-5); }
   @media (min-width: 760px) { .rating-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .rating-grid > div { border-top: 2px solid currentColor; padding-top: var(--space-3); }
-  .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
+  .rating-grid h2, .rating-grid h3 { font-size: 2rem; margin: 0 0 var(--space-3); }
   .rating-grid p { margin: 0 0 var(--space-3); }
   .rating-grid b { display: block; }
 

@@ -47,7 +47,7 @@ ${SWITCH_CSS}
 .rank-key { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
 .rank-by-rating td, .rank-by-rating th { padding-block: var(--space-2); }
 .rank-by-rating td a { color: inherit; }
-@media (max-width: 640px) { table.rank-by-rating { min-width: 0; } }
+@media (max-width: 640px) { table.rank-by-rating { min-width: 0; } .rank-by-rating thead th { white-space: normal; vertical-align: bottom; } }
 .rank-scroll { margin-top: var(--space-6); }
 .rank-table { min-width: 0; font-size: var(--text-base); }
 .rank-table td { padding-block: var(--space-2); vertical-align: middle; }

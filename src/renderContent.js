@@ -753,7 +753,7 @@ function guidesByRatingHtml(slugs) {
       [`most-common-opening-mistakes-${at}`, 'Most common mistakes'],
     ].filter(([slug]) => slugs.has(slug));
     return links.length > 0
-      ? `<div><h3>${escapeHtml(bandLabel(band))}</h3>${links.map(([slug, label]) => `<p><a href="${slug}.html">${label}</a></p>`).join('')}</div>`
+      ? `<div><h2>${escapeHtml(bandLabel(band))}</h2>${links.map(([slug, label]) => `<p><a href="${slug}.html">${label}</a></p>`).join('')}</div>`
       : '';
   }).filter(Boolean).join('');
   return cols ? `<div class="rating-grid">${cols}</div>` : '';
