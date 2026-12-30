@@ -701,6 +701,22 @@ test('buildStatic also writes sitemap.xml (listing exactly the emitted .html pag
   })
 );
 
+test('the daily game is copied whole, begins on 11 January, and nothing on the site leads to it', () =>
+  withTempDist(async () => {
+    const { fetchImpl } = fakeExplorerFetch();
+    const { outDir } = await buildStatic({ fetchImpl, useCache: false });
+    const dir = path.join(outDir, 'nobody-plays-that');
+    const game = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+    assert.match(game, /<meta name="robots" content="noindex">/);
+    assert.match(game, /<link rel="canonical" href="https:\/\/repertoire-builder\.com\/nobody-plays-that\/">/);
+    assert.match(game, /2027-01-11/);
+    for (const file of ['card.jpg', 'icon.svg', 'icon-180.png', 'icon-512.png', 'app.webmanifest', 'OFL.txt']) assert.ok(fs.existsSync(path.join(dir, file)), file);
+    for (const file of fs.readdirSync(outDir).filter((f) => /\.(html|xml|txt|js)$/.test(f))) {
+      assert.ok(!fs.readFileSync(path.join(outDir, file), 'utf8').includes('nobody-plays-that'), `${file} leads to the game`);
+    }
+  })
+);
+
 test('buildStatic writes dist/404.html with the shared shell, noindex, and copies the identity assets into dist/', () =>
   withTempDist(async () => {
     const { fetchImpl } = fakeExplorerFetch();

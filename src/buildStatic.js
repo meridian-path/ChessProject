@@ -121,6 +121,10 @@ const COLORS = ['white', 'black'];
 // build:static` never needs Playwright itself.
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
 const IDENTITY_ASSET_FILES = ['og-default.png', 'apple-touch-icon.png', 'favicon.svg'];
+// The daily game being tested in January 2027: built in its own repository,
+// copied as it is. Nothing links to it, it is noindex, and it stays out of the
+// sitemap (it is not in pageFilenames below).
+const GAME_DIR = 'nobody-plays-that';
 
 
 // Nav link targets for the static build -- flat filenames, no server routes.
@@ -1014,6 +1018,8 @@ async function buildStatic({ fetchImpl = politeFetch, useCache = true } = {}) {
     if (!fs.existsSync(src)) throw new Error(`Missing share picture ${src} -- run "node scripts/build-og-image.js".`);
     fs.copyFileSync(src, path.join(OUT_DIR, socialImageFile(slug)));
   }
+  fs.cpSync(path.join(ASSETS_DIR, GAME_DIR), path.join(OUT_DIR, GAME_DIR), { recursive: true });
+
   // Custom domain for GitHub Pages. dist/ is gitignored and
   // regenerated fresh on every `npm run build:static` run, and its contents
   // are what actually gets pushed to the gh-pages branch GitHub Pages
